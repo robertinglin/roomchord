@@ -32,7 +32,7 @@
     "bot:lfm": "pnpm --dir services/lfm-bot start",
     "bot:lfm:demo": "pnpm --dir services/lfm-bot demo:two-bots",
     "bot:lfm:test": "pnpm --dir services/lfm-bot test",
-    "dev": "mtn dev --relay-full mtn.gg . friends-chat"
+    "dev": "mtn dev --watch --relay-full mtn.gg . friends-chat"
   },
   "dependencies": {
     "@stylexjs/stylex": "^0.19.0",

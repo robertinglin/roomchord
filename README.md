@@ -20,15 +20,15 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` runs `mtn dev --relay-full mtn.gg . friends-chat`. It:
+`pnpm dev` runs `mtn dev --watch --relay-full mtn.gg . friends-chat`. It:
 
 1. Checks the app (`mtn app doctor`) and writes `gg.mtn.mosh.json`, `app.schema.json` and `types/mtn.types.d.ts`.
 2. Starts Vite on `http://127.0.0.1:42732` (`pnpm run dev:frontend`).
 3. Publishes the encrypted frontend to the mtn.gg relay and prints a `https://mtn.gg/` link to the `friends-chat` room.
 
-Open that link. Do not add the local port to it. Edits in `src/` reload in the open room. Edits in `mosh.cjs` need a restart of `pnpm dev`.
+Open that link. Do not add the local port to it. Because of `--watch`, edits in `src/` rebuild and reload in the open room. Stop it with Ctrl+C. Edits in `mosh.cjs` need a restart of `pnpm dev`.
 
-To start with a new room, use a different slug, for example `mtn dev --relay-full mtn.gg . friends-chat-2`. To forget all local dev rooms, delete `.mtn/dev/`.
+To start with a new room, use a different slug, for example `mtn dev --watch --relay-full mtn.gg . friends-chat-2`. To forget all local dev rooms, delete `.mtn/dev/`.
 
 Other commands:
 
