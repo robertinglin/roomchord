@@ -1,15 +1,14 @@
 node_modules/
 dist/
-matterhorn-frontend-manifest.json
-matterhorn-frontend-bundle.zip
-.matterhorn-live/
-.matterhorn-live-objects/
 .tmp/
 *.onnx
-.matterhorn/
+test-results/
 
+# Written by mtn dev and mtn app emit
 mtn-frontend-manifest.json
 mtn-frontend-bundle.zip
+app.schema.json
+types/mtn.types.d.ts
 .mtn-live/
 .mtn-live-objects/
 .mtn/

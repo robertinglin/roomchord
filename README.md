@@ -2,11 +2,7 @@
 
 Discord-style collaboration room with text channels, threaded replies, reactions, pins, edits/deletes, moderator controls, core mtn direct messages, presence, camera-capable media rooms, and screen-share state.
 
-This example has three runtime areas:
-
-1. `src/index.cjs` exports the app pack, host plugin, player pack, player actions, replayable demo scenario, and summary helpers.
-2. `src/preview.mjs` exports browser-safe fixture data and preview summaries.
-3. `src/` is a package-owned Vite player preview that can run without a relay or E2E environment.
+`mosh.cjs` defines the app: its model, operations, plugins, views, and frontend. `src/` is the React frontend.
 
 ## Notable operations
 
@@ -17,24 +13,36 @@ This example has three runtime areas:
 - `screenshare.start`, `screenshare.stop`
 - `presence.update`
 
-## Run
+## Develop
 
 ```bash
 pnpm install
-pnpm run dev
-pnpm run build:frontend:watch
-pnpm run test
+pnpm dev
 ```
 
-The default development command publishes the encrypted frontend to the mtn.gg relay. The frontend development server uses `http://localhost:42732` when run separately.
+`pnpm dev` runs `mtn dev --relay-full mtn.gg . friends-chat`. It:
 
-Launch uses standard ports through `https://mtn.gg/`. Do not append the local frontend or backend ports to that URL.
+1. Checks the app (`mtn app doctor`) and writes `gg.mtn.mosh.json`, `app.schema.json` and `types/mtn.types.d.ts`.
+2. Starts Vite on `http://127.0.0.1:42732` (`pnpm run dev:frontend`).
+3. Publishes the encrypted frontend to the mtn.gg relay and prints a `https://mtn.gg/` link to the `friends-chat` room.
 
-```bash
-mtn dev --relay-full mtn.gg . friends-chat
-```
+Open that link. Do not add the local port to it. Edits in `src/` reload in the open room. Edits in `mosh.cjs` need a restart of `pnpm dev`.
 
-This app links the local `@mtngg/sdk` from `../matterhorn/packages/mtn-sdk` during development. mtn APIs are imported through `@mtngg/sdk` only.
+To start with a new room, use a different slug, for example `mtn dev --relay-full mtn.gg . friends-chat-2`. To forget all local dev rooms, delete `.mtn/dev/`.
+
+Other commands:
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm run check` | TypeScript and FSD boundary checks |
+| `pnpm test` | App descriptor tests (`test/`) |
+| `pnpm run test:frontend` | Frontend unit tests (Vitest) |
+| `pnpm run test:e2e` | Browser tests (Playwright, see `e2e/README.md`) |
+| `pnpm run coverage` | Coverage with 80% thresholds |
+| `pnpm run build` | Production frontend in `dist/` |
+| `mtn app doctor .` | Full app check with every passed item |
+
+This app links the local `@mtngg/sdk` from `../matterhorn/packages/mtn-sdk`. Import mtn APIs only through `@mtngg/sdk`.
 
 ## Frontend Architecture
 
@@ -51,4 +59,4 @@ Run `pnpm run check` to validate TypeScript and dependency-cruiser FSD boundarie
 
 ## Responsive layout
 
-See [the responsive audit](RESPONSIVE_AUDIT.md) for layout rules, fixes, and validation limits. [Responsive browser checks](e2e/responsive/README.md) run the production UI components against deterministic local fixtures without a relay.
+See [the responsive audit](docs/responsive-audit.md) for layout rules, fixes, and validation limits. [Responsive browser checks](e2e/responsive/README.md) run the production UI components against deterministic local fixtures without a relay.
