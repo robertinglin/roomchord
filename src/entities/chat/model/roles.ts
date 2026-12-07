@@ -1,11 +1,11 @@
-import { displayName } from "matterhorn-sdk/browser/displayName";
+import { displayName } from "@mtngg/sdk/browser/displayName";
 import {
   ROOM_ACCESS_RANKS,
   roleIdsForActor,
   roomAccessLevelForActor as matterhornRoomAccessLevelForActor
-} from "matterhorn-sdk/browser";
-import type { PermissionActor } from "matterhorn-sdk/browser";
-import type { RoleRule } from "matterhorn-sdk/browser";
+} from "@mtngg/sdk/browser";
+import type { PermissionActor } from "@mtngg/sdk/browser";
+import type { RoleRule } from "@mtngg/sdk/browser";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import type { Actor, ChatState, MediaRoom, Presence, RoleDefinition, RoleId, RoomMember, RoomRoleAccessLevel } from "@entities/chat/model/types";
 
@@ -213,7 +213,7 @@ function scopedRuleSpecificity(rule: RoleRule, scopeType: string, scopeId: strin
 export function scopedRoomAccessDecision(
   rules: readonly RoleRule[] | undefined,
   scope: { scopeType: string; scopeId: string },
-  operationTypes: readonly string[] = ["media.room.join", "matterhorn.scope.view"]
+  operationTypes: readonly string[] = ["media.room.join", "mtn.scope.view"]
 ): ScopedRoomAccessDecision {
   const matching = (rules || [])
     .map((rule) => ({ rule, specificity: scopedRuleSpecificity(rule, scope.scopeType, scope.scopeId) }))

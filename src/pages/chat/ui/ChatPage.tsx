@@ -11,7 +11,7 @@ import { voiceReconnectStorageKey } from "@entities/chat/model/localVoiceReconne
 import { voicePreferencesStorageKey } from "@entities/chat/model/localVoicePreferences";
 import { messageIdFromHash } from "@entities/chat/model/messageLinks";
 import { currentHash, linkedMessageLocation } from "@entities/chat/model/chatViewModel";
-import { useRoom } from "matterhorn-sdk/react";
+import { useRoom } from "@mtngg/sdk/react";
 import type { Mosh} from "../../../../types";
 
 export function ChatApp(props: ChatProps) {

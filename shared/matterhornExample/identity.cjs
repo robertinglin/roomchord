@@ -1,5 +1,5 @@
 const publisher = {
-  id: "gg.matterhorn.examples",
+  id: "gg.mtn.examples",
   name: "Matterhorn Examples",
   publicKey: "rk_pub_examples"
 };

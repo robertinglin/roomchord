@@ -1,19 +1,24 @@
 import React from "react";
 import * as stylex from "@stylexjs/stylex";
 import { tokens } from "./theme.stylex";
+import { useVisualViewport } from "./useVisualViewport";
 
 const styles = stylex.create({
   shell: {
-    minHeight: "100svh",
-    height: "100svh",
+    minHeight: 0,
+    height: ["100vh", "var(--mosh-viewport-height, 100dvh)"],
     display: "grid",
     placeItems: "center",
-    padding: "24px",
+    padding: "max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))",
     color: tokens.fg,
     backgroundColor: tokens.bg,
   },
   panel: {
     width: "min(420px, 100%)",
+    minWidth: 0,
+    maxHeight: "100%",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
     padding: "24px",
     border: `1px solid ${tokens.border}`,
     borderRadius: tokens.radiusPanel,
@@ -53,6 +58,7 @@ const styles = stylex.create({
 });
 
 export function ChatLoading(props: { roomName: string; message: string; status: string }) {
+  useVisualViewport();
   const statusStyle = props.status === "connected"
     ? styles.connected
     : props.status === "error" || props.status === "offline"

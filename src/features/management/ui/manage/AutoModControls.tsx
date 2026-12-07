@@ -4,8 +4,8 @@ import type {
   AutoModOverrideInput,
   AutoModPolicy,
   AutoModRule
-} from "matterhorn-sdk/browser";
-import { button, field, misc, notice, panel, section } from "@shared/ui/manage.styles";
+} from "@mtngg/sdk/browser";
+import { button, field, layout, misc, notice, panel, section } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
 
 type Props = {
@@ -104,7 +104,7 @@ export function AutoModControls({ canModerate, onActive, onPublish, onOverride, 
         {onPublish ? <form onSubmit={(event) => { event.preventDefault(); const rule = policyRuleFromForm(ruleId, ruleAction, ruleMatch, ruleTerms, ruleScope, ruleDuration); if (!rule.terms.length) { setError("Add at least one term to publish this rule."); return; } void run(async () => { const rules = (policy?.rules || []).filter((value) => value.id !== rule.id); await onPublish({ version: Math.max(1, Number(policyVersion || 0)), enabled: policyEnabled, rules: [...rules, rule] }); await refresh(); }, "AutoMod policy published."); }}>
           <h4 {...stylex.props(section.heading)}>Policy</h4>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Version</span><input {...stylex.props(field.input)} inputMode="numeric" value={policyVersion} onChange={(event) => setPolicyVersion(event.target.value)} /></label>
-          <label><input type="checkbox" checked={policyEnabled} onChange={(event) => setPolicyEnabled(event.target.checked)} /> Enable automated moderation</label>
+          <label {...stylex.props(layout.checkbox)}><input type="checkbox" checked={policyEnabled} onChange={(event) => setPolicyEnabled(event.target.checked)} /> Enable automated moderation</label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Rule name</span><input {...stylex.props(field.input)} value={ruleId} onChange={(event) => setRuleId(event.target.value)} /></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Action</span><select {...stylex.props(field.input)} value={ruleAction} onChange={(event) => setRuleAction(event.target.value as AutoModRule["action"])}><option value="block">Block</option><option value="redact">Redact</option><option value="quarantine">Quarantine</option></select></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Match</span><select {...stylex.props(field.input)} value={ruleMatch} onChange={(event) => setRuleMatch(event.target.value as NonNullable<AutoModRule["match"]>)}><option value="contains">Contains</option><option value="exact">Exactly matches</option></select></label>

@@ -44,6 +44,21 @@ describe("DirectMessages direct-thread controls", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("creation denied");
   });
 
+  it("keeps keyboard focus in the group dialog and returns it to its trigger", async () => {
+    const user = userEvent.setup();
+    render(<DirectMessages threads={[]} memberNamesById={{ bob: "Bob" }} memberAvatarsById={{}} unreadCounts={{}} onSelect={vi.fn()} onClose={vi.fn()} onCreateGroup={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: "Start group DM" });
+    await user.click(trigger);
+    // No selection: the disabled create button must not be a focus boundary.
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close group DM dialog" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "New group conversation" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it("explains why a group cannot be created when no peers are eligible", async () => {
     const user = userEvent.setup();
     render(<DirectMessages threads={[]} currentUserId="alice" memberNamesById={{}} memberAvatarsById={{}} unreadCounts={{}} onSelect={vi.fn()} onClose={vi.fn()} onCreateGroup={vi.fn()} />);

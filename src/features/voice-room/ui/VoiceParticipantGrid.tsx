@@ -6,7 +6,7 @@ import { MemberContextMenu, type MemberContextMenuAction } from "@shared/ui/Memb
 import type { VoiceParticipant } from "@features/voice-room/model/types";
 import type { VoiceMemberModerationAction, VoiceModerationHandlers } from "@features/voice-room/model/voiceModeration";
 import { audioOn, cameraStream, isVoiceParticipantMuted } from "@features/voice-room/model/voiceParticipants";
-import type { ScreenPreviewSnapshot } from "matterhorn-sdk/browser/types";
+import type { ScreenPreviewSnapshot } from "@mtngg/sdk/browser/types";
 import { Avatar, Button, HeadphonesGlyph, MicOffGlyph } from "@shared/ui/design";
 import { tokens } from "../../../shared/ui/theme.stylex";
 
@@ -16,20 +16,22 @@ const spinAnim = stylex.keyframes({
 
 const styles = stylex.create({
   grid: {
-    flex: 1,
+    flex: "1 0 auto",
+    minWidth: 0,
     minHeight: 0,
-    overflowY: "auto",
     padding: "18px",
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))",
     gap: "14px",
     alignContent: "start",
-    "@media (max-width: 760px)": {
-      gridTemplateColumns: "minmax(0, 1fr)",
-      padding: "12px",
+    "@media (max-width: 767px)": {
+      gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))",
+      padding: "10px",
+      gap: "10px",
     },
   },
   empty: {
+    gridColumn: "1 / -1",
     maxWidth: "430px",
     margin: "56px auto",
     padding: "0 20px",
@@ -46,7 +48,8 @@ const styles = stylex.create({
   emptyText: { margin: 0, lineHeight: 1.5 },
   tile: {
     position: "relative",
-    minHeight: "164px",
+    minWidth: 0,
+    minHeight: 0,
     aspectRatio: "4 / 3",
     display: "grid",
     placeItems: "center",
@@ -131,6 +134,7 @@ const styles = stylex.create({
     borderRadius: tokens.radiusItem,
     backgroundColor: "rgb(0 0 0 / 0.48)",
     backdropFilter: "blur(4px)",
+    flexWrap: "wrap",
   },
   shareCopy: { minWidth: 0, display: "grid", gap: "2px" },
   shareTitle: {

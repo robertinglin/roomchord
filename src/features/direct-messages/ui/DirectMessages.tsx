@@ -3,7 +3,7 @@ import type { DirectThread } from "@entities/chat/model/types";
 import type { DirectCallThreadPresence } from "@entities/chat/model/directCallThreads";
 import { threadAvatar, threadTitle } from "@entities/chat/model/directThreads";
 import { Badge, ChannelGroup, DirectMessageRow } from "@shared/ui/design";
-import type { DirectThreadReservation } from "matterhorn-sdk/client";
+import type { DirectThreadReservation } from "@mtngg/sdk/client";
 import { GroupDmCreateDialog, type GroupThreadInput, type MemberOption } from "./GroupDmCreateDialog";
 
 export function DirectMessages({
@@ -123,19 +123,19 @@ export function DirectMessages({
               aria-label={unread > 0 ? `${title}, ${unread} unread DM${unread === 1 ? "" : "s"}` : title}
             />
             {(thread.userIds.length > 2 || Boolean(thread.name?.trim()) || Boolean(thread.ownerId)) && onAddMembers && onLeaveThread && onRenameThread ? (
-              <button className="direct-message-manage" type="button" onClick={() => { setManageThreadId(thread.id); setSelectedMemberIds([]); setSelectedRemovalMemberIds([]); setRenameText(""); setError(undefined); }}>Manage {title} DM</button>
+              <button className="direct-message-manage" type="button" aria-expanded={manageThreadId === thread.id} onClick={() => { setManageThreadId(thread.id); setSelectedMemberIds([]); setSelectedRemovalMemberIds([]); setRenameText(""); setError(undefined); }}>Manage {title} DM</button>
             ) : null}
             {manageThreadId === thread.id ? (
               <div className="group-dm-panel" role="region" aria-label={`Manage ${title} group DM`}>
                 <form onSubmit={renameThread}>
-                  <label>Group name<input aria-label="Group name" value={renameText} onChange={(event) => setRenameText(event.target.value)} /></label>
+                  <label className="group-dm-name">Group name<input aria-label="Group name" value={renameText} onChange={(event) => setRenameText(event.target.value)} /></label>
                   <button type="submit">Rename group</button>
                 </form>
                 <form onSubmit={(event) => { event.preventDefault(); void manageMembers("add"); }}>
                   <fieldset aria-label="People to add">
                     <legend>People to add</legend>
                     {membersForGroup(thread, "add").map((member) => (
-                      <label key={member.id}><input type="checkbox" aria-label={member.name} checked={selectedMemberIds.includes(member.id)} onChange={() => toggleMember(member.id, "add")} />{member.name}</label>
+                      <label key={member.id}><input type="checkbox" aria-label={member.name} checked={selectedMemberIds.includes(member.id)} onChange={() => toggleMember(member.id, "add")} /><span>{member.name}</span></label>
                     ))}
                   </fieldset>
                   <button type="submit">Add members</button>
@@ -144,7 +144,7 @@ export function DirectMessages({
                       <fieldset aria-label="People to remove">
                         <legend>People to remove</legend>
                         {membersForGroup(thread, "remove").map((member) => (
-                          <label key={member.id}><input type="checkbox" aria-label={member.name} checked={selectedRemovalMemberIds.includes(member.id)} onChange={() => toggleMember(member.id, "remove")} />{member.name}</label>
+                          <label key={member.id}><input type="checkbox" aria-label={member.name} checked={selectedRemovalMemberIds.includes(member.id)} onChange={() => toggleMember(member.id, "remove")} /><span>{member.name}</span></label>
                         ))}
                       </fieldset>
                       <button type="button" onClick={() => { void manageMembers("remove"); }}>Remove members</button>
@@ -166,7 +166,7 @@ export function DirectMessages({
           onCreated={onSelect}
         />
       ) : null}
-      {error ? <span role="alert">{error}</span> : null}
+      {error ? <span className="group-dm-error" role="alert">{error}</span> : null}
     </ChannelGroup>
   );
 }

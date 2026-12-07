@@ -6,7 +6,7 @@ import { ChatApp } from "@pages/chat/ui/ChatPage";
 import type { ChatProps } from "@entities/chat/model/types";
 
 function ensureChatStyles() {
-  const id = "matterhorn-mosh-styles";
+  const id = "mtn-mosh-styles";
   if (document.getElementById(id)) return;
   const style = document.createElement("style");
   style.id = id;
@@ -14,18 +14,19 @@ function ensureChatStyles() {
   document.head.appendChild(style);
 }
 
-function ensureKeyboardOverlayMode() {
+function ensureKeyboardResizeMode() {
   const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-  if (viewport && !viewport.content.includes("interactive-widget")) {
-    viewport.content = `${viewport.content}, interactive-widget=overlays-content`;
+  if (viewport) {
+    const content = viewport.content.replace(/,?\s*interactive-widget\s*=\s*[^,]+/g, "");
+    viewport.content = `${content}, interactive-widget=resizes-content${content.includes("viewport-fit") ? "" : ", viewport-fit=cover"}`;
   }
   const keyboard = (navigator as Navigator & { virtualKeyboard?: { overlaysContent: boolean } }).virtualKeyboard;
-  if (keyboard) keyboard.overlaysContent = true;
+  if (keyboard) keyboard.overlaysContent = false;
 }
 
 export function mountChat(target: HTMLElement, options: ChatProps = {}) {
   ensureChatStyles();
-  ensureKeyboardOverlayMode();
+  ensureKeyboardResizeMode();
   const root: Root = createRoot(target);
   root.render(<ChatApp {...options} />);
   return () => root.unmount();
@@ -36,6 +37,6 @@ export function mountApp(target: HTMLElement, options: ChatProps = {}) {
 }
 
 const autoMountTarget = typeof document !== "undefined"
-  ? document.getElementById("matterhorn-mosh-root")
+  ? document.getElementById("mtn-mosh-root")
   : null;
 if (autoMountTarget) mountApp(autoMountTarget);

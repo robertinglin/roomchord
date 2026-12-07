@@ -1,5 +1,5 @@
 import type { Mosh } from "../../../../types";
-import type { MtnHomeData, MtnHomeOpenRoomDetail } from "matterhorn-sdk/browser";
+import type { MtnHomeData, MtnHomeOpenRoomDetail } from "@mtngg/sdk/browser";
 import type { CommentThread, ThreadComment } from "@shared/model/commentThreads";
 
 export type { CommentThread, ThreadComment } from "@shared/model/commentThreads";

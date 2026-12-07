@@ -56,6 +56,7 @@ export function AttachmentPicker({
   const driveInput = useRef<HTMLInputElement>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const pickerRef = useRef<HTMLSpanElement>(null);
   const [recordingStatus, setRecordingStatusState] = useState<"idle" | "requesting" | "recording" | "stopping" | "preview">("idle");
   const [recordedVoice, setRecordedVoice] = useState<File>();
   const [recordedVoiceUrl, setRecordedVoiceUrl] = useState<string>();
@@ -76,6 +77,22 @@ export function AttachmentPicker({
   const objectUrlRef = useRef<string | undefined>(undefined);
   const driveBrowserEnabled = !disabled && Boolean(advancedPicker?.adapter);
   const recording = recordingStatus === "recording" || recordingStatus === "stopping";
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      if (!pickerRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    }
+    function dismissEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissEscape);
+    };
+  }, [menuOpen]);
 
   function setRecordingStatus(status: typeof recordingStatus) {
     recordingStatusRef.current = status;
@@ -271,7 +288,7 @@ export function AttachmentPicker({
   }
 
   return (
-    <span className="attachment-picker">
+    <span className="attachment-picker" ref={pickerRef}>
       <input ref={uploadInput} type="file" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload?.(file); event.target.value = ""; }} />
       <input ref={driveInput} type="file" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) onShareDrive?.(file); event.target.value = ""; }} />
       <Button
@@ -282,7 +299,7 @@ export function AttachmentPicker({
         disabled={disabled || recordingStatus !== "idle"}
         onClick={() => setMenuOpen((open) => !open)}
       >
-        + File
+        <PlusGlyph size={16} />
       </Button>
       <Button
         aria-label={recordingStatus === "requesting" ? "Requesting microphone permission" : recordingStatus === "stopping" ? "Finishing voice recording" : recording ? "Stop voice recording" : "Record voice message"}

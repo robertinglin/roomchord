@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import type { ManagementAction, ManagementScope, RoleRule } from "matterhorn-sdk/browser";
+import type { ManagementAction, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 import { actionLabel, isRoleManagementOperation, permissionDecision, removeRoleScope, setPermissionDecision, type PermissionDecision } from "@features/management/model/rolePermissions";
 import { button, field, layout, misc, panel } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
@@ -60,7 +60,7 @@ export function RolePermissionEditor({
                   {visibleActions.map((action) => {
                     const selected = permissionDecision(rule, action.operationType);
                     return (
-                      <div {...stylex.props(button.actions)} key={action.operationType}>
+                      <div {...stylex.props(layout.permission)} key={action.operationType}>
                         <span>{actionLabel(action)}</span>
                         <select aria-label={`${actionLabel(action)} permission`} value={selected} onChange={(event) => change(resolvedScope, action, event.target.value as PermissionDecision)} {...stylex.props(field.select)}>
                           <option value="inherit">Inherit</option>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FilesPublicRecord } from "matterhorn-sdk/browser";
-import { DriveRoomUploadPartialError } from "matterhorn-sdk/file-picker";
-import type { Room } from "matterhorn-sdk/client";
+import type { FilesPublicRecord } from "@mtngg/sdk/browser";
+import { DriveRoomUploadPartialError } from "@mtngg/sdk/file-picker";
+import type { Room } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
 import { attachmentScope, scopedRecords } from "@features/attachments/model/attachmentScope";
 import { createDrivePickerAdapter } from "@features/attachments/model/drivePickerAdapter";

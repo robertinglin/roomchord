@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { createPortal } from "react-dom";
 import { tokens } from "./theme.stylex";
+import { useMenuFocus } from "./useMenuFocus";
 
 export type MemberContextMenuAction = {
   disabled?: boolean;
@@ -34,13 +35,16 @@ const styles = stylex.create({
   shroud: {
     position: "fixed",
     inset: 0,
-    zIndex: 19,
+    zIndex: 70,
     backgroundColor: "transparent",
   },
   menu: {
     position: "fixed",
-    zIndex: 20,
-    width: "224px",
+    zIndex: 71,
+    width: "min(224px, calc(100vw - 16px))",
+    maxHeight: "calc(var(--mosh-viewport-height, 100dvh) - 16px)",
+    overflowY: "auto",
+    overscrollBehaviorY: "contain",
     display: "grid",
     gap: "4px",
     padding: "8px",
@@ -73,6 +77,7 @@ const styles = stylex.create({
     textAlign: "left",
     fontWeight: 700,
     cursor: "pointer",
+    "@media (max-width: 767px), (pointer: coarse)": { minHeight: "44px" },
     ":hover": {
       color: tokens.fg,
       backgroundColor: tokens.panelHover,
@@ -125,6 +130,7 @@ const styles = stylex.create({
 
 export function MemberContextMenu({
   additionalActions = [],
+  openOnClick = false,
   children,
   currentUserId,
   memberId,
@@ -143,6 +149,7 @@ export function MemberContextMenu({
   onRemoveFriend,
   onStartCall
 }: {
+  openOnClick?: boolean;
   additionalActions?: MemberContextMenuAction[];
   blockLabel?: string;
   children: React.ReactNode;
@@ -163,6 +170,8 @@ export function MemberContextMenu({
   onStartCall?: (memberId: string) => void;
 }) {
   const [position, setPosition] = useState<MenuPosition | undefined>();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const handleMenuKeys = useMenuFocus(Boolean(position), menuRef, () => setPosition(undefined));
   const menuItems = useMemo<ContextMenuItem[]>(() => {
     const activeActions = additionalActions.filter((action) => !action.disabled);
     const roleAction = activeActions.find((action) => action.id === "set-roles");
@@ -203,14 +212,22 @@ export function MemberContextMenu({
   useEffect(() => {
     if (!position) return undefined;
     const close = () => setPosition(undefined);
+    const closeOnScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      close();
+    };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
     window.addEventListener("click", close);
     window.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", closeOnScroll, true);
     return () => {
       window.removeEventListener("click", close);
       window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", closeOnScroll, true);
     };
   }, [position]);
 
@@ -218,10 +235,14 @@ export function MemberContextMenu({
     event.preventDefault();
     event.stopPropagation();
     const menuWidth = 224;
-    const menuHeight = 66 + menuItems.length * 36;
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop || 0;
+    const bottom = top + (viewport?.height || window.innerHeight);
+    const menuHeight = Math.min(bottom - top - 16, 66 + menuItems.length * 48);
+    const rect = event.currentTarget.getBoundingClientRect();
     setPosition({
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8))
+      x: Math.max(8, Math.min(event.clientX || rect.left, window.innerWidth - menuWidth - 8)),
+      y: Math.max(top + 8, Math.min(event.clientY || rect.bottom, bottom - menuHeight - 8))
     });
   }
 
@@ -232,12 +253,15 @@ export function MemberContextMenu({
   }
 
   return (
-    <span {...stylex.props(styles.target)} onContextMenu={openMenu}>
+    <span {...stylex.props(styles.target)} onContextMenu={openMenu} onClick={openOnClick ? openMenu : undefined}>
       {children}
       {position ? createPortal(
         <>
           <div {...stylex.props(styles.shroud)} role="presentation" onMouseDown={() => setPosition(undefined)} />
           <div
+            ref={menuRef}
+            data-mosh-menu
+            onKeyDown={handleMenuKeys}
             {...stylex.props(styles.menu)}
             role="menu"
             style={{ left: position.x, top: position.y }}

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { messageAnchorId, messageHref } from "@entities/chat/model/messageLinks";
 import type { Message } from "@entities/chat/model/types";
@@ -14,9 +15,9 @@ import { parseMentionedMemberIds, renderMentionNames } from "@entities/chat/mode
 import { tokens } from "../../../shared/ui/theme.stylex";
 import { AttachmentList } from "@shared/ui/AttachmentList";
 import type { AttachmentPreviewLoader, AttachmentRecord, EncryptedFileRecord } from "@shared/model/attachments";
-import type { Bookmark, Reminder } from "matterhorn-sdk/browser";
+import type { Bookmark, Reminder } from "@mtngg/sdk/browser";
 
-type MessageMenuPosition = { anchored: true } | { anchored: false; x: number; y: number };
+type MessageMenuPosition = { x: number; y: number };
 
 type MessageMenuItem = {
   ariaLabel?: string;
@@ -39,11 +40,18 @@ const styles = stylex.create({
     rowGap: 0,
     padding: "8px 16px",
     position: "relative",
+    minWidth: 0,
+    "@media (max-width: 767px)": {
+      gridTemplateColumns: "32px minmax(0, 1fr)",
+      columnGap: "8px",
+      padding: "8px 10px",
+    },
   },
   content: {
     minWidth: 0,
     display: "grid",
     justifyItems: "start",
+    width: "100%",
   },
   head: {
     display: "flex",
@@ -51,11 +59,15 @@ const styles = stylex.create({
     gap: "8px",
     marginBottom: "2px",
     minWidth: 0,
+    flexWrap: "wrap",
+    maxWidth: "100%",
   },
   name: {
     color: tokens.fg,
     fontSize: "15px",
     fontWeight: 700,
+    overflowWrap: "anywhere",
+    minWidth: 0,
   },
   nameYou: {
     color: tokens.accent,
@@ -90,8 +102,16 @@ const styles = stylex.create({
     borderRadius: "999px",
     backgroundColor: tokens.surfaceDeep,
     boxShadow: tokens.elevPanel,
-    "@media (max-width: 599px)": {
+    "@media (max-width: 767px)": {
       right: "8px",
+    },
+    "@media (hover: none), (pointer: coarse)": {
+      right: "8px",
+      maxWidth: "44px",
+      padding: 0,
+      borderRadius: tokens.radiusItem,
+      backgroundColor: "transparent",
+      boxShadow: "none",
     },
   },
   actionsShroud: {
@@ -132,6 +152,46 @@ function ReplyPreview({
       <span>Replying to {name}</span>
       <strong>{preview}</strong>
     </a>
+  );
+}
+
+function MessageActionDialog({ title, onClose, children }: React.PropsWithChildren<{ title: string; onClose: () => void }>) {
+  const panelRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) {
+      panel.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled)")?.focus();
+    }
+    return () => { if (previousFocus?.isConnected) previousFocus.focus(); };
+  }, []);
+
+  function trapFocus(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key !== "Tab") return;
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'));
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    if (event.shiftKey && (document.activeElement === first || !event.currentTarget.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  return createPortal(
+    <div className="message-action-backdrop" role="presentation" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section ref={panelRef} className="message-action-panel" role="dialog" aria-modal="true" aria-label={title} onKeyDown={trapFocus}>
+        <header className="composer-popover-head">
+          <strong>{title}</strong>
+          <button type="button" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>×</button>
+        </header>
+        {children}
+      </section>
+    </div>,
+    document.body,
   );
 }
 
@@ -214,6 +274,7 @@ export function MessageRow({
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const [forwardMenuOpen, setForwardMenuOpen] = useState(false);
   const [messageMenuPosition, setMessageMenuPosition] = useState<MessageMenuPosition | undefined>();
+  const messageMenuRef = useRef<HTMLSpanElement>(null);
   const [actionsActive, setActionsActive] = useState(false);
   const [optimisticReactions, setOptimisticReactions] = useState<Record<string, boolean>>({});
   const name = authorName(message, memberNamesById);
@@ -252,11 +313,49 @@ export function MessageRow({
   const rowClassName =
     `msg${message.pinnedAt ? " pinned" : ""}${isDeleted ? " deleted" : ""}${mentionedCurrentUser ? " mentioned" : ""}`;
   const showActions = actionsActive || reactionPickerOpen || forwardMenuOpen || Boolean(messageMenuPosition);
-  const actionsStyle: React.CSSProperties = {
-    ...stylex.props(styles.actions).style,
-    opacity: showActions ? 1 : 0,
-    pointerEvents: showActions ? "auto" : "none"
-  };
+  const actionsStyle = stylex.props(styles.actions).style;
+
+  useLayoutEffect(() => {
+    if (!messageMenuPosition) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    function positionMenu() {
+      const menu = messageMenuRef.current;
+      if (!menu || !messageMenuPosition) return;
+      const viewport = window.visualViewport;
+      const left = viewport?.offsetLeft || 0;
+      const top = viewport?.offsetTop || 0;
+      const width = viewport?.width || window.innerWidth;
+      const height = viewport?.height || window.innerHeight;
+      const bounds = menu.getBoundingClientRect();
+      menu.style.left = `${Math.max(left + 8, Math.min(messageMenuPosition.x, left + width - bounds.width - 8))}px`;
+      menu.style.top = `${Math.max(top + 8, Math.min(messageMenuPosition.y, top + height - bounds.height - 8))}px`;
+    }
+    positionMenu();
+    messageMenuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    window.addEventListener("resize", positionMenu);
+    window.visualViewport?.addEventListener("resize", positionMenu);
+    window.visualViewport?.addEventListener("scroll", positionMenu);
+    return () => {
+      window.removeEventListener("resize", positionMenu);
+      window.visualViewport?.removeEventListener("resize", positionMenu);
+      window.visualViewport?.removeEventListener("scroll", positionMenu);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [messageMenuPosition]);
+
+  useEffect(() => {
+    if (!messageMenuPosition && !reactionPickerOpen && !forwardMenuOpen) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setReactionPickerOpen(false);
+        setForwardMenuOpen(false);
+        setMessageMenuPosition(undefined);
+        setActionsActive(false);
+      }
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [messageMenuPosition, reactionPickerOpen, forwardMenuOpen]);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -275,13 +374,7 @@ export function MessageRow({
   }
 
   function openMessageMenuAt(x: number, y: number) {
-    const menuWidth = 244;
-    const menuHeight = 446;
-    setMessageMenuPosition({
-      anchored: false,
-      x: Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8)),
-      y: Math.max(8, Math.min(y, window.innerHeight - menuHeight - 8))
-    });
+    setMessageMenuPosition({ x, y });
   }
 
   function copyText(value: string) {
@@ -510,7 +603,7 @@ export function MessageRow({
         ) : null}
         {!isDeleted ? (
           <div
-            className={`msg-actions ${stylex.props(styles.actions).className}`}
+            className={`msg-actions${showActions ? " is-active" : ""} ${stylex.props(styles.actions).className}`}
             style={actionsStyle}
             aria-label={`Actions for ${name}`}
           >
@@ -540,22 +633,29 @@ export function MessageRow({
                   className="message-action-icon"
                   type="button"
                   aria-label={`More actions for message from ${name}`}
+                  aria-expanded={Boolean(messageMenuPosition)}
+                  aria-haspopup="menu"
                   title="More"
-                  onClick={() => {
+                  onClick={(event) => {
                     const open = Boolean(messageMenuPosition);
                     closeMenus();
-                    if (!open) setMessageMenuPosition({ anchored: true });
+                    if (!open) {
+                      const bounds = event.currentTarget.getBoundingClientRect();
+                      openMessageMenuAt(bounds.right - 244, bounds.bottom + 4);
+                    }
                   }}
                 >
                   <MoreIcon className="ico" />
                 </button>
-                {messageMenuPosition ? (
+                {messageMenuPosition ? createPortal(
                   <>
-                    <span className="context-menu-shroud" role="presentation" onMouseDown={closeMenus} />
+                    <span className="context-menu-shroud message-menu-shroud" role="presentation" onPointerDown={closeMenus} onMouseDown={closeMenus} />
                     <span
-                      className={`message-more-menu rich-context-menu${messageMenuPosition.anchored ? "" : " fixed"}`}
+                      ref={messageMenuRef}
+                      className="message-more-menu rich-context-menu fixed"
                       role="menu"
-                      style={messageMenuPosition.anchored ? undefined : { left: messageMenuPosition.x, top: messageMenuPosition.y }}
+                      aria-label={`Message actions for ${name}`}
+                      style={{ left: messageMenuPosition.x, top: messageMenuPosition.y }}
                       onMouseDown={(event) => event.stopPropagation()}
                     >
                       {canReact ? (
@@ -587,16 +687,14 @@ export function MessageRow({
                         </React.Fragment>
                       ))}
                     </span>
-                  </>
+                  </>, document.body
                 ) : null}
               </span>
             ) : null}
           </div>
         ) : null}
         {!isDeleted && canReact && reactionPickerOpen ? (
-          <>
-            <span className="context-menu-shroud" role="presentation" onMouseDown={closeMenus} />
-            <span className="context-menu-popover reaction-menu-popover" onMouseDown={(event) => event.stopPropagation()}>
+          <MessageActionDialog title="Choose reaction" onClose={closeMenus}>
               <InlineEmojiPicker
                 ariaLabel="Reaction emoji picker"
                 searchPlaceholder="Search reactions"
@@ -605,25 +703,20 @@ export function MessageRow({
                   setReactionPickerOpen(false);
                 }}
               />
-            </span>
-          </>
+          </MessageActionDialog>
         ) : null}
         {!isDeleted && forwardMenuOpen ? (
-          <>
-            <span className="context-menu-shroud" role="presentation" onMouseDown={closeMenus} />
-            <div className="message-forward-panel context-menu-popover" onMouseDown={(event) => event.stopPropagation()}>
-              <strong>Forward to</strong>
+          <MessageActionDialog title="Forward message" onClose={closeMenus}>
               <div className="message-forward-list">
                 {availableForwardTargets.length === 0 ? <span>No other chats available</span> : null}
                 {availableForwardTargets.map((target) => (
                   <button key={target.id} type="button" aria-label={`Forward to ${target.label}`} onClick={() => forwardTo(target)}>
-                    DM
+                    {target.type === "channel" ? "Channel" : "DM"}
                     <span>{target.label}</span>
                   </button>
                 ))}
               </div>
-            </div>
-          </>
+          </MessageActionDialog>
         ) : null}
       </div>
     </article>

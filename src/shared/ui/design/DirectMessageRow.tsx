@@ -33,6 +33,7 @@ const styles = stylex.create({
     cursor: "pointer",
     transition: "background 140ms, color 140ms",
     ":hover": { color: tokens.fg },
+    "@media (max-width: 767px), (pointer: coarse)": { minHeight: "44px" },
   },
   rowActive: { color: tokens.fg },
   text: { minWidth: 0 },

@@ -15,6 +15,7 @@ const styles = stylex.create({
   },
   input: {
     width: "100%",
+    minWidth: 0,
     height: "34px",
     padding: "0 12px 0 32px",
     borderRadius: tokens.radiusItem,
@@ -24,6 +25,7 @@ const styles = stylex.create({
     outline: "none",
     ":focus": { borderColor: tokens.accent },
     "::placeholder": { color: tokens.quiet },
+    "@media (max-width: 767px), (pointer: coarse)": { height: "44px", fontSize: "16px" },
   },
 });
 
@@ -34,7 +36,7 @@ export function SearchInput({ className, style, ...rest }: React.InputHTMLAttrib
       <span {...stylex.props(styles.glyph)}>
         <SearchGlyph size={14} />
       </span>
-      <input {...stylex.props(styles.input)} type="text" {...rest} />
+      <input {...stylex.props(styles.input)} type="search" aria-label={rest["aria-label"] || rest.placeholder || "Search"} {...rest} />
     </div>
   );
 }

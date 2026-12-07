@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Room, PersonalUnreadMarker } from "matterhorn-sdk/client";
+import type { Room, PersonalUnreadMarker } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
 
 export function usePersonalUnread(live: Room<Mosh>, topic?: string) {

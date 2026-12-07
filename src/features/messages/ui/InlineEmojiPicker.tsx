@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { createEmojiPicker, type EmojiPicker } from "matterhorn-sdk/browser/emojiPicker";
-import type { Emoji } from "matterhorn-sdk/browser/emojiData";
+import { createEmojiPicker, type EmojiPicker } from "@mtngg/sdk/browser/emojiPicker";
+import type { Emoji } from "@mtngg/sdk/browser/emojiData";
 
 export function InlineEmojiPicker({ ariaLabel, searchPlaceholder, onSelect }: { ariaLabel: string; searchPlaceholder: string; onSelect: (emoji: string) => void }) {
   const targetRef = useRef<HTMLDivElement>(null);
@@ -16,6 +16,7 @@ export function InlineEmojiPicker({ ariaLabel, searchPlaceholder, onSelect }: { 
     if (!target) return undefined;
     pickerRef.current = createEmojiPicker({
       target,
+      floating: false,
       ariaLabel,
       searchPlaceholder,
       onSelect(emoji: Emoji) {

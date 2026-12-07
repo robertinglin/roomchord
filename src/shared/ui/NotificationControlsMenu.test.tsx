@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationControlsMenu } from "./NotificationControlsMenu";
+
+afterEach(() => vi.unstubAllGlobals());
 
 function renderMenu(onCopyLink = vi.fn()) {
   render(
@@ -18,6 +20,36 @@ function renderMenu(onCopyLink = vi.fn()) {
 }
 
 describe("NotificationControlsMenu", () => {
+  it("moves keyboard focus into a mobile submenu and restores the trigger on dismissal", () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    render(
+      <NotificationControlsMenu label="Channel" inheritLabel="Use Category Default" preferenceUnavailableMessage="Unavailable">
+        <button type="button">general</button>
+      </NotificationControlsMenu>
+    );
+    const trigger = screen.getByRole("button", { name: "general" });
+    trigger.focus();
+    fireEvent.contextMenu(trigger, { clientX: 40, clientY: 40 });
+    expect(screen.getByRole("menuitem", { name: "Mute Channel" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Notification Settings" }));
+    const back = screen.getByRole("menuitem", { name: "‹ Back" });
+    expect(back).toHaveFocus();
+    fireEvent.keyDown(back, { key: "End" });
+    const last = screen.getByRole("menuitemradio", { name: "Nothing" });
+    expect(last).toHaveFocus();
+    fireEvent.keyDown(last, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole("menu", { name: "Channel notification settings" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a long menu open while scrolling its own actions", () => {
+    renderMenu();
+    fireEvent.scroll(screen.getByRole("menu", { name: "Channel actions" }));
+    expect(screen.getByRole("menu", { name: "Channel actions" })).toBeInTheDocument();
+    fireEvent.scroll(window);
+    expect(screen.queryByRole("menu", { name: "Channel actions" })).not.toBeInTheDocument();
+  });
+
   it("opens Discord-style notification and mute submenus", () => {
     renderMenu();
 

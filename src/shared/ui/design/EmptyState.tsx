@@ -4,13 +4,15 @@ import { tokens } from "../theme.stylex";
 
 const styles = stylex.create({
   wrap: {
+    minWidth: 0,
+    overflowWrap: "anywhere",
     flex: 1,
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
     textAlign: "center",
-    padding: "24px",
+    padding: "clamp(12px, 3vw, 24px)",
     color: tokens.quiet,
   },
   icon: { width: "52px", height: "52px", marginBottom: "16px", color: tokens.quiet, display: "inline-flex" },
@@ -21,7 +23,7 @@ const styles = stylex.create({
     fontWeight: 700,
     color: tokens.muted,
   },
-  p: { margin: 0, fontSize: "14px", maxWidth: "360px", lineHeight: 1.5 },
+  p: { margin: 0, fontSize: "14px", maxWidth: "min(360px, 100%)", lineHeight: 1.5 },
 });
 
 export function EmptyState({

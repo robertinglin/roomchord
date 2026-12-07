@@ -1,6 +1,6 @@
 import type { ChatEmbed, ChatState, CommentThread, MemberModeration, Message, PublicInvite, JoinRequest, ScopedReaction } from "@entities/chat/model/types";
 
-const DIRECT_MESSAGE_PROTOCOL = "matterhorn.direct.v1";
+const DIRECT_MESSAGE_PROTOCOL = "mtn.direct.v1";
 
 export function emptyChatState(): ChatState {
   return {

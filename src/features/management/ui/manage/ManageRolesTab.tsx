@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { ManagementAction, ManagementRole, ManagementScope, RoleRule } from "matterhorn-sdk/browser";
+import type { ManagementAction, ManagementRole, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 import { cleanRoleId } from "@entities/chat/model/roles";
 import type { RoleDefinition } from "@entities/chat/model/types";
 import type { RoleInput, RoleUpdateInput } from "@entities/chat/model/managementTypes";

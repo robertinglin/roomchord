@@ -1,5 +1,5 @@
 import React from "react";
-import type { ManagementAction, ManagementScope, RoleRule } from "matterhorn-sdk/browser";
+import type { ManagementAction, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 import type { RoleDefinition, RoleId, RoomRoleAccess, RoomRoleAccessLevel } from "@entities/chat/model/types";
 import { RolePermissionEditor } from "@features/management/ui/manage/RolePermissionEditor";
 import { row, field, layout } from "@shared/ui/manage.styles";
@@ -57,8 +57,7 @@ export function RoleAccessEditor({
                 value={roomAccessValue(value, role.id)}
                 disabled={scopedEditing}
                 onChange={(event) => onChange(setRoleAccessValue(value, role.id, event.target.value as RoomRoleAccessLevel))}
-                {...stylex.props(field.select)}
-                style={{ width: 128 }}
+                {...stylex.props(field.select, field.compactSelect)}
               >
                 <option value="hidden">Hidden</option>
                 <option value="readonly">Read only</option>
@@ -103,7 +102,7 @@ export function RoleCheckboxes({
         const checked = selected.has(role.id);
         return (
           <div
-            {...stylex.props(row.row, row.tap)}
+            {...stylex.props(row.row, row.checkboxRow, row.tap)}
             role="checkbox"
             aria-checked={checked}
             aria-label={`${role.name} role tag`}

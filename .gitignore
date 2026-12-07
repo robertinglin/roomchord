@@ -7,3 +7,9 @@ matterhorn-frontend-bundle.zip
 .tmp/
 *.onnx
 .matterhorn/
+
+mtn-frontend-manifest.json
+mtn-frontend-bundle.zip
+.mtn-live/
+.mtn-live-objects/
+.mtn/

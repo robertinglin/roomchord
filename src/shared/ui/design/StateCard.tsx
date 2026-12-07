@@ -10,7 +10,9 @@ const spinAnim = stylex.keyframes({
 const styles = stylex.create({
   card: {
     width: "min(440px,100%)",
-    padding: "28px",
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    padding: "clamp(16px, 4vw, 28px)",
     borderRadius: tokens.radiusPanel,
     backgroundColor: tokens.surface,
     border: `1px solid ${tokens.borderSoft}`,

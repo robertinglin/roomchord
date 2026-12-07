@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { DirectThreadReservation } from "matterhorn-sdk/client";
+import type { DirectThreadReservation } from "@mtngg/sdk/client";
 
 export type GroupThreadInput = { memberIds: string[]; name?: string };
 export type MemberOption = { id: string; name: string };
@@ -17,6 +17,7 @@ export function GroupDmCreateDialog({
   onCreated: (threadId: string) => void;
 }) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
@@ -29,13 +30,34 @@ export function GroupDmCreateDialog({
   }, [memberCandidates, query]);
 
   useEffect(() => {
-    searchRef.current?.focus();
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    // Let touch users browse the people list without opening the keyboard.
+    const initialFocus = window.matchMedia?.("(pointer: fine)").matches ? searchRef.current : dialogRef.current;
+    initialFocus?.focus({ preventScroll: true });
+    return () => { previousFocus?.focus({ preventScroll: true }); };
+  }, []);
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      return;
     }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+    if (event.key !== "Tab") return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
+    ));
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === event.currentTarget)) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
 
   function toggleMember(memberId: string) {
     setSelectedMemberIds((current) => current.includes(memberId)
@@ -57,7 +79,7 @@ export function GroupDmCreateDialog({
 
   return createPortal(
     <div className="group-dm-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="group-dm-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <section ref={dialogRef} tabIndex={-1} className="group-dm-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={handleKeyDown}>
         <header className="group-dm-dialog-head">
           <span>
             <h2 id={titleId}>New group conversation</h2>

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import type { CommentThread, ThreadComment } from "@shared/model/commentThreads";
 import { NotificationControlsMenu } from "./NotificationControlsMenu";
-import type { NotificationMode, NotificationMute } from "matterhorn-sdk/browser";
+import type { NotificationMode, NotificationMute } from "@mtngg/sdk/browser";
 
 /** Generic comments-thread surface; feature orchestration supplies the data and actions. */
 export function ThreadPanel({

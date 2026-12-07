@@ -10,7 +10,7 @@ describe("notificationLinkParam", () => {
 
   it("reads link params from kind-wrapped notification intents", () => {
     const intent = {
-      kind: "matterhorn.notification-intent",
+      kind: "mtn.notification-intent",
       value: { link: { params: { memberId: "lee" } } }
     };
 
@@ -19,9 +19,9 @@ describe("notificationLinkParam", () => {
 
   it("reads link params from nested payload wrappers", () => {
     const intent = {
-      kind: "matterhorn.notification-envelope",
+      kind: "mtn.notification-envelope",
       payload: {
-        kind: "matterhorn.notification-intent",
+        kind: "mtn.notification-intent",
         value: { link: { params: { channelId: "launch" } } }
       }
     };

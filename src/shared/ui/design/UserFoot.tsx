@@ -8,9 +8,10 @@ import { MicGlyph, MicOffGlyph, GearGlyph, HeadphonesGlyph } from "./icons";
 const styles = stylex.create({
   foot: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
-    gap: "10px",
-    padding: "10px",
+    gap: "8px",
+    padding: "10px 10px calc(10px + env(safe-area-inset-bottom, 0px))",
     borderTop: "1px solid oklch(0.11 0.006 250 / 0.72)",
     backgroundColor: tokens.surface,
     flex: "0 0 auto",
@@ -21,7 +22,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: "10px",
     minWidth: 0,
-    flex: 1,
+    flex: "1 1 100px",
     border: 0,
     background: "transparent",
     cursor: "pointer",
@@ -40,7 +41,7 @@ const styles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  sub: { display: "block", fontSize: "11px", color: tokens.quiet },
+  sub: { display: "block", fontSize: "11px", color: tokens.quiet, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   btns: { display: "flex", gap: "4px", flex: "0 0 auto" },
 });
 

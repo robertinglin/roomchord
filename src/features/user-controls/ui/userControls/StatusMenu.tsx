@@ -9,8 +9,8 @@ const styles = stylex.create({
   menu: {
     position: "fixed",
     left: "8px",
-    bottom: "58px",
-    zIndex: 30,
+    bottom: "calc(68px + env(safe-area-inset-bottom, 0px))",
+    zIndex: 71,
     width: "min(280px, calc(100vw - 16px))",
     display: "grid",
     gap: "4px",
@@ -18,6 +18,9 @@ const styles = stylex.create({
     borderRadius: tokens.radiusPanel,
     backgroundColor: tokens.surfaceDeep,
     boxShadow: tokens.elevPanel,
+    maxHeight: "calc(var(--mosh-viewport-height, 100dvh) - 96px)",
+    overflowY: "auto",
+    overscrollBehaviorY: "contain",
   },
   item: {
     minWidth: 0,

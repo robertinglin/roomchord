@@ -19,7 +19,15 @@ const MENTION_QUERY_RE = /(?:^|[\s\u200B])@([^\n@]*)$/u;
 type MentionCandidate = { id: string; name: string };
 
 const styles = stylex.create({
-  wrap: { flex: "0 0 auto", padding: "0 16px 18px" },
+  wrap: {
+    position: "relative",
+    flex: "0 0 auto",
+    minWidth: 0,
+    padding: "0 16px max(18px, env(safe-area-inset-bottom))",
+    "@media (max-width: 767px)": {
+      padding: "0 10px max(10px, env(safe-area-inset-bottom))",
+    },
+  },
   reply: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr) auto",
@@ -57,8 +65,9 @@ const styles = stylex.create({
   },
   input: {
     width: "100%",
+    minWidth: 0,
     minHeight: "46px",
-    maxHeight: "160px",
+    maxHeight: "min(160px, calc(var(--mosh-viewport-height, 100dvh) * .24))",
     overflowY: "auto",
     padding: "12px 14px 8px",
     border: 0,
@@ -68,7 +77,17 @@ const styles = stylex.create({
     fontSize: "15px",
     lineHeight: 1.4,
     whiteSpace: "pre-wrap",
-    ":empty::before": { content: "attr(data-placeholder)", color: tokens.quiet },
+    overflowWrap: "anywhere",
+    "@media (pointer: coarse)": { fontSize: "16px" },
+    ":empty::before": {
+      content: "attr(data-placeholder)",
+      color: tokens.quiet,
+      display: "block",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+    },
   },
   mentionMenu: {
     position: "absolute",
@@ -77,6 +96,8 @@ const styles = stylex.create({
     bottom: "calc(100% + 8px)",
     zIndex: 12,
     display: "grid",
+    maxHeight: "min(280px, calc(var(--mosh-viewport-height, 100dvh) * .4))",
+    overflowY: "auto",
     gap: "4px",
     padding: "6px",
     border: `1px solid ${tokens.borderSoft}`,
@@ -93,17 +114,20 @@ const styles = stylex.create({
     color: tokens.muted,
     textAlign: "left",
     cursor: "pointer",
+    overflowWrap: "anywhere",
+    "@media (pointer: coarse)": { minHeight: "44px" },
     ":hover": { backgroundColor: tokens.panelHover, color: tokens.fg },
   },
   mentionSelected: { backgroundColor: tokens.panelActive, color: tokens.fg },
   bottom: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto auto",
+    display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: "8px",
     padding: "6px 10px 9px",
   },
   left: {
+    flex: "1 1 auto",
     minWidth: 0,
     display: "flex",
     flexWrap: "wrap",
@@ -111,9 +135,18 @@ const styles = stylex.create({
     gap: "4px",
   },
   length: {
+    marginLeft: "auto",
+    whiteSpace: "nowrap",
     color: tokens.quiet,
     fontFamily: tokens.fontMono,
     fontSize: "11px",
+    "@media (max-width: 479px)": {
+      position: "absolute",
+      width: "1px",
+      height: "1px",
+      overflow: "hidden",
+      clipPath: "inset(50%)",
+    },
   },
 });
 
@@ -234,10 +267,29 @@ export function MessageComposer({
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
   const editorRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
 
   const mentionOptions = mentionQuery === null ? [] : mentionCandidates(memberNamesById, mentionQuery);
   const mentionMenuOpen = mentionOptions.length > 0;
   const canSendEmpty = canSendWithoutText === true;
+
+  useEffect(() => {
+    if (!composerEmojiOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      if (!footerRef.current?.contains(event.target as Node)) setComposerEmojiOpen(false);
+    }
+    function dismissEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setComposerEmojiOpen(false);
+      editorRef.current?.focus();
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissEscape);
+    };
+  }, [composerEmojiOpen]);
 
   useEffect(() => {
     if (focusKey === undefined) return;
@@ -379,7 +431,7 @@ export function MessageComposer({
   }
 
   return (
-    <footer {...stylex.props(styles.wrap)}>
+    <footer ref={footerRef} {...stylex.props(styles.wrap)} className={`composer ${stylex.props(styles.wrap).className}`}>
       {replyTo ? (
         <div {...stylex.props(styles.reply)}>
           <span {...stylex.props(styles.replyCopy)}>
@@ -393,6 +445,7 @@ export function MessageComposer({
         <div
           ref={editorRef}
           {...stylex.props(styles.input)}
+          className={`composer-input ${stylex.props(styles.input).className}`}
           contentEditable={!disabled}
           role="textbox"
           aria-multiline="true"
@@ -438,7 +491,7 @@ export function MessageComposer({
             })}
           </fieldset>
         ) : null}
-        <div {...stylex.props(styles.bottom)}>
+        <div {...stylex.props(styles.bottom)} className={`composer-bottom ${stylex.props(styles.bottom).className}`}>
           <span {...stylex.props(styles.left)}>
             <Button aria-label="Insert link" title="Insert link" disabled={disabled} onClick={insertLink}>
               <ExternalLinkGlyph size={16} />
@@ -463,14 +516,20 @@ export function MessageComposer({
         </div>
       </div>
       {composerEmojiOpen ? (
-        <InlineEmojiPicker
-          ariaLabel="Message emoji picker"
-          searchPlaceholder="Search emoji"
-          onSelect={(emoji) => {
-            insertText(emoji);
-            setComposerEmojiOpen(false);
-          }}
-        />
+        <div className="composer-emoji-popover">
+          <div className="composer-popover-head">
+            <strong>Emoji</strong>
+            <button type="button" aria-label="Close emoji picker" onClick={() => { setComposerEmojiOpen(false); editorRef.current?.focus(); }}>×</button>
+          </div>
+          <InlineEmojiPicker
+            ariaLabel="Message emoji picker"
+            searchPlaceholder="Search emoji"
+            onSelect={(emoji) => {
+              insertText(emoji);
+              setComposerEmojiOpen(false);
+            }}
+          />
+        </div>
       ) : null}
     </footer>
   );

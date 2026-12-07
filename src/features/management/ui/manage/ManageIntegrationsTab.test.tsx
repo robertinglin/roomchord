@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { IntegrationController } from "matterhorn-sdk/browser";
+import type { IntegrationController } from "@mtngg/sdk/browser";
 import { ManageIntegrationsTab } from "@features/management/ui/manage/ManageIntegrationsTab";
 
 const installation = {

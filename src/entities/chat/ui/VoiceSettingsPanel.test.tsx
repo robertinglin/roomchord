@@ -13,14 +13,14 @@ const recording = vi.hoisted(() => ({
 
 const diagnostics = vi.hoisted(() => ({ run: vi.fn() }));
 
-vi.mock("matterhorn-sdk/browser/voiceOutboundRecordingTest", () => ({
+vi.mock("@mtngg/sdk/browser/voiceOutboundRecordingTest", () => ({
   startVoiceProcessingRecordingTest: recording.start,
   stopVoiceProcessingRecordingForPlayback: recording.stopForPlayback,
   stopVoiceProcessingRecordingTest: recording.stop,
   updateVoiceProcessingRecordingTestPlayback: recording.update
 }));
 
-vi.mock("matterhorn-sdk/browser/voicePipelineDiagnostics", () => ({
+vi.mock("@mtngg/sdk/browser/voicePipelineDiagnostics", () => ({
   runVoiceProcessingPipelineDiagnostic: diagnostics.run
 }));
 

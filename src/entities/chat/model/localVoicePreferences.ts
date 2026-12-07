@@ -1,4 +1,4 @@
-import type { CallMediaSettings, CallVoiceProcessingSettings } from "matterhorn-sdk/browser/types";
+import type { CallMediaSettings, CallVoiceProcessingSettings } from "@mtngg/sdk/browser/types";
 
 const VOICE_PREFERENCES_STORAGE_PREFIX = "matterhorn:mosh:voice-preferences:";
 const DEFAULT_PTT_KEY = "Backquote";

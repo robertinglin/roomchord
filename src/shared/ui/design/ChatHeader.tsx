@@ -5,16 +5,26 @@ import { tokens } from "../theme.stylex";
 const styles = stylex.create({
   head: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: "12px",
-    padding: "13px 16px",
+    padding: "calc(13px + env(safe-area-inset-top, 0px)) 16px 13px",
     borderBottom: "1px solid oklch(0.11 0.006 250 / 0.72)",
     flex: "0 0 auto",
     minHeight: "56px",
-    "@media (max-width: 599px)": {
+    "@media (max-width: 767px)": {
       minHeight: "52px",
-      padding: "10px 12px",
+      padding: "calc(8px + env(safe-area-inset-top, 0px)) 12px 8px",
+      gap: "8px",
     },
+  },
+  heading: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: "10px",
+    flex: "1 1 0%",
+    minWidth: 0,
+    "@media (max-width: 767px)": { flexDirection: "column", alignItems: "stretch", gap: "2px" },
   },
   chanIcon: { width: "22px", height: "22px", color: tokens.muted, flex: "0 0 auto", display: "inline-flex" },
   title: {
@@ -22,6 +32,11 @@ const styles = stylex.create({
     fontFamily: tokens.fontDisplay,
     fontSize: "16px",
     fontWeight: 700,
+    minWidth: 0,
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
   topic: {
     fontSize: "13px",
@@ -30,26 +45,24 @@ const styles = stylex.create({
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    "::before": { content: '"│"', margin: "0 8px", color: tokens.border },
-    "@media (max-width: 599px)": {
-      "::before": { content: '""', margin: 0 },
-    },
   },
   sep: { width: "1px", height: "26px", backgroundColor: tokens.border, margin: "0 2px", flex: "0 0 auto" },
   members: {
     display: "flex",
     alignItems: "center",
     marginLeft: "auto",
-    "@media (max-width: 599px)": {
+    "@media (max-width: 767px)": {
       display: "none",
     },
   },
   mobileToggle: {
     display: "none",
-    "@media (max-width: 599px)": {
+    flexShrink: 0,
+    "@media (max-width: 767px)": {
       display: "grid",
     },
   },
+  actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px", minWidth: 0 },
   av: {
     width: "28px",
     height: "28px",
@@ -79,12 +92,14 @@ export function ChatHeader({
     <header {...stylex.props(styles.head)}>
       {mobileToggle ? <span {...stylex.props(styles.mobileToggle)}>{mobileToggle}</span> : null}
       {icon && <span {...stylex.props(styles.chanIcon)}>{icon}</span>}
-      <h2 {...stylex.props(styles.title)}>{title}</h2>
-      {topic && <span {...stylex.props(styles.topic)}>{topic}</span>}
+      <div {...stylex.props(styles.heading)}>
+        <h2 {...stylex.props(styles.title)} title={title}>{title}</h2>
+        {topic && <span {...stylex.props(styles.topic)} title={topic}>{topic}</span>}
+      </div>
       {actions && (
         <>
           <span {...stylex.props(styles.sep)} />
-          {actions}
+          <div {...stylex.props(styles.actions)}>{actions}</div>
         </>
       )}
       {memberAvatars && memberAvatars.length > 0 && (

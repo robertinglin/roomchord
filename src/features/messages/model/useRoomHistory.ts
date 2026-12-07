@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { EncryptedEventResponse, Room } from "matterhorn-sdk/client";
+import type { EncryptedEventResponse, Room } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
 
 export type RoomHistoryState = {

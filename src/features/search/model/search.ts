@@ -1,5 +1,5 @@
-import type { RoomDataScope } from "matterhorn-sdk/browser";
-import type { RoomSearchInput } from "matterhorn-sdk/client";
+import type { RoomDataScope } from "@mtngg/sdk/browser";
+import type { RoomSearchInput } from "@mtngg/sdk/client";
 
 export type SearchScope = "all" | "messages" | "files" | "members" | "channels" | "threads";
 

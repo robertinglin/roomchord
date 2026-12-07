@@ -6,6 +6,7 @@ import { tokens } from "./theme.stylex";
 const styles = stylex.create({
   panel: {
     display: "grid",
+    minWidth: 0,
     gap: "10px",
     padding: "10px",
     border: `1px solid ${tokens.borderSoft}`,
@@ -16,6 +17,7 @@ const styles = stylex.create({
   panelConnected: { borderColor: "oklch(0.74 0.13 155 / 0.28)" },
   bar: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
     gap: "10px",
@@ -26,7 +28,7 @@ const styles = stylex.create({
   },
   header: {
     display: "grid",
-    gridTemplateColumns: "16px minmax(0, 1fr) 32px",
+    gridTemplateColumns: "16px minmax(0, 1fr) auto",
     alignItems: "center",
     gap: "8px",
   },
@@ -50,14 +52,15 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     fontSize: "11px",
   },
-  row: { display: "flex", alignItems: "center", gap: "8px" },
-  rowBar: { gap: "10px" },
+  row: { display: "flex", flexWrap: "wrap", minWidth: 0, alignItems: "center", gap: "8px" },
+  rowBar: { gap: "10px", justifyContent: "center" },
   textHidden: { display: "none" },
   error: {
     margin: 0,
     color: tokens.danger,
     fontSize: "12px",
     fontWeight: 700,
+    overflowWrap: "anywhere",
   },
 });
 

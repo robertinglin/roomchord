@@ -74,7 +74,7 @@ export function ManageOverviewTab({
           <h3 {...stylex.props(panel.h3)}>Your membership</h3>
         </header>
         <div {...stylex.props(panel.bodyFlush)}>
-          <div {...stylex.props(row.row)}>
+          <div {...stylex.props(row.row, row.withLead)}>
             <span {...stylex.props(row.rowLead)}>
               <Avatar src={actorAvatar} name={actor.displayName} size="md" status="on" alt={actor.displayName || "you"} />
             </span>
@@ -82,7 +82,7 @@ export function ManageOverviewTab({
               <span {...stylex.props(row.rowTitle)}>{actor.displayName || "you"}</span>
             </span>
             {chip ? (
-              <span {...stylex.props(row.rowEnd)}>
+              <span {...stylex.props(row.rowEnd, row.leadEnd)}>
                 <RoleChip label={chip.label} color={chip.color} />
               </span>
             ) : null}

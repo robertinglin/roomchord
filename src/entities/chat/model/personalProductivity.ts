@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Bookmark, Reminder } from "matterhorn-sdk/browser";
-import type { Room } from "matterhorn-sdk/client";
+import type { Bookmark, Reminder } from "@mtngg/sdk/browser";
+import type { Room } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
 
 export type PersonalProductivityInput = {

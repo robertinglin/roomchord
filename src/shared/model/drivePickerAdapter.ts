@@ -1,7 +1,7 @@
 import type {
   ThirdPartyConnection
-} from "matterhorn-sdk/client";
-import type { DriveRoomUploadResult } from "matterhorn-sdk/file-picker";
+} from "@mtngg/sdk/client";
+import type { DriveRoomUploadResult } from "@mtngg/sdk/file-picker";
 import type { AttachmentPickerDriveEntry } from "@shared/model/attachmentPicker";
 
 export type DrivePickerEntry = AttachmentPickerDriveEntry;

@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type {
   MediaModerationController,
   MediaModerationResult
-} from "matterhorn-sdk/browser/mediaModeration";
-import type { RelaySessionStatus } from "matterhorn-sdk/launcher/types";
-import type { Media } from "matterhorn-sdk/client";
+} from "@mtngg/sdk/browser/mediaModeration";
+import type { RelaySessionStatus } from "@mtngg/sdk/launcher/types";
+import type { Media } from "@mtngg/sdk/client";
 
 export type VoiceMemberModerationAction = "mute" | "deafen" | "kick" | "suppress";
 

@@ -1,4 +1,4 @@
-import type { ManagementAction, ManagementScope, RoleRule } from "matterhorn-sdk/browser";
+import type { ManagementAction, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 
 export type PermissionDecision = "inherit" | "allow" | "deny";
 

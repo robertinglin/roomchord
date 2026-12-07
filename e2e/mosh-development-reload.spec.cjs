@@ -23,8 +23,8 @@ test("applies a rebuilt development iframe without losing room state", async ({ 
     () => mosh.output.text,
     { timeout: 90_000, message: "Matterhorn should rebuild the changed development frontend" }
   ).toContain("Matterhorn frontend bundle rebuilt. Reload the browser.");
-  await expect(page.getByTestId("matterhorn-development-update")).toBeVisible({ timeout: 30_000 });
-  const reload = page.getByTestId("matterhorn-development-reload");
+  await expect(page.getByTestId("mtn-development-update")).toBeVisible({ timeout: 30_000 });
+  const reload = page.getByTestId("mtn-development-reload");
   await expect(reload).toBeVisible({ timeout: 30_000 });
   await reload.click();
 

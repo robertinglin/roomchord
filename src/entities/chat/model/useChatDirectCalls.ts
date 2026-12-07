@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DirectCallOrchestrator } from "matterhorn-sdk/browser/directCalls";
-import type { DirectCallDockOptions } from "matterhorn-sdk/browser/directCallDock";
-import { MeshRoomCallController } from "matterhorn-sdk/browser/meshRoomCalls";
-import type { MediaDeviceController } from "matterhorn-sdk/browser/mediaDevices";
-import type { CallMediaSettings, CallMode, DirectCallState, PeerJsMediaConnection, RoomParticipant } from "matterhorn-sdk/browser/types";
+import { DirectCallOrchestrator } from "@mtngg/sdk/browser/directCalls";
+import type { DirectCallDockOptions } from "@mtngg/sdk/browser/directCallDock";
+import { MeshRoomCallController } from "@mtngg/sdk/browser/meshRoomCalls";
+import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
+import type { CallMediaSettings, CallMode, DirectCallState, PeerJsMediaConnection, RoomParticipant } from "@mtngg/sdk/browser/types";
 import { mediaBridgeFromHost } from "@entities/chat/api/callBridge";
 import { avatarForActor } from "@entities/chat/model/chatViewModel";
 import type { Actor, AvatarSource, ChatState, MemberModeration, RoomMember } from "@entities/chat/model/types";
-import type { Room } from "matterhorn-sdk/client";
+import type { Room } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
 
 type Input = {

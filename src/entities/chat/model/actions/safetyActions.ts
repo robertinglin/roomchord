@@ -1,4 +1,4 @@
-import type { Room } from "matterhorn-sdk/client";
+import type { Room } from "@mtngg/sdk/client";
 import type {
   ActiveRules,
   AutoModDecision,
@@ -8,7 +8,7 @@ import type {
   ModerationAuditEntry,
   ModerationAuditQuery,
   ModerationReport
-} from "matterhorn-sdk/browser";
+} from "@mtngg/sdk/browser";
 import type { Mosh } from "../../../../../types";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
 

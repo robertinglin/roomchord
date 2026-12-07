@@ -6,7 +6,7 @@ import { latestDirectMessageTime } from "@entities/chat/model/state";
 import type { ChatUiActions } from "@entities/chat/model/chatUiStore";
 import type { ChatState, DirectThread, Message } from "@entities/chat/model/types";
 import { currentHash, directThreadForUsers, hasDirectMessages, linkedMessageLocation } from "@entities/chat/model/chatViewModel";
-import type { Room } from "matterhorn-sdk/client";
+import type { Room } from "@mtngg/sdk/client";
 import type { Mosh} from "../../../../types";
 
 export type ChatSyncEffectsInput = {

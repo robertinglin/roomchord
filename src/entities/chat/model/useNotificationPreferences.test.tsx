@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { createNotificationPreferencesClient } from "matterhorn-sdk/browser";
+import { createNotificationPreferencesClient } from "@mtngg/sdk/browser";
 import { describe, expect, it, vi } from "vitest";
 import { useNotificationPreferences } from "./useNotificationPreferences";
 

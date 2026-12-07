@@ -1,4 +1,4 @@
-// matterhorn-mosh/src/sdk-app.cjs
+// mtn-mosh/src/sdk-app.cjs
 //
 // Chat primary backend authored through the declarative schema builder.
 // This is the source of truth; running this file emits the full Matterhorn app
@@ -7,7 +7,7 @@
 // descriptors that model/effects.cjs interprets, so no app code runs on a node.
 
 const path = require("node:path");
-const { p, action, query, defineModel, defineApp, permissions } = require("matterhorn-sdk");
+const { p, action, query, defineModel, defineApp, permissions } = require("@mtngg/sdk");
 
 const packageRoot = path.join(__dirname, ".");
 const frontendCommand = path.join(packageRoot, "shared", "frontendCommand.cjs");
@@ -1023,12 +1023,12 @@ const notifications = {
 /* ----- compose with shared plugins + views + routes ----- */
 
 const app = defineApp({
-  id: "gg.matterhorn.mosh",
+  id: "gg.mtn.mosh",
   name: "Mosh",
   version: "1.0.0",
-  pluginId: "gg.matterhorn.mosh.plugin",
-  slug: "matterhorn-mosh",
-  packageName: "matterhorn-mosh",
+  pluginId: "gg.mtn.mosh.plugin",
+  slug: "mtn-mosh",
+  packageName: "mtn-mosh",
   packageRoot,
   exportPrefix: "mosh",
   constantPrefix: "MOSH",
@@ -1037,7 +1037,7 @@ const app = defineApp({
     icon: "icon.svg",
     port: 42732,
     devEntry: "src/index.tsx",
-    builtEntry: "matterhorn-mosh.js",
+    builtEntry: "mtn-mosh.js",
     dist: "dist",
     dev: {
       command: process.execPath,
@@ -1058,7 +1058,7 @@ const app = defineApp({
       args: [frontendCommand, "build", packageRoot],
     },
   },
-  matterhorn: {
+  mtn: {
     frontendProjection: "chat",
   },
   // Drive is optional: the app remains usable with encrypted room files when
@@ -1079,7 +1079,7 @@ const app = defineApp({
     ],
   },
   example: {
-    id: "matterhorn-mosh",
+    id: "mtn-mosh",
     title: "Mosh Matterhorn example",
   },
   model: chat.withOperations(operations),
@@ -1483,19 +1483,19 @@ const app = defineApp({
     {
       path: "/",
       component: "ChatRoomPage",
-      requires: ["gg.matterhorn.mosh.plugin"],
+      requires: ["gg.mtn.mosh.plugin"],
     },
     {
       path: "/dms",
       component: "DirectMessagesPage",
-      requires: ["gg.matterhorn.mosh.plugin"],
+      requires: ["gg.mtn.mosh.plugin"],
     },
     {
       path: "/rooms",
       component: "MediaRoomsPage",
       requires: [
-        "gg.matterhorn.examples.plugins.media-rooms",
-        "gg.matterhorn.examples.plugins.screen-share",
+        "gg.mtn.examples.plugins.media-rooms",
+        "gg.mtn.examples.plugins.screen-share",
       ],
     },
   ],

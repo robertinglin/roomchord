@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Room } from "matterhorn-sdk/client";
+import type { Room } from "@mtngg/sdk/client";
 import type {
   NotificationPreferencesClient,
   NotificationPreferencesDocument,
@@ -8,7 +8,7 @@ import type {
   NotificationPreference,
   NotificationResolution,
   NotificationScope
-} from "matterhorn-sdk/browser";
+} from "@mtngg/sdk/browser";
 import type { Mosh } from "../../../../types";
 
 export type NotificationPreferencesController = {

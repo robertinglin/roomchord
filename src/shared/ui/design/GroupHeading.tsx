@@ -34,6 +34,7 @@ const styles = stylex.create({
     cursor: "pointer",
     textAlign: "left",
     padding: 0,
+    "@media (max-width: 767px), (pointer: coarse)": { minHeight: "44px" },
   },
   label: {
     flex: 1,

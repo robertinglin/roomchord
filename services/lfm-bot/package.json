@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@huggingface/transformers": "4.2.0",
-    "matterhorn-node-service": "link:../../../matterhorn/packages/matterhorn-node-service",
-    "matterhorn-sdk": "link:../../../matterhorn/packages/matterhorn-sdk"
+    "mtn-node-service": "link:../../../matterhorn/packages/mtn-node-service",
+    "@mtngg/sdk": "link:../../../matterhorn/packages/mtn-sdk"
   },
   "engines": {
     "node": ">=22.12"

@@ -1,4 +1,4 @@
-import type { ManagementRole, ManagementScope, RoleRule } from "matterhorn-sdk/browser";
+import type { ManagementRole, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 
 export type ConfiguredMemberAccess = {
   scope: ManagementScope;

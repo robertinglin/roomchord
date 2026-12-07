@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { displayName } from "matterhorn-sdk/browser/displayName";
-import { channelReadTopic, roleRank, unreadCountsByTopic, type ReadTopic, type TopicReadCursor, type TopicReadableItem } from "matterhorn-sdk/browser";
+import { displayName } from "@mtngg/sdk/browser/displayName";
+import { channelReadTopic, roleRank, unreadCountsByTopic, type ReadTopic, type TopicReadCursor, type TopicReadableItem } from "@mtngg/sdk/browser";
 import type { MessageForwardTarget } from "@entities/chat/model/messageForwardingTypes";
 import type { ActiveView } from "@entities/chat/model/chatUiStore";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
@@ -18,7 +18,7 @@ import {
   memberNamesForState
 } from "@entities/chat/model/chatViewModel";
 import { threadTitle } from "@entities/chat/model/directThreads";
-import type { Room } from "matterhorn-sdk/client";
+import type { Room } from "@mtngg/sdk/client";
 import type { Mosh} from "../../../../types";
 
 export type ChatViewDataInput = {

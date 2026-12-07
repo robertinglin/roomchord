@@ -126,7 +126,7 @@ function createMoshBot(service, model, options = {}) {
     allowedChannelIds: options.allowedChannelIds || [],
     contextMessages: options.contextMessages ?? 8,
     systemPrompt: options.systemPrompt,
-    pluginId: options.pluginId || "gg.matterhorn.mosh.plugin",
+    pluginId: options.pluginId || "gg.mtn.mosh.plugin",
     queueCapacity: options.queueCapacity ?? 32,
     maxAttempts: options.maxAttempts ?? 3,
     retryBaseMs: options.retryBaseMs ?? 1_000,

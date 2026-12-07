@@ -54,7 +54,7 @@ describe("visible chat read cursors", () => {
         members: { alice: { readTags: {} } },
         messages: {},
         directMessages: {
-          "direct-message": { id: "direct-message", protocol: "matterhorn.direct.v1", threadId: "thread-1", createdAt: 30 }
+          "direct-message": { id: "direct-message", protocol: "mtn.direct.v1", threadId: "thread-1", createdAt: 30 }
         },
         rooms: []
       }

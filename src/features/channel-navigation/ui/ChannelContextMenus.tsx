@@ -2,7 +2,7 @@ import React from "react";
 import type { Channel, MediaRoom } from "@entities/chat/model/types";
 import type { NotificationPreferencesController } from "@entities/chat/model/useNotificationPreferences";
 import { NotificationControlsMenu } from "@shared/ui/NotificationControlsMenu";
-import type { NotificationMute, NotificationScope } from "matterhorn-sdk/browser";
+import type { NotificationMute, NotificationScope } from "@mtngg/sdk/browser";
 
 function copyScopeLink(scope: "channel" | "voice", id: string) {
   const url = new URL(window.location.href);

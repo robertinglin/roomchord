@@ -1,5 +1,5 @@
-import { displayName } from "matterhorn-sdk/browser/displayName";
-import { parseMarkdown, type MarkdownEmbed } from "matterhorn-sdk/browser/markdown";
+import { displayName } from "@mtngg/sdk/browser/displayName";
+import { parseMarkdown, type MarkdownEmbed } from "@mtngg/sdk/browser/markdown";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import type { Actor, AvatarSource, ChatState, DirectThread, MemberId, Message, MessageId, RoomMember, ThreadId } from "@entities/chat/model/types";
 import {

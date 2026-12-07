@@ -1,6 +1,6 @@
-import type { EphemeralToken } from "matterhorn-sdk/browser/liveRoomConnector";
-import type { CallMediaSettings, CallMediaTrackInfo, ScreenPreviewSnapshot, SfuCallState, SfuPeerPhase } from "matterhorn-sdk/browser/types";
-import type { MediaDeviceController } from "matterhorn-sdk/browser/mediaDevices";
+import type { EphemeralToken } from "@mtngg/sdk/browser/liveRoomConnector";
+import type { CallMediaSettings, CallMediaTrackInfo, ScreenPreviewSnapshot, SfuCallState, SfuPeerPhase } from "@mtngg/sdk/browser/types";
+import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import type { MediaRoom } from "@entities/chat/model/types";
 

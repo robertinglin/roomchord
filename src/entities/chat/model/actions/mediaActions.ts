@@ -1,4 +1,4 @@
-import type { CallMediaSettings } from "matterhorn-sdk/browser/types";
+import type { CallMediaSettings } from "@mtngg/sdk/browser/types";
 import { directCallMatchesThread } from "@entities/chat/model/directCallThreads";
 import { mediaWithVoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import { canEditRoom } from "@entities/chat/model/roles";

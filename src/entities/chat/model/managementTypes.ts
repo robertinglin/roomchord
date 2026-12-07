@@ -1,5 +1,5 @@
 import type { RoomRoleAccess } from "@entities/chat/model/types";
-import type { RoleRule } from "matterhorn-sdk/browser";
+import type { RoleRule } from "@mtngg/sdk/browser";
 
 export type ManagementTab = "overview" | "channels" | "voice" | "roles" | "members" | "bots" | "admin" | "community" | "integrations" | "audio";
 export type RoleInput = { roleId: string; name: string; description?: string; color?: string; rules?: RoleRule[] };

@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { MediaDeviceController, MediaDeviceState } from "matterhorn-sdk/browser/mediaDevices";
+import type { MediaDeviceController, MediaDeviceState } from "@mtngg/sdk/browser/mediaDevices";
 import * as stylex from "@stylexjs/stylex";
-import { runVoiceProcessingPipelineDiagnostic, type VoicePipelineDiagnosticResult } from "matterhorn-sdk/browser/voicePipelineDiagnostics";
+import { runVoiceProcessingPipelineDiagnostic, type VoicePipelineDiagnosticResult } from "@mtngg/sdk/browser/voicePipelineDiagnostics";
 import {
   startVoiceProcessingRecordingTest,
   stopVoiceProcessingRecordingForPlayback,
   stopVoiceProcessingRecordingTest,
   updateVoiceProcessingRecordingTestPlayback,
   type VoiceProcessingRecordingTestSession
-} from "matterhorn-sdk/browser/voiceOutboundRecordingTest";
+} from "@mtngg/sdk/browser/voiceOutboundRecordingTest";
 import { pttKeyFromKeyboardEvent, voiceProcessingSettingsFromPreferences, type VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import { Switch } from "@shared/ui/SettingsControls";
 import { range, button, misc } from "@shared/ui/manage.styles";
@@ -238,7 +238,7 @@ export function VoiceSettingsPanel({
 
         <section {...stylex.props(vs.section)} aria-labelledby="voice-output-volume-heading">
           <header {...stylex.props(vs.sectionHead)}><strong id="voice-output-volume-heading" {...stylex.props(vs.eyebrow)}>Output volume</strong><span {...stylex.props(vs.sectionDesc)}>Adjust how loud voice audio is for you.</span></header>
-          <div {...stylex.props(vs.card)}><div {...stylex.props(vs.sliderRow)}><input aria-label="Output volume" type="range" min="0" max="100" value={Math.round(mediaDeviceState.outputVolume * 100)} onChange={(event) => mediaDeviceController?.setOutputVolume(Number(event.target.value) / 100)} {...stylex.props(range.range)} /><span {...stylex.props(range.rangeVal)}>{Math.round(mediaDeviceState.outputVolume * 100)}%</span></div></div>
+          <div {...stylex.props(vs.card)}><div {...stylex.props(vs.sliderRow)}><input aria-label="Output volume" type="range" min="0" max="100" value={Math.round(mediaDeviceState.outputVolume * 100)} style={rangeFill(Math.round(mediaDeviceState.outputVolume * 100), 100)} onChange={(event) => mediaDeviceController?.setOutputVolume(Number(event.target.value) / 100)} {...stylex.props(range.range)} /><span {...stylex.props(range.rangeVal)}>{Math.round(mediaDeviceState.outputVolume * 100)}%</span></div></div>
         </section>
 
         <section {...stylex.props(vs.section)} aria-labelledby="voice-volume-heading">
@@ -263,7 +263,7 @@ export function VoiceSettingsPanel({
             <button type="button" role="radio" aria-checked={!draftPreferences.pushToTalk} onClick={() => update({ pushToTalk: false })} {...stylex.props(vs.mode, !draftPreferences.pushToTalk && vs.modeSelected)}><span {...stylex.props(vs.radio, !draftPreferences.pushToTalk && vs.radioSelected)}>{!draftPreferences.pushToTalk ? <span {...stylex.props(vs.radioDot)} /> : null}</span><span {...stylex.props(vs.modeCopy)}><span {...stylex.props(vs.modeTitle)}>Voice Activity</span><span {...stylex.props(vs.modeDesc)}>Transmit automatically when voice detection is enabled.</span></span></button>
             <button type="button" role="radio" aria-checked={draftPreferences.pushToTalk} onClick={() => update({ pushToTalk: true })} {...stylex.props(vs.mode, draftPreferences.pushToTalk && vs.modeSelected)}><span {...stylex.props(vs.radio, draftPreferences.pushToTalk && vs.radioSelected)}>{draftPreferences.pushToTalk ? <span {...stylex.props(vs.radioDot)} /> : null}</span><span {...stylex.props(vs.modeCopy)}><span {...stylex.props(vs.modeTitle)}>Push to Talk</span><span {...stylex.props(vs.modeDesc)}>Transmit only while holding your chosen shortcut.</span></span></button>
           </div>
-          {draftPreferences.pushToTalk ? <div {...stylex.props(vs.card)}><div {...stylex.props(vs.row)}><span {...stylex.props(vs.rowCopy)}><span {...stylex.props(vs.rowTitle)}>Shortcut</span><span {...stylex.props(vs.rowDesc)}>Hold this key while you speak.</span></span><span><kbd {...stylex.props(misc.kbd)}>{recordingKey ? "Listening" : keyLabel(draftPreferences.pttKey)}</kbd> <button type="button" disabled={recordingKey} onClick={() => setRecordingKey(true)} {...stylex.props(button.btn, button.ghost, button.sm)}>{recordingKey ? "Listening" : "Change"}</button></span></div></div> : <div {...stylex.props(vs.card)}><div {...stylex.props(vs.row)}><span {...stylex.props(vs.rowCopy)}><span {...stylex.props(vs.rowTitle)}>Voice detection</span><span {...stylex.props(vs.rowDesc)}>Use the Silero model to prevent background noise from opening your mic.</span></span><Switch checked={draftPreferences.sileroVad} onChange={(v) => update({ sileroVad: v })} aria-label="Silero VAD" /></div>{draftPreferences.sileroVad ? <><div {...stylex.props(vs.divider)} /><span {...stylex.props(vs.rowCopy)}><span {...stylex.props(vs.rowTitle)}>Input sensitivity</span><div {...stylex.props(vs.sliderRow)}><input aria-label="VAD threshold" type="range" min="1" max="1000" value={thresholdValue} style={rangeFill(thresholdValue, 1000)} onChange={(event) => update({ vadThreshold: Number(event.target.value) / 1000 })} {...stylex.props(range.range)} /><span {...stylex.props(range.rangeVal)}>{draftPreferences.vadThreshold.toFixed(3)}</span></div></span></> : null}</div>}
+          {draftPreferences.pushToTalk ? <div {...stylex.props(vs.card)}><div {...stylex.props(vs.row, vs.shortcutRow)}><span {...stylex.props(vs.rowCopy)}><span {...stylex.props(vs.rowTitle)}>Shortcut</span><span {...stylex.props(vs.rowDesc)}>Hold this key while you speak.</span></span><span {...stylex.props(vs.shortcutControls)}><kbd {...stylex.props(misc.kbd)}>{recordingKey ? "Listening" : keyLabel(draftPreferences.pttKey)}</kbd> <button type="button" disabled={recordingKey} onClick={() => setRecordingKey(true)} {...stylex.props(button.btn, button.ghost, button.sm)}>{recordingKey ? "Listening" : "Change"}</button></span></div></div> : <div {...stylex.props(vs.card)}><div {...stylex.props(vs.row)}><span {...stylex.props(vs.rowCopy)}><span {...stylex.props(vs.rowTitle)}>Voice detection</span><span {...stylex.props(vs.rowDesc)}>Use the Silero model to prevent background noise from opening your mic.</span></span><Switch checked={draftPreferences.sileroVad} onChange={(v) => update({ sileroVad: v })} aria-label="Silero VAD" /></div>{draftPreferences.sileroVad ? <><div {...stylex.props(vs.divider)} /><span {...stylex.props(vs.rowCopy)}><span {...stylex.props(vs.rowTitle)}>Input sensitivity</span><div {...stylex.props(vs.sliderRow)}><input aria-label="VAD threshold" type="range" min="1" max="1000" value={thresholdValue} style={rangeFill(thresholdValue, 1000)} onChange={(event) => update({ vadThreshold: Number(event.target.value) / 1000 })} {...stylex.props(range.range)} /><span {...stylex.props(range.rangeVal)}>{draftPreferences.vadThreshold.toFixed(3)}</span></div></span></> : null}</div>}
         </section>
       </> : null}
 

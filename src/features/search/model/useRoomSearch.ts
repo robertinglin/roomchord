@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { EncryptedSearchResult, Room } from "matterhorn-sdk/client";
+import type { EncryptedSearchResult, Room } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
 import { matterhornSearchInput, type SearchFilters } from "./search";
 

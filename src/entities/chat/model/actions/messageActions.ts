@@ -9,7 +9,7 @@ import {
   messageEmbeds
 } from "@entities/chat/model/chatViewModel";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
-import type { ReshareForForwardResult } from "matterhorn-sdk/browser";
+import type { ReshareForForwardResult } from "@mtngg/sdk/browser";
 
 type ForwardMessageResult = false | true | string | ReshareForForwardResult;
 type MessageDeleteResult = true | string;

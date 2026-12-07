@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { channelReadTopic, directThreadReadTopic } from "matterhorn-sdk/browser";
-import type { DirectCallState } from "matterhorn-sdk/browser/types";
+import { channelReadTopic, directThreadReadTopic } from "@mtngg/sdk/browser";
+import type { DirectCallState } from "@mtngg/sdk/browser/types";
 import { avatarForActor, canDeleteMessage, isMessageAuthor } from "@entities/chat/model/chatViewModel";
 import { directCallCanRenderRoom, directCallMatchesThread } from "@entities/chat/model/directCallThreads";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";

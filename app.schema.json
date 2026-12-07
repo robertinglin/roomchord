@@ -1,16 +1,16 @@
 {
-  "kind": "matterhorn.app-composition.schema",
+  "kind": "mtn.app-composition.schema",
   "schemaVersion": 1,
   "app": {
-    "id": "gg.matterhorn.mosh",
+    "id": "gg.mtn.mosh",
     "version": "1.0.0",
     "name": "Mosh"
   },
   "primaryPlugin": {
-    "id": "gg.matterhorn.mosh.plugin",
+    "id": "gg.mtn.mosh.plugin",
     "version": "1.0.0",
     "model": {
-      "kind": "matterhorn.primary-model.schema",
+      "kind": "mtn.primary-model.schema",
       "schemaVersion": 1,
       "state": {
         "initial": {
@@ -1799,11 +1799,11 @@
   "plugins": [
     {
       "key": "comments",
-      "id": "gg.matterhorn.examples.plugins.comments",
+      "id": "gg.mtn.examples.plugins.comments",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -2231,11 +2231,11 @@
     },
     {
       "key": "presence",
-      "id": "gg.matterhorn.examples.plugins.presence",
+      "id": "gg.mtn.examples.plugins.presence",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -2253,11 +2253,11 @@
     },
     {
       "key": "mediaRooms",
-      "id": "gg.matterhorn.examples.plugins.media-rooms",
+      "id": "gg.mtn.examples.plugins.media-rooms",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -2331,6 +2331,8 @@
                   "locked": false,
                   "archivedAt": null,
                   "participants": {},
+                  "blockedMembers": {},
+                  "memberPolicies": {},
                   "policyRevision": 0,
                   "participantCount": 0
                 }
@@ -2414,6 +2416,8 @@
                   "locked": false,
                   "archivedAt": null,
                   "participants": {},
+                  "blockedMembers": {},
+                  "memberPolicies": {},
                   "policyRevision": 0,
                   "participantCount": 0
                 }
@@ -2468,10 +2472,95 @@
             },
             "effects": [
               {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "memberPolicies",
+                "keyField": "targetMemberId",
+                "fields": {
+                  "muted": {
+                    "$if": {
+                      "when": "$record.deafened",
+                      "then": true,
+                      "else": "$payload.enabled"
+                    }
+                  },
+                  "deafened": {
+                    "$expr": "$record.deafened",
+                    "fallback": false
+                  },
+                  "suppressed": {
+                    "$expr": "$record.suppressed",
+                    "fallback": false
+                  },
+                  "mutedByDeafen": {
+                    "$if": {
+                      "when": "$record.deafened",
+                      "then": {
+                        "$if": {
+                          "when": "$payload.enabled",
+                          "then": false,
+                          "else": true
+                        }
+                      },
+                      "else": null
+                    }
+                  }
+                },
+                "deleteNullFields": true
+              },
+              {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "participants",
+                "keyField": "targetMemberId",
+                "fields": {
+                  "muted": {
+                    "$if": {
+                      "when": "$record.deafened",
+                      "then": true,
+                      "else": "$payload.enabled"
+                    }
+                  },
+                  "deafened": {
+                    "$expr": "$record.deafened",
+                    "fallback": false
+                  },
+                  "suppressed": {
+                    "$expr": "$record.suppressed",
+                    "fallback": false
+                  },
+                  "mutedByDeafen": {
+                    "$if": {
+                      "when": "$record.deafened",
+                      "then": {
+                        "$if": {
+                          "when": "$payload.enabled",
+                          "then": false,
+                          "else": true
+                        }
+                      },
+                      "else": null
+                    }
+                  }
+                },
+                "deleteNullFields": true
+              },
+              {
                 "kind": "updateRecord",
                 "collection": "rooms",
                 "id": "$payload.roomId",
                 "fields": {
+                  "policyRevision": {
+                    "$add": [
+                      {
+                        "$expr": "$record.policyRevision",
+                        "fallback": 0
+                      },
+                      1
+                    ]
+                  },
                   "updatedAt": "$createdAt"
                 }
               },
@@ -2525,10 +2614,117 @@
             },
             "effects": [
               {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "memberPolicies",
+                "keyField": "targetMemberId",
+                "fields": {
+                  "muted": {
+                    "$if": {
+                      "when": "$payload.enabled",
+                      "then": true,
+                      "else": {
+                        "$if": {
+                          "when": "$record.mutedByDeafen",
+                          "then": false,
+                          "else": {
+                            "$expr": "$record.muted",
+                            "fallback": false
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "deafened": "$payload.enabled",
+                  "suppressed": {
+                    "$expr": "$record.suppressed",
+                    "fallback": false
+                  },
+                  "mutedByDeafen": {
+                    "$if": {
+                      "when": "$payload.enabled",
+                      "then": {
+                        "$if": {
+                          "when": "$record.deafened",
+                          "then": {
+                            "$expr": "$record.mutedByDeafen",
+                            "fallback": false
+                          },
+                          "else": {
+                            "$not": "$record.muted"
+                          }
+                        }
+                      },
+                      "else": null
+                    }
+                  }
+                },
+                "deleteNullFields": true
+              },
+              {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "participants",
+                "keyField": "targetMemberId",
+                "fields": {
+                  "muted": {
+                    "$if": {
+                      "when": "$payload.enabled",
+                      "then": true,
+                      "else": {
+                        "$if": {
+                          "when": "$record.mutedByDeafen",
+                          "then": false,
+                          "else": {
+                            "$expr": "$record.muted",
+                            "fallback": false
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "deafened": "$payload.enabled",
+                  "suppressed": {
+                    "$expr": "$record.suppressed",
+                    "fallback": false
+                  },
+                  "mutedByDeafen": {
+                    "$if": {
+                      "when": "$payload.enabled",
+                      "then": {
+                        "$if": {
+                          "when": "$record.deafened",
+                          "then": {
+                            "$expr": "$record.mutedByDeafen",
+                            "fallback": false
+                          },
+                          "else": {
+                            "$not": "$record.muted"
+                          }
+                        }
+                      },
+                      "else": null
+                    }
+                  }
+                },
+                "deleteNullFields": true
+              },
+              {
                 "kind": "updateRecord",
                 "collection": "rooms",
                 "id": "$payload.roomId",
                 "fields": {
+                  "policyRevision": {
+                    "$add": [
+                      {
+                        "$expr": "$record.policyRevision",
+                        "fallback": 0
+                      },
+                      1
+                    ]
+                  },
                   "updatedAt": "$createdAt"
                 }
               },
@@ -2582,10 +2778,57 @@
             },
             "effects": [
               {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "memberPolicies",
+                "keyField": "targetMemberId",
+                "fields": {
+                  "muted": {
+                    "$expr": "$record.muted",
+                    "fallback": false
+                  },
+                  "deafened": {
+                    "$expr": "$record.deafened",
+                    "fallback": false
+                  },
+                  "suppressed": "$payload.enabled"
+                },
+                "deleteNullFields": true
+              },
+              {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "participants",
+                "keyField": "targetMemberId",
+                "fields": {
+                  "muted": {
+                    "$expr": "$record.muted",
+                    "fallback": false
+                  },
+                  "deafened": {
+                    "$expr": "$record.deafened",
+                    "fallback": false
+                  },
+                  "suppressed": "$payload.enabled"
+                },
+                "deleteNullFields": true
+              },
+              {
                 "kind": "updateRecord",
                 "collection": "rooms",
                 "id": "$payload.roomId",
                 "fields": {
+                  "policyRevision": {
+                    "$add": [
+                      {
+                        "$expr": "$record.policyRevision",
+                        "fallback": 0
+                      },
+                      1
+                    ]
+                  },
                   "updatedAt": "$createdAt"
                 }
               },
@@ -2639,10 +2882,57 @@
             },
             "effects": [
               {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "blockedMembers",
+                "keyField": "targetMemberId",
+                "value": {
+                  "$if": {
+                    "when": "$payload.enabled",
+                    "then": {
+                      "actorId": "$actor.memberId",
+                      "reason": "$payload.reason",
+                      "at": "$createdAt"
+                    },
+                    "else": null
+                  }
+                },
+                "deleteNullValue": true
+              },
+              {
+                "kind": "mergeRecordMap",
+                "collection": "rooms",
+                "id": "$payload.roomId",
+                "mapField": "participants",
+                "keyField": "targetMemberId",
+                "value": {
+                  "$if": {
+                    "when": "$payload.enabled",
+                    "then": {
+                      "actorId": "$actor.memberId",
+                      "reason": "$payload.reason",
+                      "at": "$createdAt"
+                    },
+                    "else": null
+                  }
+                },
+                "deleteNullValue": true
+              },
+              {
                 "kind": "updateRecord",
                 "collection": "rooms",
                 "id": "$payload.roomId",
                 "fields": {
+                  "policyRevision": {
+                    "$add": [
+                      {
+                        "$expr": "$record.policyRevision",
+                        "fallback": 0
+                      },
+                      1
+                    ]
+                  },
                   "updatedAt": "$createdAt"
                 }
               },
@@ -3025,11 +3315,11 @@
     },
     {
       "key": "screenShare",
-      "id": "gg.matterhorn.examples.plugins.screen-share",
+      "id": "gg.mtn.examples.plugins.screen-share",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -3107,17 +3397,17 @@
     },
     {
       "key": "embeds",
-      "id": "gg.matterhorn.examples.plugins.embeds",
+      "id": "gg.mtn.examples.plugins.embeds",
       "version": "1.0.0",
       "required": true
     },
     {
       "key": "attachments",
-      "id": "gg.matterhorn.examples.plugins.attachments",
+      "id": "gg.mtn.examples.plugins.attachments",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -3266,17 +3556,17 @@
     },
     {
       "key": "files",
-      "id": "gg.matterhorn.examples.plugins.files",
+      "id": "gg.mtn.examples.plugins.files",
       "version": "1.0.0",
       "required": true
     },
     {
       "key": "reactions",
-      "id": "gg.matterhorn.examples.plugins.reactions",
+      "id": "gg.mtn.examples.plugins.reactions",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -3328,11 +3618,11 @@
     },
     {
       "key": "calendar",
-      "id": "gg.matterhorn.examples.plugins.calendar",
+      "id": "gg.mtn.examples.plugins.calendar",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -3444,11 +3734,11 @@
     },
     {
       "key": "polls",
-      "id": "gg.matterhorn.examples.plugins.polls",
+      "id": "gg.mtn.examples.plugins.polls",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -3527,11 +3817,11 @@
     },
     {
       "key": "channels",
-      "id": "gg.matterhorn.examples.plugins.channels",
+      "id": "gg.mtn.examples.plugins.channels",
       "version": "1.0.0",
       "required": true,
       "model": {
-        "kind": "matterhorn.primary-model.schema",
+        "kind": "mtn.primary-model.schema",
         "schemaVersion": 1,
         "state": {
           "initial": {
@@ -5809,22 +6099,22 @@
       "path": "/",
       "component": "ChatRoomPage",
       "requiredPlugins": [
-        "gg.matterhorn.mosh.plugin"
+        "gg.mtn.mosh.plugin"
       ]
     },
     {
       "path": "/dms",
       "component": "DirectMessagesPage",
       "requiredPlugins": [
-        "gg.matterhorn.mosh.plugin"
+        "gg.mtn.mosh.plugin"
       ]
     },
     {
       "path": "/rooms",
       "component": "MediaRoomsPage",
       "requiredPlugins": [
-        "gg.matterhorn.examples.plugins.media-rooms",
-        "gg.matterhorn.examples.plugins.screen-share"
+        "gg.mtn.examples.plugins.media-rooms",
+        "gg.mtn.examples.plugins.screen-share"
       ]
     }
   ],
@@ -6023,5 +6313,5 @@
       }
     }
   },
-  "schemaHash": "sha256-39fd8350384b425fb3ec8b579f4ec82246d673602607001478e99a583f1ae2e7"
+  "schemaHash": "sha256-ec640bf2f668d66a58fd6effaf3b4f02b5d774d6578f869b4c86125b7056bcc5"
 }

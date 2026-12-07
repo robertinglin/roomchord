@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { sectionShell } from "./sectionShell";
 import { SidebarHead } from "./SidebarHead";
 import { SearchInput } from "./SearchInput";
 import type { DotTone } from "./StatusDot";
+import { MOBILE_QUERY, useIsMobile } from "../useIsMobile";
 
 /**
  * Full left column, composed entirely of atoms. Owns only the column shell
@@ -26,6 +27,7 @@ export function Sidebar({
   manageButton,
   closeButton,
   open,
+  onClose,
   groups,
   user,
 }: {
@@ -41,13 +43,60 @@ export function Sidebar({
   manageButton?: React.ReactNode;
   closeButton?: React.ReactNode;
   open?: boolean;
+  onClose?: () => void;
   groups: React.ReactNode;
   user: React.ReactNode;
 }) {
+  const isMobile = useIsMobile();
+  const sidebarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isMobile || !open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const sidebar = sidebarRef.current;
+    const frame = requestAnimationFrame(() => {
+      sidebar?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]')?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (window.matchMedia(MOBILE_QUERY).matches && (sidebar?.contains(document.activeElement) || document.activeElement === document.body)) {
+        previous?.focus({ preventScroll: true });
+      }
+    };
+  }, [isMobile, open]);
+
+  function handleDrawerKeys(event: React.KeyboardEvent<HTMLElement>) {
+    if (!isMobile || !open || event.defaultPrevented) return;
+    const target = event.target as HTMLElement;
+    if (!event.currentTarget.contains(target) || target.closest('[role="dialog"]') !== event.currentTarget) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose?.();
+    }
+    if (event.key !== "Tab") return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]'))
+      .filter((element) => element.getClientRects().length > 0 && !element.closest('[inert]'));
+    const next = event.shiftKey ? controls[controls.length - 1] : controls[0];
+    const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
+    if (next && (document.activeElement === boundary || document.activeElement === event.currentTarget)) {
+      event.preventDefault();
+      next.focus();
+    }
+  }
+
   const sidebar = stylex.props(sectionShell.sidebar, open && sectionShell.sidebarOpen);
   const scroll = stylex.props(sectionShell.sidebarScroll);
   return (
-    <aside className={sidebar.className} style={sidebar.style} aria-label="Room navigation">
+    <aside
+      ref={sidebarRef}
+      id="mosh-navigation"
+      className={sidebar.className}
+      style={sidebar.style}
+      aria-label="Room navigation"
+      role={isMobile ? "dialog" : undefined}
+      aria-modal={isMobile && open ? true : undefined}
+      inert={isMobile && !open ? true : undefined}
+      onKeyDown={handleDrawerKeys}
+    >
       <SidebarHead
         appName={appName}
         statusLabel={statusLabel}

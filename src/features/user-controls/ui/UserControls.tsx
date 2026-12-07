@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import type { CallMediaSettings, SfuCallState } from "matterhorn-sdk/browser/types";
-import type { MediaDeviceController } from "matterhorn-sdk/browser/mediaDevices";
+import type { CallMediaSettings, SfuCallState } from "@mtngg/sdk/browser/types";
+import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 import { mediaWithVoicePreferences, type VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import type { MediaRoom, ScreenShare } from "@entities/chat/model/types";
 import { VoiceSettingsDialog } from "@features/user-controls/ui/VoiceSettingsDialog";
@@ -46,7 +46,7 @@ const styles = stylex.create({
   statusShroud: {
     position: "fixed",
     inset: 0,
-    zIndex: 29,
+    zIndex: 70,
     backgroundColor: "transparent",
   },
 });

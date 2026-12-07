@@ -5,6 +5,7 @@ import { MicOffGlyph } from "./icons";
 
 const styles = stylex.create({
   tile: {
+    minWidth: 0,
     position: "relative",
     aspectRatio: "4 / 3",
     borderRadius: tokens.radiusPanel,
@@ -17,6 +18,8 @@ const styles = stylex.create({
   },
   speaking: { boxShadow: `0 0 0 2px ${tokens.success},0 0 22px oklch(0.74 0.13 155 / 0.3)` },
   info: {
+    minWidth: 0,
+    maxWidth: "calc(100% - 20px)",
     position: "absolute",
     left: "10px",
     bottom: "10px",
@@ -28,7 +31,7 @@ const styles = stylex.create({
     backgroundColor: "rgba(0,0,0,0.45)",
     backdropFilter: "blur(4px)",
   },
-  infoName: { fontSize: "12.5px", fontWeight: 600, color: "#fff" },
+  infoName: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "12.5px", fontWeight: 600, color: "#fff" },
   ic: { position: "absolute", top: "10px", right: "10px", display: "flex", gap: "5px" },
   mutedBadge: {
     width: "15px",

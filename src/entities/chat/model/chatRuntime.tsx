@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { DirectCallDockOptions } from "matterhorn-sdk/browser/directCallDock";
-import { createMediaDeviceController, type MediaDeviceController, type MediaDeviceState } from "matterhorn-sdk/browser/mediaDevices";
+import type { DirectCallDockOptions } from "@mtngg/sdk/browser/directCallDock";
+import { createMediaDeviceController, type MediaDeviceController, type MediaDeviceState } from "@mtngg/sdk/browser/mediaDevices";
 import { chatActionHandlers, type ChatActionHandlers } from "@entities/chat/model/chatActions";
 import type { CallSwitchDecision, CallSwitchPromptInput } from "@entities/chat/model/actions/types";
 import { useChatDirectCalls, type ChatDirectCalls } from "@entities/chat/model/useChatDirectCalls";
@@ -12,7 +12,7 @@ import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiSto
 import { useVoiceModerationState } from "@entities/chat/model/voiceModeration";
 import { usePersonalProductivity, type PersonalProductivityController } from "@entities/chat/model/personalProductivity";
 import { useNotificationPreferences, type NotificationPreferencesController } from "@entities/chat/model/useNotificationPreferences";
-import type { Room } from "matterhorn-sdk/client";
+import type { Room } from "@mtngg/sdk/client";
 import type { Mosh} from "../../../../types";
 import { CallSwitchDialog } from "@shared/ui/CallSwitchDialog";
 

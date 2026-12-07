@@ -4,7 +4,9 @@ const path = require("node:path");
 const test = require("node:test");
 
 test("Mosh declares optional Google Drive host capabilities and channel attachment linkage", () => {
-  const artifact = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "gg.matterhorn.mosh.json"), "utf8"));
+  const artifact = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "gg.mtn.mosh.json"), "utf8"));
+  // The bundle writes the composition once, at compositionSchema.
+  const composition = artifact.compositionSchema;
   const optional = artifact.appPack.capabilities.optional;
   for (const capability of [
     "driveManagement.providers.read",
@@ -18,20 +20,20 @@ test("Mosh declares optional Google Drive host capabilities and channel attachme
     "driveManagement.googleDrive.files.delete",
     "driveManagement.googleDrive.permissions.write"
   ]) assert.ok(optional.includes(capability), `missing ${capability}`);
-  const operation = artifact.appPack.composition.primaryPlugin.model.operations["message.send"];
+  const operation = composition.primaryPlugin.model.operations["message.send"];
   assert.ok(operation.payload.optional.attachmentIds);
   assert.equal(operation.effects[0].fields.attachmentIds, "$payload.attachmentIds");
-  const reply = artifact.appPack.composition.primaryPlugin.model.operations["message.reply"];
+  const reply = composition.primaryPlugin.model.operations["message.reply"];
   assert.ok(reply.payload.optional.attachmentIds);
   assert.equal(reply.effects[0].fields.attachmentIds, "$payload.attachmentIds");
-  const fileActions = artifact.appPack.composition.actions
+  const fileActions = composition.actions
     .filter((action) => action.plugin === "files")
     .map((action) => [action.name, action.type]);
   for (const expected of [
     ["filePublishV3", "file.publish.v3"],
     ["fileRevisionPublishV3", "file.revision.publish.v3"]
   ]) assert.ok(fileActions.some((action) => action[0] === expected[0] && action[1] === expected[1]), `missing ${expected[0]}`);
-  const channelForward = artifact.appPack.composition.actions
+  const channelForward = composition.actions
     .find((action) => action.name === "messageForward");
   assert.deepEqual(channelForward, {
     name: "messageForward",
@@ -39,7 +41,7 @@ test("Mosh declares optional Google Drive host capabilities and channel attachme
     type: "message.forward",
     requiredRole: "member"
   });
-  const dmActions = artifact.appPack.composition.actions
+  const dmActions = composition.actions
     .filter((action) => action.name.startsWith("directMessage"));
   assert.deepEqual(
     dmActions.map((action) => [action.name, action.type]),
@@ -54,7 +56,7 @@ test("Mosh declares optional Google Drive host capabilities and channel attachme
       ["directMessageForward", "dm.message.forward"]
     ]
   );
-  const notifications = artifact.appPack.composition.notifications.definitions;
+  const notifications = composition.notifications.definitions;
   for (const [name, action] of [
     ["directMessage", "directMessageSend"],
     ["directMessageReply", "directMessageReply"],

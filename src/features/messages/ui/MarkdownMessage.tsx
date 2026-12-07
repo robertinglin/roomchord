@@ -5,7 +5,7 @@ import {
   type MarkdownEmbed,
   type MarkdownNode,
 type MarkdownToken
-} from "matterhorn-sdk/browser/markdown";
+} from "@mtngg/sdk/browser/markdown";
 import {
   EMBED_FRAME_ALLOW,
   EMBED_FRAME_SANDBOX,
@@ -15,7 +15,7 @@ import {
   embedSourceUrl,
   embedSupportsFullscreenDialog,
   embedTitle
-} from "matterhorn-sdk/browser/embedFrame";
+} from "@mtngg/sdk/browser/embedFrame";
 import { mentionSegments, renderMentionNames } from "@entities/chat/model/mentions";
 import { CloseIcon, MaximizeIcon } from "@shared/ui/Icons";
 import { MemberContextMenu } from "@shared/ui/MemberContextMenu";
@@ -28,7 +28,7 @@ function parseBody(body: string): MarkdownDocument {
     return parseMarkdown(body || "");
   } catch {
     // Never let an unparseable message blank out the feed; fall back to plain text.
-    return { kind: "matterhorn.markdown-document", version: 1, nodes: [{ type: "paragraph", text: body, children: [{ type: "text", value: body }] }], embeds: [], text: body, embedCount: 0 };
+    return { kind: "mtn.markdown-document", version: 1, nodes: [{ type: "paragraph", text: body, children: [{ type: "text", value: body }] }], embeds: [], text: body, embedCount: 0 };
   }
 }
 

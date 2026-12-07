@@ -3,7 +3,7 @@ import type {
   DirectThreadMembersInput,
   DirectThreadRenameInput,
   DirectThreadReservation
-} from "matterhorn-sdk/client";
+} from "@mtngg/sdk/client";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
 
 export function directThreadActions({ live }: ChatActionHandlersInput) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { createBotRoomService, encryptedFileStore } = require("matterhorn-node-service");
+const { createBotRoomService, encryptedFileStore } = require("mtn-node-service");
 const { createMoshBot } = require("./bot.cjs");
 const { loadConfig } = require("./config.cjs");
 const { createLocalModel } = require("./model.cjs");

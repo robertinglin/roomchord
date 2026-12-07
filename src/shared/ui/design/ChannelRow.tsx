@@ -21,6 +21,7 @@ const styles = stylex.create({
     cursor: "pointer",
     transition: "background 140ms, color 140ms",
     ":hover": { backgroundColor: tokens.panelHover, color: tokens.fg },
+    "@media (max-width: 767px), (pointer: coarse)": { minHeight: "44px" },
   },
   active: { backgroundColor: tokens.panelActive, color: tokens.fg },
   dragging: { opacity: 0.42, transform: "scale(0.98)" },

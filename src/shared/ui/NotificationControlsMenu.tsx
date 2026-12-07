@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { tokens } from "./theme.stylex";
-import type { NotificationMode, NotificationMute } from "matterhorn-sdk/browser";
+import type { NotificationMode, NotificationMute } from "@mtngg/sdk/browser";
+import { useIsMobile } from "./useIsMobile";
+import { useMenuFocus } from "./useMenuFocus";
 
 type MenuPosition = { x: number; y: number };
 type Submenu = "mute" | "notifications";
@@ -30,22 +32,30 @@ const NOTIFICATION_MODES: Array<{ label: string; mode: NotificationMode }> = [
 ];
 
 const styles = stylex.create({
-  target: { display: "block", minWidth: 0, width: "100%" },
-  shroud: { position: "fixed", inset: 0, zIndex: 29, backgroundColor: "transparent" },
+  target: { display: "flex", alignItems: "center", minWidth: 0, width: "100%" },
+  content: { flex: "1 1 0%", minWidth: 0 },
+  touchTrigger: {
+    display: "none", flex: "0 0 44px", width: "44px", height: "44px", color: tokens.muted,
+    backgroundColor: "transparent", borderRadius: tokens.radiusItem, cursor: "pointer", fontSize: "20px",
+    "@media (max-width: 767px), (pointer: coarse)": { display: "grid", placeItems: "center" },
+  },
+  shroud: { position: "fixed", inset: 0, zIndex: 70, backgroundColor: "transparent" },
   menu: {
     position: "fixed",
-    zIndex: 30,
-    width: "224px",
+    zIndex: 71,
+    width: "min(224px, calc(100vw - 16px))",
     display: "grid",
     gap: "2px",
     padding: "8px",
     borderRadius: tokens.radiusPanel,
     backgroundColor: tokens.surfaceDeep,
     boxShadow: tokens.elevPanel,
-    maxHeight: "calc(100vh - 16px)",
+    maxHeight: "calc(var(--mosh-viewport-height, 100dvh) - 16px)",
     overflowY: "auto",
+    overscrollBehaviorY: "contain",
   },
-  submenu: { width: "240px" },
+  submenu: { width: "min(240px, calc(100vw - 16px))" },
+  hidden: { display: "none" },
   header: {
     padding: "7px 8px",
     color: tokens.quiet,
@@ -69,6 +79,7 @@ const styles = stylex.create({
     gap: "8px",
     textAlign: "left",
     cursor: "pointer",
+    "@media (max-width: 767px), (pointer: coarse)": { minHeight: "44px" },
     ":hover": { color: tokens.fg, backgroundColor: tokens.panelHover },
     ":focus": { color: tokens.fg, backgroundColor: tokens.panelHover, outline: "none" },
   },
@@ -132,6 +143,10 @@ export function NotificationControlsMenu({
   const [position, setPosition] = useState<MenuPosition>();
   const [submenu, setSubmenu] = useState<Submenu>();
   const [notice, setNotice] = useState("");
+  const isMobile = useIsMobile();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const submenuRef = useRef<HTMLDivElement>(null);
+  const handleMenuKeys = useMenuFocus(Boolean(position), submenu ? submenuRef : menuRef, closeMenu);
 
   function closeMenu() {
     setPosition(undefined);
@@ -158,14 +173,18 @@ export function NotificationControlsMenu({
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeMenu();
     };
+    const closeOnScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
+      closeMenu();
+    };
     window.addEventListener("click", closeMenu);
     window.addEventListener("resize", closeMenu);
-    window.addEventListener("scroll", closeMenu, true);
+    window.addEventListener("scroll", closeOnScroll, true);
     window.addEventListener("keydown", closeOnEscape);
     return () => {
       window.removeEventListener("click", closeMenu);
       window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("scroll", closeMenu, true);
+      window.removeEventListener("scroll", closeOnScroll, true);
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [position]);
@@ -176,10 +195,14 @@ export function NotificationControlsMenu({
     setSubmenu(undefined);
     setNotice("");
     const itemCount = beforeActions.length + middleActions.length + afterActions.length + (onCopyLink ? 1 : 0) + 3;
-    const estimatedHeight = Math.min(window.innerHeight - 16, 24 + itemCount * 40);
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop || 0;
+    const bottom = top + (viewport?.height || window.innerHeight);
+    const estimatedHeight = Math.min(bottom - top - 16, 40 + itemCount * 48);
+    const rect = event.currentTarget.getBoundingClientRect();
     setPosition({
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 240)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - estimatedHeight - 8))
+      x: Math.max(8, Math.min(event.clientX || rect.left, window.innerWidth - 248)),
+      y: Math.max(top + 8, Math.min(event.clientY || rect.bottom, bottom - estimatedHeight - 8))
     });
   }
 
@@ -212,17 +235,23 @@ export function NotificationControlsMenu({
   }
 
   const submenuX = position
-    ? position.x + 472 <= window.innerWidth ? position.x + 228 : Math.max(8, position.x - 244)
+    ? isMobile ? position.x : position.x + 472 <= window.innerWidth ? position.x + 228 : Math.max(8, position.x - 244)
     : 0;
+  const viewportTop = window.visualViewport?.offsetTop || 0;
+  const submenuY = position ? Math.max(viewportTop + 8, Math.min(position.y + (isMobile ? 0 : 56), viewportTop + (window.visualViewport?.height || window.innerHeight) - 256)) : 0;
 
   return (
     <div {...stylex.props(styles.target)} onContextMenu={openMenu}>
-      {children}
+      <div {...stylex.props(styles.content)}>{children}</div>
+      <button {...stylex.props(styles.touchTrigger)} type="button" aria-label={`${label} actions`} aria-haspopup="menu" aria-expanded={Boolean(position)} onClick={openMenu}>⋯</button>
       {position ? createPortal(
         <>
           <div {...stylex.props(styles.shroud)} role="presentation" onMouseDown={closeMenu} />
           <div
-            {...stylex.props(styles.menu)}
+            ref={menuRef}
+            data-mosh-menu
+            onKeyDown={handleMenuKeys}
+            {...stylex.props(styles.menu, isMobile && Boolean(submenu) && styles.hidden)}
             role="menu"
             aria-label={`${label} actions`}
             style={{ left: position.x, top: position.y }}
@@ -268,7 +297,7 @@ export function NotificationControlsMenu({
               aria-haspopup={muted ? undefined : "menu"}
               aria-expanded={muted ? undefined : submenu === "mute"}
               onClick={muted ? () => { void runPreferenceAction(onMuteChange ? () => onMuteChange(null) : undefined); } : showMuteMenu}
-              onMouseEnter={muted ? undefined : showMuteMenu}
+              onMouseEnter={muted || isMobile ? undefined : showMuteMenu}
             >
               <span {...stylex.props(styles.label)}>{muted ? `Unmute ${label}` : `Mute ${label}`}</span>
               {muted ? null : <span {...stylex.props(styles.arrow)} aria-hidden="true">›</span>}
@@ -281,7 +310,7 @@ export function NotificationControlsMenu({
               aria-haspopup="menu"
               aria-expanded={submenu === "notifications"}
               onClick={showNotificationMenu}
-              onMouseEnter={showNotificationMenu}
+              onMouseEnter={isMobile ? undefined : showNotificationMenu}
             >
               <span {...stylex.props(styles.itemCopy)}>
                 <span {...stylex.props(styles.label)}>Notification Settings</span>
@@ -307,13 +336,17 @@ export function NotificationControlsMenu({
 
           {submenu ? (
             <div
+              ref={submenuRef}
+              data-mosh-menu
+              onKeyDown={handleMenuKeys}
               {...stylex.props(styles.menu, styles.submenu)}
               role="menu"
               aria-label={submenu === "mute" ? `Mute ${label}` : `${label} notification settings`}
-              style={{ left: submenuX, top: position.y + (submenu === "mute" ? 56 : 96) }}
+              style={{ left: submenuX, top: submenuY }}
               onMouseDown={stopMenuEvent}
               onClick={stopMenuEvent}
             >
+              {isMobile ? <button {...stylex.props(styles.item)} type="button" role="menuitem" onClick={() => setSubmenu(undefined)}>‹ Back</button> : null}
               {submenu === "mute" ? MUTE_DURATIONS.map((duration) => (
                 <button
                   {...stylex.props(styles.item)}
@@ -341,6 +374,7 @@ export function NotificationControlsMenu({
                   </span>
                 </button>
               ))}
+              {isMobile && notice ? <div {...stylex.props(styles.notice)} role="status">{notice}</div> : null}
             </div>
           ) : null}
         </>,

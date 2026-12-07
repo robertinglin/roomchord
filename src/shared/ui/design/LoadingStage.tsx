@@ -11,6 +11,8 @@ const styles = stylex.create({
     padding: "24px",
     backgroundColor: tokens.bg,
     zIndex: 30,
+    minHeight: 0,
+    overflowY: "auto",
   },
   show: { display: "grid" },
 });

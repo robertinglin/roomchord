@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import type { ManagementSnapshot } from "matterhorn-sdk/browser/management";
-import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, ManagementRole, MemberModerationStatus, ModerationAuditEntry, ModerationReport } from "matterhorn-sdk/browser";
+import type { ManagementSnapshot } from "@mtngg/sdk/browser/management";
+import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, ManagementRole, MemberModerationStatus, ModerationAuditEntry, ModerationReport } from "@mtngg/sdk/browser";
 import { joinRequestsForState, memberModerationFor, publicInvitesForState } from "@entities/chat/model/state";
 import { memberOptions } from "@entities/chat/model/roles";
 import { SafetyControls } from "@features/management/ui/manage/SafetyControls";

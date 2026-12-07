@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import type { ManagementRole, ManagementScope } from "matterhorn-sdk/browser";
+import type { ManagementRole, ManagementScope } from "@mtngg/sdk/browser";
 import { configuredMemberAccess } from "@features/management/model/memberAccess";
 import { panel, row, layout, misc } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";

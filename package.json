@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "description": "Mosh Matterhorn chat app with channels, private messages, presence, camera-capable rooms, and screen-share state.",
   "type": "commonjs",
-  "main": "src/sdk-app.cjs",
+  "main": "mosh.cjs",
   "exports": {
-    ".": "./src/sdk-app.cjs",
-    "./sdk-app": "./src/sdk-app.cjs",
+    ".": "./mosh.cjs",
+    "./sdk-app": "./mosh.cjs",
     "./types": {
       "types": "./types.d.ts",
       "default": "./types.d.ts"
@@ -32,20 +32,17 @@
     "bot:lfm": "pnpm --dir services/lfm-bot start",
     "bot:lfm:demo": "pnpm --dir services/lfm-bot demo:two-bots",
     "bot:lfm:test": "pnpm --dir services/lfm-bot test",
-    "dev": "matterhorn ./mosh.cjs mosh_live_room --serve dev"
+    "dev": "mtn dev --relay-full mtn.gg . friends-chat"
   },
   "dependencies": {
     "@stylexjs/stylex": "^0.19.0",
-    "matterhorn-sdk": "link:../matterhorn/packages/matterhorn-sdk",
+    "@mtngg/sdk": "link:../matterhorn/packages/mtn-sdk",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "zustand": "^5.0.14"
   },
   "engines": {
     "node": ">=22.12"
-  },
-  "matterhorn": {
-    "app": "./src/sdk-app.cjs"
   },
   "devDependencies": {
     "@stylexjs/babel-plugin": "^0.19.0",
@@ -64,5 +61,8 @@
     "vite": "^8.0.16",
     "vitest": "^4.1.9"
   },
-  "packageManager": "pnpm@11.8.0"
+  "packageManager": "pnpm@11.8.0",
+  "mtn": {
+    "app": "./mosh.cjs"
+  }
 }

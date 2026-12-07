@@ -1,6 +1,6 @@
 import React from "react";
-import type { CallMediaSettings } from "matterhorn-sdk/browser/types";
-import type { EphemeralToken } from "matterhorn-sdk/browser/liveRoomConnector";
+import type { CallMediaSettings } from "@mtngg/sdk/browser/types";
+import type { EphemeralToken } from "@mtngg/sdk/browser/liveRoomConnector";
 import type { ChatState, MediaRoom } from "@entities/chat/model/types";
 import { canEditRoom, canViewRoom } from "@entities/chat/model/roles";
 import { sharedPinnedChannelKeys } from "@entities/chat/model/state";

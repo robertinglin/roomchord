@@ -4,7 +4,7 @@ import {
   MEDIA_MODERATION_OPERATIONS,
   type MediaModerationController,
   type MediaModerationResult
-} from "matterhorn-sdk/browser/mediaModeration";
+} from "@mtngg/sdk/browser/mediaModeration";
 import type { VoiceMemberModerationAction, VoiceModerationHandlers, VoiceStageAction } from "@entities/chat/model/voiceModeration";
 
 const MEMBER_ACTIONS: Record<VoiceMemberModerationAction, keyof typeof MEDIA_MODERATION_OPERATIONS> = {

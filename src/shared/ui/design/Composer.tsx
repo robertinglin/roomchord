@@ -5,7 +5,7 @@ import { Button } from "./Button";
 import { SendGlyph } from "./icons";
 
 const styles = stylex.create({
-  wrap: { flex: "0 0 auto", padding: "0 16px 18px" },
+  wrap: { minWidth: 0, flex: "0 0 auto", padding: "0 16px max(18px, env(safe-area-inset-bottom))", "@media (max-width: 767px)": { padding: "0 10px max(10px, env(safe-area-inset-bottom))" } },
   box: {
     borderRadius: tokens.radiusPanel,
     backgroundColor: tokens.surface,
@@ -17,7 +17,10 @@ const styles = stylex.create({
     display: "block",
     width: "100%",
     minHeight: "46px",
-    maxHeight: "160px",
+    minWidth: 0,
+    maxHeight: "min(160px, 24dvh)",
+    overflowWrap: "anywhere",
+    "@media (pointer: coarse)": { fontSize: "16px" },
     padding: "6px 14px 8px",
     backgroundColor: "transparent",
     border: 0,
@@ -28,8 +31,8 @@ const styles = stylex.create({
     color: tokens.fg,
     "::placeholder": { color: tokens.quiet },
   },
-  bot: { display: "flex", alignItems: "center", gap: "8px", padding: "4px 10px 8px" },
-  left: { display: "flex", gap: "2px" },
+  bot: { minWidth: 0, flexWrap: "wrap", display: "flex", alignItems: "center", gap: "8px", padding: "4px 10px 8px" },
+  left: { minWidth: 0, flexWrap: "wrap", display: "flex", gap: "2px" },
   len: {
     marginLeft: "auto",
     fontSize: "11px",

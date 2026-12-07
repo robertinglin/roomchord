@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { ChatPresenceRail } from "@widgets/chat-shell/ui/ChatPresenceRail";
 import { authoritativeMemberOptions, avatarForActor } from "@entities/chat/model/chatViewModel";
 import { directCallMatchesThread, directCallPresenceLabel, type DirectCallThreadPresence } from "@entities/chat/model/directCallThreads";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
@@ -7,7 +9,7 @@ import { ChannelSidebar } from "@features/channel-navigation/ui/ChannelSidebar";
 import { canViewChannelCategory } from "@entities/chat/model/channelGroups";
 import { DirectMessages } from "@features/direct-messages/ui/DirectMessages";
 import { UserControls } from "@features/user-controls/ui/UserControls";
-import { MtnHome } from "matterhorn-sdk/react";
+import { MtnHome } from "@mtngg/sdk/react";
 import type { ChatProps } from "@entities/chat/model/types";
 import chordIconSvg from "../../../../icon.svg?raw";
 import { Button, Sidebar } from "@shared/ui/design";
@@ -19,6 +21,15 @@ import { useRoomSearch } from "@features/search/model/useRoomSearch";
 import { PersonalProductivityPanel } from "@features/personal-productivity/ui/PersonalProductivityPanel";
 import type { MediaRoom } from "@entities/chat/model/types";
 import { markChannelRead as markChannelReadCursor } from "@entities/chat/model/channelRead";
+
+const styles = stylex.create({
+  compactDetails: {
+    display: "none",
+    marginTop: "16px",
+    "@media (max-width: 1199px)": { display: "block" },
+  },
+  detailsToggle: { minHeight: "44px", padding: "12px 8px", cursor: "pointer", fontWeight: 600 },
+});
 
 /** Map the live connection status to the design kit's dot tone. */
 function statusTone(status: string): "on" | "warn" | "off" {
@@ -60,6 +71,7 @@ export function ChatSidebar({
   const mutedVoiceParticipantIds = useChatUiStore((value) => value.mutedVoiceParticipantIds);
   const voicePreferences = useChatUiStore((value) => value.voicePreferences);
   const [searchFilters, setSearchFilters] = useState<SearchFilters>({ query: "", scope: "messages", limit: 25, offset: 0 });
+  const [memberDetailsOpen, setMemberDetailsOpen] = useState(false);
   const searchState = useRoomSearch(live, searchFilters, view.currentChannelId);
   const isMobile = useIsMobile();
   const sidebarOpen = useChatUiStore((value) => value.sidebarOpen);
@@ -110,6 +122,7 @@ export function ChatSidebar({
       showSearch={true}
       showPill={true}
       open={sidebarOpen}
+      onClose={closeSidebar}
       closeButton={isMobile ? (
         <Button tone="muted" title="Close navigation" onClick={closeSidebar} aria-label="Close navigation">
           <CloseGlyph size={16} />
@@ -234,6 +247,10 @@ export function ChatSidebar({
               onRenameThread={(threadId, name) => actions.renameDirectThread({ threadId, name })}
             />
           ) : null}
+          <details {...stylex.props(styles.compactDetails)} onToggle={(event) => setMemberDetailsOpen(event.currentTarget.open)}>
+            <summary {...stylex.props(styles.detailsToggle)}>Members &amp; activity</summary>
+            {memberDetailsOpen ? <ChatPresenceRail compact /> : null}
+          </details>
         </>
       }
       user={

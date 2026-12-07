@@ -5,7 +5,7 @@ export function PersonalProductivityPanel({ productivity }: { productivity: Pers
   if (!productivity.bookmarks.length && !productivity.reminders.length && !productivity.loading && !productivity.error) return null;
 
   return (
-    <details onToggle={(event) => {
+    <details className="personal-productivity" onToggle={(event) => {
       const nextOpen = event.currentTarget.open;
       if (nextOpen) void productivity.refresh();
     }}>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { MemberOption } from "@entities/chat/model/roles";
-import type { ActiveRules, MemberModerationStatus, ModerationAuditEntry, ModerationReport } from "matterhorn-sdk/browser";
-import { panel, button, field, misc, notice, section } from "@shared/ui/manage.styles";
+import type { ActiveRules, MemberModerationStatus, ModerationAuditEntry, ModerationReport } from "@mtngg/sdk/browser";
+import { panel, button, field, layout, misc, notice, section } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
 
 type Props = {
@@ -118,7 +118,7 @@ export function SafetyControls({ members, channels = [], canModerate, canReport,
           {canModerate && onPublishRules ? <form onSubmit={(event) => { event.preventDefault(); void run(() => onPublishRules(rulesText, Number(rulesVersion), rulesRequired, reason), "Rules published."); }}>
             <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Rules</span><textarea {...stylex.props(field.input)} rows={3} value={rulesText} onChange={(event) => setRulesText(event.target.value)} /></label>
             <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Version</span><input {...stylex.props(field.input)} inputMode="numeric" value={rulesVersion} onChange={(event) => setRulesVersion(event.target.value)} /></label>
-            <label><input type="checkbox" checked={rulesRequired} onChange={(event) => setRulesRequired(event.target.checked)} /> Require acceptance</label>
+            <label {...stylex.props(layout.checkbox)}><input type="checkbox" checked={rulesRequired} onChange={(event) => setRulesRequired(event.target.checked)} /> Require acceptance</label>
             <button type="submit" {...stylex.props(button.btn, button.secondary)}>Publish rules</button>
           </form> : null}
         </section> : null}

@@ -1,7 +1,7 @@
-import type { CallSignal, CallSignalAuth, PeerJsPeer, RelaySfuInfo } from "matterhorn-sdk/browser/types";
-import type { PeerJsSignalingConfig } from "matterhorn-sdk/browser/relayAddress";
-import type { EphemeralToken, EphemeralTokenHandle } from "matterhorn-sdk/browser/liveRoomConnector";
-import { EncryptedRoomPayload } from "matterhorn-sdk/browser/crypto";
+import type { CallSignal, CallSignalAuth, PeerJsPeer, RelaySfuInfo } from "@mtngg/sdk/browser/types";
+import type { PeerJsSignalingConfig } from "@mtngg/sdk/browser/relayAddress";
+import type { EphemeralToken, EphemeralTokenHandle } from "@mtngg/sdk/browser/liveRoomConnector";
+import { EncryptedRoomPayload } from "@mtngg/sdk/browser/crypto";
 
 export type ChatMediaBridge = {
   available?: boolean;

@@ -1,11 +1,11 @@
 import {
   GOOGLE_DRIVE_ROOM_UPLOAD_REQUIREMENTS,
   uploadFileToGoogleDriveRoom
-} from "matterhorn-sdk/file-picker";
+} from "@mtngg/sdk/file-picker";
 import type {
   DriveManagementHost,
   ThirdPartyConnection
-} from "matterhorn-sdk/client";
+} from "@mtngg/sdk/client";
 import type { DrivePickerAdapter, DrivePickerEntry } from "@shared/model/drivePickerAdapter";
 export type { DrivePickerAdapter, DrivePickerEntry } from "@shared/model/drivePickerAdapter";
 

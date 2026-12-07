@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { MediaDeviceController } from "matterhorn-sdk/browser/mediaDevices";
+import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 
 type RemoteAudioStream = {
   id: string;
@@ -122,10 +122,10 @@ class RemoteAudioSinkController {
   }
 
   private ensureContainer(): HTMLElement {
-    const existing = document.getElementById("matterhorn-mosh-audio-sink");
+    const existing = document.getElementById("mtn-mosh-audio-sink");
     if (existing) return existing;
     const container = document.createElement("div");
-    container.id = "matterhorn-mosh-audio-sink";
+    container.id = "mtn-mosh-audio-sink";
     container.style.position = "fixed";
     container.style.left = "-9999px";
     container.style.bottom = "0";

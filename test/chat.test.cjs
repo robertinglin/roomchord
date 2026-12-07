@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const permissionsApi = require("matterhorn-sdk/permissions");
+const permissionsApi = require("@mtngg/sdk/permissions");
 const sdkApp = require("../mosh.cjs");
 const app = sdkApp.toExports();
 
@@ -15,11 +15,11 @@ function primaryOperation(type) {
 }
 
 async function testingApi() {
-  return import("matterhorn-sdk/testing");
+  return import("@mtngg/sdk/testing");
 }
 
 async function runtimeTestingApi() {
-  return import("matterhorn-sdk/testing/runtime");
+  return import("@mtngg/sdk/testing/runtime");
 }
 
 function assertCleanMoshTypes(types) {
@@ -40,18 +40,18 @@ function assertCleanMoshTypes(types) {
 }
 
 test("Chat exports schema-only Matterhorn app metadata", () => {
-  assert.equal(app.appPack.kind, "matterhorn.app-pack");
+  assert.equal(app.appPack.kind, "mtn.app-pack");
   assert.equal(app.appPack.id, app.MOSH_APP_ID);
   assert.equal(app.hostPack.appPackId, app.appPack.id);
   assert.equal(app.playerPack.supports[0].appPackId, app.appPack.id);
   assert.equal(app.hostPlugin.id, app.MOSH_PLUGIN_ID);
   assert.equal(app.hostPlugin.schemaDefined, true);
-  assert.equal(app.hostPlugin.schemaSource, "schema:matterhorn.primary-model");
+  assert.equal(app.hostPlugin.schemaSource, "schema:mtn.primary-model");
   assert.equal(app.appPack.composition.primaryPlugin.source, undefined);
   assert.equal(typeof app.appPack.composition.primaryPlugin.model, "object");
-  assert.equal(app.matterhornApp.matterhorn.frontendProjection, "chat");
-  assert.equal(app.matterhornApp.frontend.backgroundColor, "oklch(0.205 0.008 260)");
-  assert.deepEqual(app.matterhornApp.frontend.icon, { path: "icon.svg" });
+  assert.equal(app.mtnApp.mtn.frontendProjection, "chat");
+  assert.equal(app.mtnApp.frontend.backgroundColor, "oklch(0.205 0.008 260)");
+  assert.deepEqual(app.mtnApp.frontend.icon, { path: "icon.svg" });
 });
 
 test("Chat generated TypeScript contract stays flattened across SDK export helpers", () => {
@@ -63,27 +63,27 @@ test("Chat generated TypeScript contract stays flattened across SDK export helpe
     checkedInTypes,
     app.generatedTypes,
     app.schemaArtifacts.types,
-    app.matterhornApp.types.declaration,
-    app.matterhornApp.artifacts.types,
+    app.mtnApp.types.declaration,
+    app.mtnApp.artifacts.types,
     sdkApp.toTypes(),
     exports.generatedTypes,
-    exports.matterhornApp.types.declaration,
-    exports.matterhornApp.artifacts.types
+    exports.mtnApp.types.declaration,
+    exports.mtnApp.artifacts.types
   ]) {
     assertCleanMoshTypes(types);
   }
 
   assert.equal("types" in bundle, false);
   assert.equal("types" in bundle.artifacts, false);
-  assert.equal(sdkApp.toJSON().kind, "matterhorn.app-composition.schema");
+  assert.equal(sdkApp.toJSON().kind, "mtn.app-composition.schema");
   assert.deepEqual(Object.keys(sdkApp.toJSONFragments()).sort(), ["actions", "composition", "model"]);
 });
 
 test("Chat emit writes flattened TypeScript contract artifacts", (t) => {
   const outDir = path.join(__dirname, "..");
   const suffix = `${process.pid}-${Date.now()}`;
-  const bundleFile = `.matterhorn-mosh-emit-${suffix}.json`;
-  const typesFile = `.matterhorn-mosh-emit-${suffix}.d.ts`;
+  const bundleFile = `.mtn-mosh-emit-${suffix}.json`;
+  const typesFile = `.mtn-mosh-emit-${suffix}.d.ts`;
   t.after(() => {
     fs.rmSync(path.join(outDir, bundleFile), { force: true });
     fs.rmSync(path.join(outDir, typesFile), { force: true });
@@ -354,7 +354,7 @@ test("Chat runtime room applies shared media-room plugin operations", async () =
     parentScopeId: "general"
   });
   const roomState = await room.roomState();
-  const mediaState = roomState.plugins["gg.matterhorn.examples.plugins.media-rooms"];
+  const mediaState = roomState.plugins["gg.mtn.examples.plugins.media-rooms"];
   const created = Object.values(mediaState.rooms).find((item) => item.name === "Standup");
 
   assert.ok(mediaState.rooms.general_voice, "default configured voice room should be installed by the real plugin");
@@ -365,7 +365,7 @@ test("Chat runtime room applies shared media-room plugin operations", async () =
 
   await member.actions.mediaRoomJoin({ roomId: created.id, media: { audio: true, video: false, screen: false } });
   const joinedState = await room.roomState();
-  const joinedRoom = joinedState.plugins["gg.matterhorn.examples.plugins.media-rooms"].rooms[created.id];
+  const joinedRoom = joinedState.plugins["gg.mtn.examples.plugins.media-rooms"].rooms[created.id];
 
   assert.equal(joinedRoom.participants.mina.memberId, "mina");
   assert.equal(joinedRoom.participants.mina.media.audio, true);
@@ -423,7 +423,7 @@ test("Chat generated player actions dispatch composition descriptors", async () 
 });
 
 test("Chat SDK client uses app scope for role gates and dispatch errors", async () => {
-  const { getRoom, ValidationError, installAppScope, resetForTests } = await import("matterhorn-sdk/client");
+  const { getRoom, ValidationError, installAppScope, resetForTests } = await import("@mtngg/sdk/client");
   const state = {
     channels: [],
     messages: {
@@ -436,7 +436,7 @@ test("Chat SDK client uses app scope for role gates and dispatch errors", async 
   };
   resetForTests();
   installAppScope({
-    appId: "gg.matterhorn.mosh",
+    appId: "gg.mtn.mosh",
     appName: "Mosh",
     metadata: { composition: app.compositionSchema },
     host: {

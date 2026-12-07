@@ -31,6 +31,7 @@ const styles = stylex.create({
   stage: {
     position: "relative",
     minWidth: 0,
+    minHeight: 0,
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
@@ -38,18 +39,24 @@ const styles = stylex.create({
   },
   head: {
     display: "flex",
+    minWidth: 0,
+    flexWrap: "wrap",
     alignItems: "center",
     gap: "10px",
     flex: "0 0 auto",
     padding: "13px 16px",
     borderBottom: "1px solid oklch(0.11 0.006 250 / 0.72)",
+    "@media (max-width: 767px)": {
+      gap: "8px",
+      padding: "8px 10px",
+    },
   },
   mobileToggle: {
     display: "none",
-    "@media (max-width: 760px)": { display: "inline-grid" },
+    "@media (max-width: 767px)": { display: "inline-grid" },
   },
   icon: { color: tokens.success, flex: "0 0 auto", display: "inline-flex" },
-  title: { margin: 0, fontFamily: tokens.fontDisplay, fontSize: "16px", fontWeight: 700 },
+  title: { minWidth: 0, flex: "1 1 100px", overflowWrap: "anywhere", margin: 0, fontFamily: tokens.fontDisplay, fontSize: "16px", fontWeight: 700 },
   subtitle: {
     minWidth: 0,
     overflow: "hidden",
@@ -58,20 +65,23 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     fontSize: "13px",
   },
-  body: { minHeight: 0, flex: 1, overflow: "hidden" },
-  layout: { minHeight: "100%", display: "flex", flexDirection: "column" },
+  body: { minWidth: 0, minHeight: 0, flex: 1, overflowY: "auto", overscrollBehavior: "contain" },
+  layout: { minWidth: 0, minHeight: "100%", display: "flex", flexDirection: "column" },
   controls: {
     flex: "0 0 auto",
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
     gap: "10px",
-    padding: "16px",
+    padding: "12px 12px max(12px, env(safe-area-inset-bottom))",
     borderTop: "1px solid oklch(0.11 0.006 250 / 0.72)",
     backgroundColor: tokens.surface,
   },
   stageControls: {
     display: "flex",
+    flexWrap: "wrap",
+    minWidth: 0,
     alignItems: "center",
     gap: "8px",
     marginLeft: "auto",
@@ -137,6 +147,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
           <span {...stylex.props(styles.mobileToggle)}>
             <Button
               aria-label="Open navigation"
+              aria-controls="mosh-navigation"
               onClick={props.onOpenMenu || (() => undefined)}
             >
               <MenuGlyph size={16} />

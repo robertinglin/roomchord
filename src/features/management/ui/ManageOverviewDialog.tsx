@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Actor, Channel, ChannelVisibility, ChatState, MediaRoom, RoleDefinition } from "@entities/chat/model/types";
-import type { ManagementInvite, ManagementSnapshot } from "matterhorn-sdk/browser/management";
-import type { MediaDeviceController } from "matterhorn-sdk/browser/mediaDevices";
-import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, MemberModerationStatus, ModerationAuditEntry, ModerationReport, RoleRule } from "matterhorn-sdk/browser";
-import type { IntegrationController } from "matterhorn-sdk/browser";
+import type { ManagementInvite, ManagementSnapshot } from "@mtngg/sdk/browser/management";
+import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
+import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, MemberModerationStatus, ModerationAuditEntry, ModerationReport, RoleRule } from "@mtngg/sdk/browser";
+import type { IntegrationController } from "@mtngg/sdk/browser";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import { activeRoles, memberOptions } from "@entities/chat/model/roles";
 import { joinRequestsForState } from "@entities/chat/model/state";
@@ -22,7 +22,7 @@ import { ManageIntegrationsTab } from "@features/management/ui/manage/ManageInte
 import { ManageBotsTab } from "@features/management/ui/manage/ManageBotsTab";
 import { VoiceSettingsPanel } from "@entities/chat/ui/VoiceSettingsPanel";
 import { MANAGEMENT_TABS, type InviteInput, type ManagementTab, type RoleInput, type RoleUpdateInput, type RoomSettings } from "@entities/chat/model/managementTypes";
-import { shell, rail, content } from "@shared/ui/manage.styles";
+import { shell, rail, content, field } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
 
 export type { ManagementTab };
@@ -351,6 +351,38 @@ export function ManageOverviewDialog({
   const deviceTabs = tabs.filter((item) => item.id === "audio");
   const fallbackTab = tabs[0]?.id || "overview";
   const [tab, setTab] = useState<ManagementTab>(initialTab || fallbackTab);
+  const dialogRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [tab]);
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    dialogRef.current?.focus({ preventScroll: true });
+    return () => { previousFocus?.focus({ preventScroll: true }); };
+  }, []);
+
+  function handleDialogKeys(event: React.KeyboardEvent<HTMLElement>) {
+    // Nested creation dialogs are portaled out of this section.
+    if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]'
+    )).filter((element) => element.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === event.currentTarget)) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
 
   useEffect(() => {
     if (profileOnly) {
@@ -375,11 +407,14 @@ export function ManageOverviewDialog({
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         {...stylex.props(shell.dialog, profileOnly && shell.profileDialog)}
         role="dialog"
         aria-modal="true"
         aria-label="Manage"
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={handleDialogKeys}
       >
         {!profileOnly ? (
           <aside {...stylex.props(rail.rail)} aria-label="Room settings sections">
@@ -402,6 +437,7 @@ export function ManageOverviewDialog({
                   <button
                     type="button"
                     key={item.id}
+                    aria-current={tab === item.id ? "page" : undefined}
                     onClick={() => setTab(item.id)}
                     {...stylex.props(rail.item, tab === item.id && rail.itemActive)}
                   >
@@ -425,6 +461,7 @@ export function ManageOverviewDialog({
                   <button
                     type="button"
                     key={item.id}
+                    aria-current={tab === item.id ? "page" : undefined}
                     aria-label={item.id === "admin" ? item.label : undefined}
                     onClick={() => setTab(item.id)}
                     {...stylex.props(rail.item, tab === item.id && rail.itemActive)}
@@ -447,6 +484,7 @@ export function ManageOverviewDialog({
                   <button
                     type="button"
                     key={item.id}
+                    aria-current={tab === item.id ? "page" : undefined}
                     onClick={() => setTab(item.id)}
                     {...stylex.props(rail.item, tab === item.id && rail.itemActive)}
                   >
@@ -475,9 +513,22 @@ export function ManageOverviewDialog({
             >
               <Glyph size={16}><><path d="M6 6 18 18" /><path d="M18 6 6 18" /></></Glyph>
             </button>
+            {!profileOnly ? (
+              <label {...stylex.props(rail.mobileNav)}>
+                <span {...stylex.props(field.label)}>Section</span>
+                <select
+                  aria-label="Room settings section"
+                  value={tab}
+                  onChange={(event) => setTab(event.target.value as ManagementTab)}
+                  {...stylex.props(field.select)}
+                >
+                  {tabs.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+            ) : null}
           </header>
 
-          <div {...stylex.props(content.body)}>
+          <div ref={bodyRef} {...stylex.props(content.body)}>
             {tab === "overview" ? (
               <ManageOverviewTab
                 actor={actor}

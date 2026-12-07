@@ -11,11 +11,14 @@ import * as d from "./index";
 
 const page = stylex.create({
   scroll: {
-    height: ["100vh", "100svh"],
+    height: ["100vh", "var(--mosh-viewport-height, 100dvh)"],
     overflowY: "auto",
     padding: "32px 40px 80px",
     backgroundColor: tokens.bg,
     color: tokens.fg,
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    "@media (max-width: 767px)": { padding: "64px 12px 32px" },
   },
   h1: {
     margin: "0 0 4px",

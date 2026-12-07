@@ -30,6 +30,7 @@ const sizes = stylex.create({
 const base = stylex.create({
   btn: {
     display: "inline-grid",
+    flexShrink: 0,
     placeItems: "center",
     borderRadius: tokens.radiusItem,
     border: 0,
@@ -38,6 +39,9 @@ const base = stylex.create({
     color: tokens.quiet,
     transition: "background 140ms, color 140ms",
     ":hover": { color: tokens.fg, backgroundColor: tokens.panelHover },
+    ":focus-visible": { outline: `2px solid ${tokens.accent}`, outlineOffset: "2px" },
+    "@media (max-width: 767px), (pointer: coarse)": { minWidth: "44px", minHeight: "44px" },
+    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
   },
   // square vs round
   round: { borderRadius: "999px" },
@@ -84,6 +88,9 @@ const base = stylex.create({
     fontSize: "14px",
     gap: "6px",
     display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    whiteSpace: "normal",
   },
   sendHeight: { height: "32px" },
   leaveHeight: { height: "32px", fontSize: "13.5px", gap: "6px" },

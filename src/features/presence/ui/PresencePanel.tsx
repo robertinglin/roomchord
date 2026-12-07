@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { displayName } from "matterhorn-sdk/browser/displayName";
-import type { EphemeralToken } from "matterhorn-sdk/browser/liveRoomConnector";
+import { displayName } from "@mtngg/sdk/browser/displayName";
+import type { EphemeralToken } from "@mtngg/sdk/browser/liveRoomConnector";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import type { Actor, ChatEmbed, ChatState, CommentThread, MediaRoom, Presence, RoleDefinition, RoomMember, ScreenShare } from "@entities/chat/model/types";
 import { mentionToken } from "@entities/chat/model/mentions";
@@ -27,10 +27,19 @@ type MemberRow = {
 const styles = stylex.create({
   rail: {
     minWidth: 0,
+    minHeight: 0,
     overflowY: "auto",
-    padding: "16px 8px 24px",
+    overscrollBehaviorY: "contain",
+    padding: "calc(16px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) 8px",
     borderLeft: "1px solid oklch(0.11 0.006 250 / 0.72)",
     backgroundColor: tokens.surface,
+    "@media (max-width: 1199px)": { display: "none" },
+  },
+  compact: {
+    padding: "8px 0",
+    borderLeft: 0,
+    overflowY: "visible",
+    "@media (max-width: 1199px)": { display: "block" },
   },
   memberButton: {
     width: "100%",
@@ -147,6 +156,7 @@ function memberRows(roomMembers: Record<string, RoomMember> | undefined, presenc
 }
 
 export function PresencePanel({
+  compact = false,
   actor,
   roomMembers,
   presence,
@@ -168,6 +178,7 @@ export function PresencePanel({
   onSetMemberRoles,
   onStartCall
 }: {
+  compact?: boolean;
   actor?: Actor;
   roomMembers?: Record<string, RoomMember>;
   presence?: Record<string, Presence>;
@@ -232,6 +243,7 @@ export function PresencePanel({
     return (
       <React.Fragment key={member.id}>
         <MemberContextMenu
+          openOnClick
           additionalActions={memberActions(member)}
           blockLabel={preference?.blocked ? "Unblock" : "Block"}
           currentUserId={actor?.memberId}
@@ -253,6 +265,7 @@ export function PresencePanel({
             type="button"
             disabled={!member.canMessage && !canManageRoles}
             aria-label={member.self ? `${member.name} (you)` : `${member.name}, ${member.status}`}
+            aria-haspopup="menu"
             onClick={() => setSelectedMemberId((current) => current === member.id ? undefined : member.id)}
           >
             <RailMember
@@ -272,7 +285,7 @@ export function PresencePanel({
   const offlineMembers = members.filter((member) => !isActiveMember(member));
 
   return (
-    <aside {...stylex.props(styles.rail)} aria-label="Room details">
+    <aside {...stylex.props(styles.rail, compact && styles.compact)} aria-label="Room details">
       <RailGroup label="Online" count={activeMembers.length}>
         <div>
           {activeMembers.length === 0 ? <p {...stylex.props(styles.empty)}>No one online</p> : activeMembers.map(renderMember)}

@@ -1,6 +1,6 @@
 import React from "react";
-import type { CallMediaSettings } from "matterhorn-sdk/browser/types";
-import type { ManagementSnapshot } from "matterhorn-sdk/browser/management";
+import type { CallMediaSettings } from "@mtngg/sdk/browser/types";
+import type { ManagementSnapshot } from "@mtngg/sdk/browser/management";
 import type { Mosh } from "../../../../types";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
 import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiStore";

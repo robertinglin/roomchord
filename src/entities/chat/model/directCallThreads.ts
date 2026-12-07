@@ -1,4 +1,4 @@
-import type { DirectCallState } from "matterhorn-sdk/browser/types";
+import type { DirectCallState } from "@mtngg/sdk/browser/types";
 import { directThreadIdForUsers } from "@entities/chat/model/state";
 import type { DirectThread, MemberId, ThreadId } from "@entities/chat/model/types";
 

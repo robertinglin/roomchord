@@ -1,4 +1,4 @@
-import type { FilePickerMode } from "matterhorn-sdk/file-picker";
+import type { FilePickerMode } from "@mtngg/sdk/file-picker";
 
 export type AttachmentPickerDriveEntry = {
   id: string;

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import type { ManagementInvite, ManagementSnapshot } from "matterhorn-sdk/browser/management";
-import { button, field, notice, panel, row, section } from "@shared/ui/manage.styles";
+import type { ManagementInvite, ManagementSnapshot } from "@mtngg/sdk/browser/management";
+import { button, field, layout, notice, panel, row, section } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
 
 type Props = {
@@ -127,7 +127,7 @@ export function ManageBotsTab({ managementSnapshot, channels = [], channelAccess
               {bot.status !== "removed" && bot.status !== "revoked" ? (
                 <fieldset {...stylex.props(field.field)}>
                   <legend {...stylex.props(field.label)}>Allowed channels</legend>
-                  {channels.map((channel) => <label key={channel.id}><input type="checkbox" checked={selectedChannels(bot.memberId).includes(channel.id)} onChange={() => toggleChannel(bot.memberId, channel.id)} /> #{channel.name}</label>)}
+                  {channels.map((channel) => <label key={channel.id} {...stylex.props(layout.checkbox)}><input type="checkbox" checked={selectedChannels(bot.memberId).includes(channel.id)} onChange={() => toggleChannel(bot.memberId, channel.id)} /> #{channel.name}</label>)}
                   <button type="button" disabled={busy} onClick={() => void act(() => onSetChannelAccess(bot.memberId, selectedChannels(bot.memberId)), "Bot channel access updated." )} {...stylex.props(button.btn, button.secondary, button.sm, busy && button.disabled)}>Save channel access</button>
                 </fieldset>
               ) : null}

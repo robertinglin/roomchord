@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MeshRoomCallController, type MeshRoomParticipant } from "matterhorn-sdk/browser/meshRoomCalls";
-import { SfuCallController } from "matterhorn-sdk/browser/sfuCalls";
-import { mediaStreamForTrackRole, mediaTrackRole, normalizeCallMediaSettings, publicCallMediaSettings, startScreenPreviewSnapshots } from "matterhorn-sdk/browser/mediaCapture";
-import type { CallMediaSettings, PeerJsMediaConnection, SfuCallState, ScreenPreviewSnapshot } from "matterhorn-sdk/browser/types";
-import type { EphemeralToken, EphemeralTokenHandle } from "matterhorn-sdk/browser/liveRoomConnector";
+import { MeshRoomCallController, type MeshRoomParticipant } from "@mtngg/sdk/browser/meshRoomCalls";
+import { SfuCallController } from "@mtngg/sdk/browser/sfuCalls";
+import { mediaStreamForTrackRole, mediaTrackRole, normalizeCallMediaSettings, publicCallMediaSettings, startScreenPreviewSnapshots } from "@mtngg/sdk/browser/mediaCapture";
+import type { CallMediaSettings, PeerJsMediaConnection, SfuCallState, ScreenPreviewSnapshot } from "@mtngg/sdk/browser/types";
+import type { EphemeralToken, EphemeralTokenHandle } from "@mtngg/sdk/browser/liveRoomConnector";
 import { mediaBridgeFromHost } from "@entities/chat/api/callBridge";
-import type { MediaDeviceController } from "matterhorn-sdk/browser/mediaDevices";
+import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import type { Actor, MediaRoom } from "@entities/chat/model/types";
-import type { Media } from "matterhorn-sdk/client";
+import type { Media } from "@mtngg/sdk/client";
 
 type LiveInput = {
   actor: Actor;

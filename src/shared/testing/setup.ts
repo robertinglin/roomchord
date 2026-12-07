@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
-import { removeStorage } from "matterhorn-sdk/browser/storage/base";
+import { removeStorage } from "@mtngg/sdk/browser/storage/base";
 
 const localStorageData = new Map<string, string>();
 
@@ -67,8 +67,8 @@ Object.defineProperty(document, "execCommand", {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
-  removeStorage("matterhorn:notification-read-state");
-  document.getElementById("matterhorn-mosh-styles")?.remove();
-  document.getElementById("matterhorn-emoji-picker-styles")?.remove();
+  removeStorage("mtn:notification-read-state");
+  document.getElementById("mtn-mosh-styles")?.remove();
+  document.getElementById("mtn-emoji-picker-styles")?.remove();
   window.location.hash = "";
 });

@@ -1,5 +1,5 @@
-import { buildHashRoute, hashPath, hashSearchParams } from "matterhorn-sdk/browser/hashRoute";
-import { roomSearchParamsWithoutConfig } from "matterhorn-sdk/browser/roomLink";
+import { buildHashRoute, hashPath, hashSearchParams } from "@mtngg/sdk/browser/hashRoute";
+import { roomSearchParamsWithoutConfig } from "@mtngg/sdk/browser/roomLink";
 
 const MESSAGE_HASH_PREFIX = "message-";
 const MESSAGE_QUERY_PARAM = "messageId";

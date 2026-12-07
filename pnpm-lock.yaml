@@ -5,18 +5,18 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  matterhorn-sdk: link:../matterhorn/packages/matterhorn-sdk
+  '@mtngg/sdk': link:../matterhorn/packages/mtn-sdk
 
 importers:
 
   .:
     dependencies:
+      '@mtngg/sdk':
+        specifier: link:../matterhorn/packages/mtn-sdk
+        version: link:../matterhorn/packages/mtn-sdk
       '@stylexjs/stylex':
         specifier: ^0.19.0
         version: 0.19.0
-      matterhorn-sdk:
-        specifier: link:../matterhorn/packages/matterhorn-sdk
-        version: link:../matterhorn/packages/matterhorn-sdk
       react:
         specifier: ^19.2.7
         version: 19.2.7
@@ -78,12 +78,12 @@ importers:
       '@huggingface/transformers':
         specifier: 4.2.0
         version: 4.2.0
-      matterhorn-node-service:
-        specifier: link:../../../matterhorn/packages/matterhorn-node-service
-        version: link:../../../matterhorn/packages/matterhorn-node-service
-      matterhorn-sdk:
-        specifier: link:../../../matterhorn/packages/matterhorn-sdk
-        version: link:../../../matterhorn/packages/matterhorn-sdk
+      '@mtngg/sdk':
+        specifier: link:../../../matterhorn/packages/mtn-sdk
+        version: link:../../../matterhorn/packages/mtn-sdk
+      mtn-node-service:
+        specifier: link:../../../matterhorn/packages/mtn-node-service
+        version: link:../../../matterhorn/packages/mtn-node-service
 
 packages:
 

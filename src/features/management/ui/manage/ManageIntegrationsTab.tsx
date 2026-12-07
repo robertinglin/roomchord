@@ -6,8 +6,8 @@ import type {
   IntegrationInstallation,
   WebhookModeratorPolicy,
   WebhookRateLimit
-} from "matterhorn-sdk/browser";
-import { button, layout, misc, panel, row } from "@shared/ui/manage.styles";
+} from "@mtngg/sdk/browser";
+import { button, field, layout, misc, panel, row } from "@shared/ui/manage.styles";
 import { integrationCapabilityGroups, integrationCapabilityInfo } from "@shared/model/integrationCapabilities";
 import * as stylex from "@stylexjs/stylex";
 
@@ -165,9 +165,9 @@ export function ManageIntegrationsTab({ controller, canManage }: { controller?: 
           <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Install integration</h3><span {...stylex.props(panel.meta)}>Signed identity</span></header>
           <div {...stylex.props(panel.body)}>
             <div {...stylex.props(layout.formGrid)}>
-              <label {...stylex.props(layout.field)}><span>Integration ID</span><input aria-label="Integration ID" value={installId} onChange={(event) => setInstallId(event.target.value)} /></label>
-              <label {...stylex.props(layout.field)}><span>Display name</span><input aria-label="Integration display name" value={installName} onChange={(event) => setInstallName(event.target.value)} /></label>
-              <label {...stylex.props(layout.fieldWide)}><span>Requested permissions</span><input aria-label="Integration capabilities" value={installCapabilities} onChange={(event) => setInstallCapabilities(event.target.value)} /></label>
+              <label {...stylex.props(layout.field)}><span>Integration ID</span><input {...stylex.props(field.input)} aria-label="Integration ID" value={installId} onChange={(event) => setInstallId(event.target.value)} /></label>
+              <label {...stylex.props(layout.field)}><span>Display name</span><input {...stylex.props(field.input)} aria-label="Integration display name" value={installName} onChange={(event) => setInstallName(event.target.value)} /></label>
+              <label {...stylex.props(layout.fieldWide)}><span>Requested permissions</span><input {...stylex.props(field.input)} aria-label="Integration capabilities" value={installCapabilities} onChange={(event) => setInstallCapabilities(event.target.value)} /></label>
             </div>
             <div aria-label="Requested integration permissions" {...stylex.props(layout.rowStack)}>
               {integrationCapabilityGroups(requestedCapabilities).map(({ group, capabilities }) => (
@@ -219,8 +219,8 @@ export function ManageIntegrationsTab({ controller, canManage }: { controller?: 
             <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Encrypted secret storage</h3><span {...stylex.props(panel.meta)}>Never shown after submit</span></header>
             <div {...stylex.props(panel.body)}>
               <div {...stylex.props(layout.formGrid)}>
-                <label {...stylex.props(layout.field)}><span>Secret name</span><input aria-label="Secret name" value={secretName} onChange={(event) => setSecretName(event.target.value)} /></label>
-                <label {...stylex.props(layout.field)}><span>Secret value</span><input aria-label="Secret value" type="password" value={secret} onChange={(event) => setSecret(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Secret name</span><input {...stylex.props(field.input)} aria-label="Secret name" value={secretName} onChange={(event) => setSecretName(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Secret value</span><input {...stylex.props(field.input)} aria-label="Secret value" type="password" value={secret} onChange={(event) => setSecret(event.target.value)} /></label>
               </div>
               <button type="button" disabled={busy || !secretName.trim() || !secret || !selectedIdRequired || !hasCapability("secrets.write")} onClick={() => submitSecret("store")} {...stylex.props(button.btn, button.secondary)}>Store secret</button>
               <button type="button" disabled={busy || !secretName.trim() || !secret || !selectedIdRequired || !hasCapability("secrets.write")} onClick={() => submitSecret("rotate")} {...stylex.props(button.btn, button.secondary)}>Rotate secret</button>
@@ -230,7 +230,7 @@ export function ManageIntegrationsTab({ controller, canManage }: { controller?: 
           <section {...stylex.props(panel.panel)} aria-label="Encrypted integration events">
             <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Encrypted ingress / egress</h3><span {...stylex.props(panel.meta)}>Payloads are encrypted by Matterhorn</span></header>
             <div {...stylex.props(panel.body)}>
-              <label {...stylex.props(layout.fieldWide)}><span>JSON payload</span><textarea aria-label="Integration event payload" value={eventPayload} onChange={(event) => setEventPayload(event.target.value)} /></label>
+              <label {...stylex.props(layout.fieldWide)}><span>JSON payload</span><textarea {...stylex.props(field.input)} aria-label="Integration event payload" value={eventPayload} onChange={(event) => setEventPayload(event.target.value)} /></label>
               <button type="button" disabled={busy || !hasCapability("events.ingress")} onClick={() => void perform("Ingress sent.", () => controller.ingress({ integrationId: selected.integrationId, payload: parseJson(eventPayload, "Event payload") }))} {...stylex.props(button.btn, button.secondary)}>Send ingress</button>
               <button type="button" disabled={busy || !hasCapability("events.egress")} onClick={() => void perform("Egress sent.", () => controller.egress({ integrationId: selected.integrationId, payload: parseJson(eventPayload, "Event payload") }))} {...stylex.props(button.btn, button.secondary)}>Send egress</button>
             </div>
@@ -240,10 +240,10 @@ export function ManageIntegrationsTab({ controller, canManage }: { controller?: 
             <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Commands</h3><span {...stylex.props(panel.meta)}>Register, invoke, and publish results</span></header>
             <div {...stylex.props(panel.body)}>
               <div {...stylex.props(layout.formGrid)}>
-                <label {...stylex.props(layout.field)}><span>Command ID</span><input aria-label="Command ID" value={commandId} onChange={(event) => setCommandId(event.target.value)} /></label>
-                <label {...stylex.props(layout.field)}><span>Command name</span><input aria-label="Command name" value={commandName} onChange={(event) => setCommandName(event.target.value)} /></label>
-                <label {...stylex.props(layout.fieldWide)}><span>Description</span><input aria-label="Command description" value={commandDescription} onChange={(event) => setCommandDescription(event.target.value)} /></label>
-                <label {...stylex.props(layout.fieldWide)}><span>Required capabilities</span><input aria-label="Command capabilities" value={commandCapabilities} onChange={(event) => setCommandCapabilities(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Command ID</span><input {...stylex.props(field.input)} aria-label="Command ID" value={commandId} onChange={(event) => setCommandId(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Command name</span><input {...stylex.props(field.input)} aria-label="Command name" value={commandName} onChange={(event) => setCommandName(event.target.value)} /></label>
+                <label {...stylex.props(layout.fieldWide)}><span>Description</span><input {...stylex.props(field.input)} aria-label="Command description" value={commandDescription} onChange={(event) => setCommandDescription(event.target.value)} /></label>
+                <label {...stylex.props(layout.fieldWide)}><span>Required capabilities</span><input {...stylex.props(field.input)} aria-label="Command capabilities" value={commandCapabilities} onChange={(event) => setCommandCapabilities(event.target.value)} /></label>
               </div>
               <p {...stylex.props(misc.hint)}>Requested command permissions: {parseCapabilities(commandCapabilities).map((capability) => integrationCapabilityInfo(capability).label).join(", ") || "none"}.</p>
               <button type="button" disabled={busy || !commandId || !commandName || !hasCapability("commands.register")} onClick={() => {
@@ -251,12 +251,12 @@ export function ManageIntegrationsTab({ controller, canManage }: { controller?: 
                 void perform("Command registered.", () => controller.registerCommand(command));
               }} {...stylex.props(button.btn, button.secondary)}>Register command</button>
               <button type="button" disabled={busy || !commandId || !hasCapability("commands.register")} onClick={() => destructiveAction(`command:${selected.integrationId}:${commandId}`, "command removal", "Command unregistered.", () => controller.unregisterCommand({ integrationId: selected.integrationId, commandId }))} {...stylex.props(button.btn, button.danger)}>{pendingDestructiveAction === `command:${selected.integrationId}:${commandId}` ? "Confirm unregister command" : "Unregister command"}</button>
-              <label {...stylex.props(layout.fieldWide)}><span>Invocation args (JSON)</span><textarea aria-label="Command arguments" value={commandArgs} onChange={(event) => setCommandArgs(event.target.value)} /></label>
+              <label {...stylex.props(layout.fieldWide)}><span>Invocation args (JSON)</span><textarea {...stylex.props(field.input)} aria-label="Command arguments" value={commandArgs} onChange={(event) => setCommandArgs(event.target.value)} /></label>
               <button type="button" disabled={busy || !commandId || !hasCapability("commands.invoke")} onClick={() => void perform("Command invoked.", () => controller.invokeCommand({ integrationId: selected.integrationId, commandId, args: parseJson(commandArgs, "Command arguments") }))} {...stylex.props(button.btn, button.secondary)}>Invoke command</button>
               <div {...stylex.props(layout.formGrid)}>
-                <label {...stylex.props(layout.field)}><span>Invocation ID</span><input aria-label="Invocation ID" value={invocationId} onChange={(event) => setInvocationId(event.target.value)} /></label>
-                <label {...stylex.props(layout.field)}><span>Result (JSON)</span><textarea aria-label="Command result" value={commandResult} onChange={(event) => setCommandResult(event.target.value)} /></label>
-                <label {...stylex.props(layout.fieldWide)}><span>Error (optional)</span><input aria-label="Command error" value={commandError} onChange={(event) => setCommandError(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Invocation ID</span><input {...stylex.props(field.input)} aria-label="Invocation ID" value={invocationId} onChange={(event) => setInvocationId(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Result (JSON)</span><textarea {...stylex.props(field.input)} aria-label="Command result" value={commandResult} onChange={(event) => setCommandResult(event.target.value)} /></label>
+                <label {...stylex.props(layout.fieldWide)}><span>Error (optional)</span><input {...stylex.props(field.input)} aria-label="Command error" value={commandError} onChange={(event) => setCommandError(event.target.value)} /></label>
               </div>
               <button type="button" disabled={busy || !commandId || !invocationId || !hasCapability("commands.result")} onClick={() => void perform("Command result published.", () => controller.publishCommandResult({ integrationId: selected.integrationId, commandId, invocationId, result: parseJson(commandResult, "Command result"), error: commandError || undefined }))} {...stylex.props(button.btn, button.secondary)}>Publish command result</button>
             </div>
@@ -266,10 +266,10 @@ export function ManageIntegrationsTab({ controller, canManage }: { controller?: 
             <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Webhook policy and rate limits</h3><span {...stylex.props(panel.meta)}>Moderator-controlled</span></header>
             <div {...stylex.props(panel.body)}>
               <div {...stylex.props(layout.formGrid)}>
-                <label {...stylex.props(layout.field)}><span>Webhook ID</span><input aria-label="Webhook ID" value={webhookId} onChange={(event) => setWebhookId(event.target.value)} /></label>
-                <label {...stylex.props(layout.field)}><span>Max requests</span><input aria-label="Webhook max requests" type="number" value={webhookMaxRequests} onChange={(event) => setWebhookMaxRequests(event.target.value)} /></label>
-                <label {...stylex.props(layout.field)}><span>Window (ms)</span><input aria-label="Webhook window" type="number" value={webhookWindowMs} onChange={(event) => setWebhookWindowMs(event.target.value)} /></label>
-                <label {...stylex.props(layout.field)}><span>Burst</span><input aria-label="Webhook burst" type="number" value={webhookBurst} onChange={(event) => setWebhookBurst(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Webhook ID</span><input {...stylex.props(field.input)} aria-label="Webhook ID" value={webhookId} onChange={(event) => setWebhookId(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Max requests</span><input {...stylex.props(field.input)} aria-label="Webhook max requests" type="number" value={webhookMaxRequests} onChange={(event) => setWebhookMaxRequests(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Window (ms)</span><input {...stylex.props(field.input)} aria-label="Webhook window" type="number" value={webhookWindowMs} onChange={(event) => setWebhookWindowMs(event.target.value)} /></label>
+                <label {...stylex.props(layout.field)}><span>Burst</span><input {...stylex.props(field.input)} aria-label="Webhook burst" type="number" value={webhookBurst} onChange={(event) => setWebhookBurst(event.target.value)} /></label>
               </div>
               <label {...stylex.props(layout.checkbox)}><input type="checkbox" checked={requireModerator} onChange={(event) => setRequireModerator(event.target.checked)} /> Require moderator approval</label>
               <button type="button" onClick={() => {

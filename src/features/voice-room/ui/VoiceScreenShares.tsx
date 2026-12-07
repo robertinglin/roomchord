@@ -1,6 +1,6 @@
 import React from "react";
 import * as stylex from "@stylexjs/stylex";
-import type { ScreenPreviewSnapshot } from "matterhorn-sdk/browser/types";
+import type { ScreenPreviewSnapshot } from "@mtngg/sdk/browser/types";
 import { VideoStream } from "@shared/ui/CallMedia";
 import { tokens } from "../../../shared/ui/theme.stylex";
 import type { VoiceParticipant } from "@features/voice-room/model/types";
@@ -13,45 +13,33 @@ export type ActiveScreenShare = {
 
 const styles = stylex.create({
   wrap: {
+    minWidth: 0,
     minHeight: 0,
-    flex: "1 1 0%",
+    flex: "0 0 auto",
     display: "flex",
     flexDirection: "column",
     gap: "12px",
+    padding: "12px",
   },
   stage: {
+    minWidth: 0,
     minHeight: 0,
-    flex: "1 1 0%",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
     gap: "12px",
-    "@media (max-width: 720px)": {
-      height: "auto",
-      flex: "none",
-    },
   },
   card: {
     position: "relative",
     minWidth: 0,
     minHeight: 0,
     maxWidth: "100%",
-    maxHeight: "100%",
-    width: "auto",
+    width: "100%",
     height: "auto",
     aspectRatio: "16 / 9",
     overflow: "hidden",
     border: `1px solid ${tokens.surfaceDeep}`,
     borderRadius: tokens.radiusPanel,
     backgroundColor: tokens.surfaceDeep,
-    "@media (max-width: 720px)": {
-      minHeight: "190px",
-      width: "100%",
-      height: "auto",
-      maxWidth: "none",
-      maxHeight: "none",
-      aspectRatio: "1 / 1",
-    },
   },
   video: {
     width: "100%",
@@ -103,6 +91,7 @@ const styles = stylex.create({
     fontSize: "12px",
     fontWeight: 900,
     cursor: "pointer",
+    "@media (pointer: coarse)": { minHeight: "44px", minWidth: "44px" },
     ":focus": {
       outline: "none",
     },

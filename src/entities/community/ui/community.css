@@ -1,18 +1,20 @@
 .community-capabilities {
   display: grid;
+  min-width: 0;
   gap: 24px;
   color: #e8eaed;
 }
 
-.community-section { display: grid; gap: 12px; }
+.community-section { display: grid; min-width: 0; gap: 12px; }
 .community-section-head { display: grid; gap: 3px; }
 .community-section-head h3 { margin: 0; font-size: 15px; }
 .community-section-head p { margin: 0; color: #a6abb3; font-size: 13px; line-height: 1.4; }
-.community-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.community-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
 .community-card {
   display: grid;
   gap: 10px;
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: 16px;
   border: 1px solid rgb(255 255 255 / 0.08);
   border-radius: 10px;
@@ -26,6 +28,8 @@
 .community-channel,
 .community-notification {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -37,6 +41,7 @@
 .community-card input:not([type="checkbox"]):not([type="radio"]),
 .community-card select {
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   min-height: 38px;
   padding: 8px 10px;
@@ -47,6 +52,8 @@
 }
 .community-card button {
   width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   min-height: 34px;
   padding: 7px 11px;
   border: 1px solid rgb(255 255 255 / 0.12);
@@ -70,11 +77,17 @@
 .community-poll > button[aria-pressed="true"] { border-color: rgb(88 166 255 / 0.7); background: rgb(40 85 135 / 0.45); }
 .community-event-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; }
 .community-channel { align-items: flex-start; }
-.community-channel-controls { display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)); gap: 8px; flex: 1; }
+.community-channel-controls { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; flex: 1 1 300px; }
 .community-moderation { border-color: rgb(234 179 8 / 0.38); }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .community-grid { grid-template-columns: 1fr; }
   .community-channel { display: grid; }
   .community-channel-controls { grid-template-columns: 1fr; width: 100%; }
+}
+
+@media (pointer: coarse) {
+  .community-card button { min-height: 44px; }
+  .community-card input:not([type="checkbox"]):not([type="radio"]),
+  .community-card select { min-height: 44px; font-size: 16px; }
 }

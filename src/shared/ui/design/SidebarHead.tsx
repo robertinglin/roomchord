@@ -10,12 +10,12 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: "12px",
-    padding: "14px",
+    padding: "calc(14px + env(safe-area-inset-top, 0px)) 14px 14px",
     borderBottom: "1px solid oklch(0.11 0.006 250 / 0.72)",
     flex: "0 0 auto",
-    "@media (min-width: 600px) and (max-width: 1024px)": {
-      padding: "12px",
-      gap: "10px",
+    "@media (max-width: 1199px)": {
+      padding: "calc(12px + env(safe-area-inset-top, 0px)) 10px 12px",
+      gap: "8px",
     },
   },
   title: { minWidth: 0, flex: 1 },
@@ -26,7 +26,7 @@ const styles = stylex.create({
     fontWeight: 700,
     lineHeight: 1.15,
     letterSpacing: 0,
-    "@media (min-width: 600px) and (max-width: 1024px)": {
+    "@media (min-width: 768px) and (max-width: 1199px)": {
       fontSize: "15px",
     },
   },
@@ -37,11 +37,12 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: "5px",
-    "@media (min-width: 600px) and (max-width: 1024px)": {
+    "@media (min-width: 768px) and (max-width: 1199px)": {
       fontSize: "11.5px",
     },
   },
   actions: { display: "flex", alignItems: "center", gap: "4px", flex: "0 0 auto" },
+  statusLabel: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   visuallyHidden: {
     position: "absolute",
     width: "1px",
@@ -86,7 +87,7 @@ export function SidebarHead({
         <p {...stylex.props(styles.subtitle)}>
           <StatusDot tone={tone} />
           <span {...stylex.props(styles.visuallyHidden)}>{tone}</span>
-          <span>{statusLabel}</span>
+          <span {...stylex.props(styles.statusLabel)} title={statusLabel}>{statusLabel}</span>
         </p>
       </div>
       {(manageButton || showPill) && (

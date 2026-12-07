@@ -9,7 +9,7 @@ const call = vi.hoisted(() => ({
   updateMedia: vi.fn(), watch: vi.fn(), stopWatching: vi.fn()
 }));
 
-vi.mock("matterhorn-sdk/browser/directCalls", () => ({
+vi.mock("@mtngg/sdk/browser/directCalls", () => ({
   DirectCallOrchestrator: class {
     constructor(options: any) { call.options = options; }
     startDirectCall = call.start;

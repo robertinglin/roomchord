@@ -115,7 +115,7 @@ test("replies once to an activated message and ignores unrelated messages", asyn
     type: "message.reply",
     payload: { channelId: "general", replyToId: "question", body: "Local answer", mentionIds: ["alice"] },
     options: {
-      pluginId: "gg.matterhorn.mosh.plugin",
+      pluginId: "gg.mtn.mosh.plugin",
       idempotencyKey: room.dispatches[0].options.idempotencyKey,
       clientOperationId: room.dispatches[0].options.clientOperationId
     }

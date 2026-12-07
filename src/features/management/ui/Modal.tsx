@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { Glyph } from "@shared/ui/design";
 import { button, modal } from "@shared/ui/manage.styles";
@@ -26,34 +27,53 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     const originalOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     document.body.style.overflow = "hidden";
     const input = dialogRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select");
-    input?.focus();
+    const initialFocus = window.matchMedia?.("(pointer: fine)").matches ? input || dialogRef.current : dialogRef.current;
+    initialFocus?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = originalOverflow;
+      previousFocus?.focus({ preventScroll: true });
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      return;
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, open]);
+    if (event.key !== "Tab") return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
+    )).filter((element) => element.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === event.currentTarget)) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div {...stylex.props(modal.scrim)} onMouseDown={onClose}>
       <div
         ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         {...stylex.props(modal.dialog)}
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={handleKeyDown}
       >
         <header {...stylex.props(modal.head)}>
           <div {...stylex.props(modal.mhIc)}>{icon}</div>
@@ -68,6 +88,7 @@ export function Modal({
         <div {...stylex.props(modal.body)}>{children}</div>
         <footer {...stylex.props(modal.foot)}>{footer}</footer>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

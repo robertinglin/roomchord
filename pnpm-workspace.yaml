@@ -2,7 +2,7 @@ packages:
   - "."
   - "services/lfm-bot"
 overrides:
-  matterhorn-sdk: link:../matterhorn/packages/matterhorn-sdk
+  "@mtngg/sdk": link:../matterhorn/packages/mtn-sdk
 allowBuilds:
   esbuild: true
   onnxruntime-node: true

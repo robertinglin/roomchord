@@ -4,12 +4,13 @@ import { tokens } from "../theme.stylex";
 
 const styles = stylex.create({
   form: {
+    minWidth: 0,
     display: "flex",
     flexDirection: "column",
     gap: "6px",
     padding: "8px",
   },
-  field: { display: "flex", flexDirection: "column", gap: "3px" },
+  field: { minWidth: 0, display: "flex", flexDirection: "column", gap: "3px" },
   label: {
     fontSize: "11px",
     color: tokens.quiet,
@@ -17,7 +18,10 @@ const styles = stylex.create({
     letterSpacing: "0.06em",
   },
   input: {
-    height: "32px",
+    minHeight: "32px",
+    minWidth: 0,
+    width: "100%",
+    "@media (pointer: coarse)": { minHeight: "44px", fontSize: "16px" },
     padding: "0 10px",
     borderRadius: tokens.radiusItem,
     backgroundColor: tokens.fieldBg,
@@ -27,7 +31,10 @@ const styles = stylex.create({
     ":focus": { borderColor: tokens.accent },
   },
   submit: {
-    height: "32px",
+    minHeight: "32px",
+    minWidth: 0,
+    width: "100%",
+    "@media (pointer: coarse)": { minHeight: "44px", fontSize: "16px" },
     borderRadius: tokens.radiusItem,
     backgroundColor: tokens.accent,
     color: "oklch(0.18 0.05 40)",

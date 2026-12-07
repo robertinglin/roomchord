@@ -1,12 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import styleX from "@stylexjs/rollup-plugin";
-import { vitePlugin } from "matterhorn-sdk/vite";
+import { vitePlugin } from "@mtngg/sdk/vite";
 import path from "node:path";
 
 export default defineConfig({
   root: path.resolve(__dirname),
-  base: process.env.MATTERHORN_BUNDLE_BASE || "/",
+  base: process.env.MTN_BUNDLE_BASE || "/",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production")
   },
@@ -25,11 +25,11 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    lib: { entry: path.resolve(__dirname, "src", "index.tsx"), formats: ["es"], fileName: () => "matterhorn-mosh.js" },
-    minify: false,
+    lib: { entry: path.resolve(__dirname, "src", "index.tsx"), formats: ["es"], fileName: () => "mtn-mosh.js" },
+    minify: true,
     rollupOptions: {
       output: { codeSplitting: false }
     }
   },
-  server: { host: "127.0.0.1", port: 42732, strictPort: true, allowedHosts: ["launch.matterhorn.gg", "launch.matterhorn.app", "localhost", "127.0.0.1"] }
+  server: { host: "127.0.0.1", port: 42732, strictPort: true, allowedHosts: ["launch.mtn.gg", "launch.mtn.app", "localhost", "127.0.0.1"] }
 });

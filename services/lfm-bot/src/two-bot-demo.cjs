@@ -89,11 +89,11 @@ function readableReply(value) {
 }
 
 async function createDemoBot(bot, dependencies = {}) {
-  const matterhorn = dependencies.createBotRoomService && dependencies.encryptedFileStore
+  const mtn = dependencies.createBotRoomService && dependencies.encryptedFileStore
     ? dependencies
-    : require("matterhorn-node-service");
-  const createService = matterhorn.createBotRoomService;
-  const fileStore = matterhorn.encryptedFileStore;
+    : require("mtn-node-service");
+  const createService = mtn.createBotRoomService;
+  const fileStore = mtn.encryptedFileStore;
   const service = await createService({
     inviteUrl: bot.inviteUrl,
     storagePath: bot.storagePath,
@@ -185,7 +185,7 @@ async function runConversation(config, services, model, grantLease = waitForLeas
     }
     const generated = readableReply(candidate) ? candidate : SAFE_DEMO_REPLIES[turn];
     const body = `${String(turn + 1).padStart(2, "0")}/${MAX_TURNS} ${generated}`;
-    await services[index].dispatch("message.send", { channelId: config.channelId, body }, { pluginId: "gg.matterhorn.mosh.plugin" });
+    await services[index].dispatch("message.send", { channelId: config.channelId, body }, { pluginId: "gg.mtn.mosh.plugin" });
     transcript.push({ name: bot.displayName, body });
     console.log(`${bot.displayName}: ${body}`);
   }

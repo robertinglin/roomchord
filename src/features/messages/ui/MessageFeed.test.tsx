@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MessageFeed } from "@features/messages/ui/MessageFeed";
@@ -161,6 +161,31 @@ describe("MessageFeed scrolling", () => {
 
     expect(messageList().scrollTop).toBe(1000);
     expect(screen.queryByRole("button", { name: "New messages" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the latest message anchored when the viewport finishes laying out", () => {
+    let onResize: ResizeObserverCallback | undefined;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: ResizeObserverCallback) { onResize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      renderFeed([message("m1"), message("m2")]);
+      const list = messageList();
+      // Initial unconstrained layout clamps scrolling before the viewport shrinks.
+      list.scrollTop = 0;
+      act(() => onResize?.([], {} as ResizeObserver));
+      expect(list.scrollTop).toBe(1000);
+
+      // A later keyboard/composer resize must not interrupt reading older messages.
+      list.scrollTop = 100;
+      fireEvent.scroll(list);
+      act(() => onResize?.([], {} as ResizeObserver));
+      expect(list.scrollTop).toBe(100);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("stays at the bottom when new messages arrive while already at the bottom", () => {
@@ -386,7 +411,7 @@ describe("MessageFeed scrolling", () => {
       </ChatUiStoreProvider>
     );
 
-    expect(screen.getByRole("region", { name: "Channel threads" })).toHaveTextContent("2");
+    expect(screen.getByRole("group", { name: "Channel threads" })).toHaveTextContent("2");
     expect(screen.getByRole("button", { name: "Open thread Follow-up" })).toHaveTextContent("1 reply");
     await user.click(screen.getByRole("button", { name: "Open thread Follow-up" }));
     expect(screen.getByRole("complementary", { name: "Follow-up discussion" })).toBeInTheDocument();
@@ -400,6 +425,54 @@ describe("MessageFeed scrolling", () => {
     await user.type(screen.getByRole("textbox", { name: "Filter forum posts" }), "release");
     expect(screen.getByText("Release notes")).toBeInTheDocument();
     expect(screen.queryByText("Question about launch")).not.toBeInTheDocument();
+  });
+
+  it("reveals and focuses a thread source without snapping back to the latest message", async () => {
+    const user = userEvent.setup();
+    let onResize: ResizeObserverCallback | undefined;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: ResizeObserverCallback) { onResize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      render(
+        <ChatUiStoreProvider storageKeys={storageKeys()}>
+          <MessageFeed
+            title="# general"
+            messages={[message("source", "Original message"), message("latest")]}
+            mode="channel"
+            onSend={vi.fn()}
+            commentThreads={[
+              { id: "thread-1", title: "Follow-up", source: { messageId: "source" } } as never,
+              { id: "thread-2", title: "Unavailable source", source: { messageId: "missing" } } as never,
+            ]}
+          />
+        </ChatUiStoreProvider>
+      );
+      const list = messageList();
+      const source = screen.getByText("Original message").closest("article")!;
+      const scrollToSource = vi.fn(() => {
+        expect(source.closest(".message-feed")).not.toHaveClass("has-thread");
+        expect(screen.queryByRole("complementary", { name: "Follow-up discussion" })).not.toBeInTheDocument();
+        list.scrollTop = 300;
+      });
+      source.scrollIntoView = scrollToSource;
+
+      await user.click(screen.getByRole("button", { name: "Open thread Follow-up" }));
+      await user.click(screen.getByRole("button", { name: "Open source message" }));
+      expect(scrollToSource).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+      expect(source).toHaveFocus();
+      act(() => onResize?.([], {} as ResizeObserver));
+      expect(list.scrollTop).toBe(300);
+
+      await user.click(screen.getByRole("button", { name: "Open thread Unavailable source" }));
+      await user.click(screen.getByRole("button", { name: "Open source message" }));
+      expect(screen.getByRole("complementary", { name: "Unavailable source discussion" })).toBeInTheDocument();
+      expect(scrollToSource).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("opens a thread after the public create operation resolves asynchronously", async () => {

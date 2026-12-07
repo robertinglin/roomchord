@@ -2,12 +2,12 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { installAppScope, resetForTests } from "matterhorn-sdk/client";
-import { MeshRoomCallController } from "matterhorn-sdk/browser/meshRoomCalls";
-import { SfuCallController } from "matterhorn-sdk/browser/sfuCalls";
-import { loadCallIdentityForProfile, signBoundCallSignal } from "matterhorn-sdk/browser/callIdentity";
-import { markMediaTrackRole } from "matterhorn-sdk/browser/mediaCapture";
-import { getDirectMessageThreads, getResolvedDirectMessageThreads } from "matterhorn-sdk/browser/directMessages";
+import { installAppScope, resetForTests } from "@mtngg/sdk/client";
+import { MeshRoomCallController } from "@mtngg/sdk/browser/meshRoomCalls";
+import { SfuCallController } from "@mtngg/sdk/browser/sfuCalls";
+import { loadCallIdentityForProfile, signBoundCallSignal } from "@mtngg/sdk/browser/callIdentity";
+import { markMediaTrackRole } from "@mtngg/sdk/browser/mediaCapture";
+import { getDirectMessageThreads, getResolvedDirectMessageThreads } from "@mtngg/sdk/browser/directMessages";
 import { ChatApp } from "@pages/chat/ui/ChatPage";
 import { MarkdownMessage } from "@features/messages/ui/MarkdownMessage";
 import { UserControls } from "@features/user-controls/ui/UserControls";
@@ -138,10 +138,10 @@ function boundCallSignal(sourceClientId: string, targetClientId: string, signal:
   const identity = loadCallIdentityForProfile({ roomId: "chat", profile: { id: sourceClientId } });
   const createdAt = Date.now();
   const sourceClaim = {
-    kind: "matterhorn.member-key-claim",
-    type: "matterhorn/member-key/v1",
+    kind: "mtn.member-key-claim",
+    type: "mtn/member-key/v1",
     version: 1,
-    scheme: "matterhorn.device-signing.v1",
+    scheme: "mtn.device-signing.v1",
     alg: "nostr-secp256k1",
     roomId: "chat",
     memberId: sourceClientId,
@@ -199,7 +199,7 @@ function installTestScope(
     return sendOperation(operation);
   });
   installAppScope({
-    appId: "gg.matterhorn.mosh",
+    appId: "gg.mtn.mosh",
     appName: "Mosh",
     metadata: testAppMetadata,
     host: {
@@ -349,7 +349,7 @@ function renderChat(
   actor = { memberId: "alice", deviceId: "dev", role: "admin", displayName: "Alice" },
   hostOverrides: Record<string, unknown> = {}
 ) {
-  window.localStorage.removeItem("matterhorn:notification-read-state");
+  window.localStorage.removeItem("mtn:notification-read-state");
   const sender = sendOperation || vi.fn(async (operation) => ({ ok: true, state: initialState, operation }));
   installTestScope(initialState, actor, sender, hostOverrides);
   return { ...render(<ChatApp envelope={{ room: { id: "chat", name: "Chat" }, actor }} />), sendOperation: sender };
@@ -367,9 +367,7 @@ async function memberRailAvatar(name: string, label: string) {
 
 function manageTab(dialog: HTMLElement, label: string) {
   const text = label === "Voice" ? "Voice channels" : label;
-  const tab = within(dialog).getByText(text).closest("button");
-  if (!tab) throw new Error(`Expected ${label} management tab`);
-  return tab;
+  return within(dialog).getByRole("button", { name: new RegExp(`^${text}(?:\\s*\\d+)?$`) });
 }
 
 function stateWithMessage(body: string): ChatState {
@@ -475,7 +473,7 @@ describe("ChatApp", () => {
         envelope={{ room: { id: "chat", name: "Chat" }, actor: { memberId: "alice", deviceId: "dev", role: "admin", displayName: "Alice" } }}
         home={{
           apps: [{
-            id: "gg.matterhorn.mosh",
+            id: "gg.mtn.mosh",
             name: "Mosh",
             rooms: [{ id: "ops", name: "Ops Room", notificationCount: 7 }]
           }]
@@ -496,7 +494,7 @@ describe("ChatApp", () => {
     expect(shadow.textContent).toContain("7");
 
     fireEvent.click(shadow.querySelector("[role='menuitem']") as HTMLButtonElement);
-    expect(openRoom).toHaveBeenCalledWith({ appId: "gg.matterhorn.mosh", roomId: "ops" });
+    expect(openRoom).toHaveBeenCalledWith({ appId: "gg.mtn.mosh", roomId: "ops" });
   });
 
   it("uses the installed Matterhorn app scope", async () => {
@@ -507,8 +505,8 @@ describe("ChatApp", () => {
 
     expect(await screen.findByText("Welcome to the live chat app")).toBeInTheDocument();
     expect(screen.getByText("Live")).toBeInTheDocument();
-    expect((window as any).MATTERHORN_CHORD_HOST).toBeUndefined();
-    expect((window as any).MATTERHORN_HOST).toBeUndefined();
+    expect((window as any).MTN_CHORD_HOST).toBeUndefined();
+    expect((window as any).MTN_HOST).toBeUndefined();
   });
 
   it("renders connected voice members without channel metadata", async () => {
@@ -827,7 +825,7 @@ describe("ChatApp", () => {
     let journal = {
       revision: 1,
       value: {
-        kind: "matterhorn.notification-journal.v1",
+        kind: "mtn.notification-journal.v1",
         version: 1,
         roomId: "chat",
         ownerId: "alice",
@@ -886,7 +884,7 @@ describe("ChatApp", () => {
     try {
       expect(await screen.findByText("Welcome to the live chat app")).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: /Mosh/ })).toBeInTheDocument();
-      const injectedStyles = document.getElementById("matterhorn-mosh-styles")?.textContent || "";
+      const injectedStyles = document.getElementById("mtn-mosh-styles")?.textContent || "";
       expect(injectedStyles).toContain(":root");
       expect(injectedStyles).toContain(".message-body");
     } finally {
@@ -904,7 +902,8 @@ describe("ChatApp", () => {
     const manageDialog = await screen.findByRole("dialog", { name: "Manage" });
     await user.click(manageTab(manageDialog, "Channels"));
     await user.click(within(manageDialog).getByRole("button", { name: "New channel" }));
-    await user.type(within(manageDialog).getByLabelText("Channel name"), "launch");
+    const createChannelDialog = screen.getByRole("dialog", { name: "Create channel" });
+    await user.type(within(createChannelDialog).getByLabelText("Channel name"), "launch");
     await user.click(screen.getAllByRole("button", { name: "Create channel" }).at(-1)!);
     await user.click(within(manageDialog).getByRole("button", { name: "Close management" }));
     await user.type(screen.getByLabelText("Message # general"), "Ship it");
@@ -1939,8 +1938,8 @@ describe("ChatApp", () => {
     alice.watchScreen("bob");
 
     await waitFor(() => expect(alicePeer.call).toHaveBeenCalledTimes(2));
-    const screenCall = alicePeer.call.mock.calls[1] as unknown as [string, MediaStream, { metadata: { MatterhornMeshScreen: unknown } }];
-    expect(screenCall[2].metadata.MatterhornMeshScreen).toMatchObject({
+    const screenCall = alicePeer.call.mock.calls[1] as unknown as [string, MediaStream, { metadata: { MtnMeshScreen: unknown } }];
+    expect(screenCall[2].metadata.MtnMeshScreen).toMatchObject({
       roomId: "chat",
       mediaRoomId: "media1",
       sourceClientId: "alice",
@@ -2069,7 +2068,7 @@ describe("ChatApp", () => {
     expect(rows[2]).toHaveTextContent("Later update");
 
     await user.click(within(rows[0]).getByRole("button", { name: "More actions for message from Mina" }));
-    await user.click(within(rows[0]).getByRole("menuitem", { name: "Unpin Message" }));
+    await user.click(screen.getByRole("menuitem", { name: "Unpin Message" }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ type: "messageUnpin", schemaAction: "messageUnpin", payload: { messageId: "m1" } });
@@ -2094,7 +2093,7 @@ describe("ChatApp", () => {
 
   it("renders reply previews as hard links to the source message", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    window.location.hash = "#/room/matterhorn-mosh-6?secret=invite-secret";
+    window.location.hash = "#/room/mtn-mosh-6?secret=invite-secret";
     try {
       renderChat(undefined, {
         ...state,
@@ -2116,11 +2115,11 @@ describe("ChatApp", () => {
       });
 
       const preview = await screen.findByRole("link", { name: "Replying to Mina: Welcome to the live chat app" });
-      expect(preview).toHaveAttribute("href", "#/room/matterhorn-mosh-6?messageId=m1");
-      expect(screen.getByRole("link", { name: "Link to message from Mina" })).toHaveAttribute("href", "#/room/matterhorn-mosh-6?messageId=m1");
+      expect(preview).toHaveAttribute("href", "#/room/mtn-mosh-6?messageId=m1");
+      expect(screen.getByRole("link", { name: "Link to message from Mina" })).toHaveAttribute("href", "#/room/mtn-mosh-6?messageId=m1");
 
       await user.click(preview);
-      expect(window.location.hash).toBe("#/room/matterhorn-mosh-6?messageId=m1");
+      expect(window.location.hash).toBe("#/room/mtn-mosh-6?messageId=m1");
       expect(document.getElementById("message-m1")).toBeInTheDocument();
     } finally {
       window.location.hash = "";
@@ -2128,7 +2127,7 @@ describe("ChatApp", () => {
   });
 
   it("opens a channel message from its hard link hash", async () => {
-    window.location.hash = "#/room/matterhorn-mosh-6?messageId=r1";
+    window.location.hash = "#/room/mtn-mosh-6?messageId=r1";
     try {
       renderChat(undefined, {
         ...state,
@@ -2183,7 +2182,7 @@ describe("ChatApp", () => {
       }
     };
     const sent: any[] = [];
-    window.location.hash = "#/room/matterhorn-mosh-6?messageId=r1";
+    window.location.hash = "#/room/mtn-mosh-6?messageId=r1";
     try {
       renderChat(vi.fn(async (operation) => { sent.push(operation); return { ok: true, state: linkedState, operation }; }), linkedState);
 
@@ -2280,11 +2279,13 @@ describe("ChatApp", () => {
     const manageDialog = await screen.findByRole("dialog", { name: "Manage" });
     await user.click(manageTab(manageDialog, "Voice"));
     await user.click(within(manageDialog).getByRole("button", { name: "New voice channel" }));
-    await user.type(within(manageDialog).getByLabelText("Voice channel name"), "Design review");
-    expect(within(manageDialog).getByLabelText("Allow camera")).toBeChecked();
-    await user.click(within(manageDialog).getByRole("button", { name: "Create voice channel" }));
+    const createVoiceDialog = screen.getByRole("dialog", { name: "Create voice channel" });
+    await user.type(within(createVoiceDialog).getByLabelText("Voice channel name"), "Design review");
+    expect(within(createVoiceDialog).getByLabelText("Allow camera")).toBeChecked();
+    await user.click(within(createVoiceDialog).getByRole("button", { name: "Create voice channel" }));
     await user.click(within(manageDialog).getByRole("button", { name: "Manage" }));
-    await user.click(within(manageDialog).getByRole("button", { name: "Archive voice channel" }));
+    const editVoiceDialog = screen.getByRole("dialog", { name: "Manage Launch Room" });
+    await user.click(within(editVoiceDialog).getByRole("button", { name: "Archive voice channel" }));
 
     await waitFor(() => expect(sent.map((op) => op.schemaAction)).toEqual(["scopeParentSet", "mediaRoomCreateScoped", "voiceRoomPlacementCreate", "mediaRoomArchive"]));
     expect(sent[1]).toMatchObject({ type: "mediaRoomCreateScoped", schemaAction: "mediaRoomCreateScoped", payload: { name: "Design review", allowsVideo: true, parentScopeType: "category", parentScopeId: "voice-rooms" } });

@@ -4,8 +4,8 @@ const path = require("node:path");
 const { loadConfig } = require("../src/config.cjs");
 
 const required = {
-  MATTERHORN_ROOM_INVITE: " https://launcher.test/invite/bot ",
-  MATTERHORN_SERVICE_STORE_SECRET: " secret ",
+  MTN_ROOM_INVITE: " https://launcher.test/invite/bot ",
+  MTN_SERVICE_STORE_SECRET: " secret ",
   LFM_BOT_NAME: "Micro",
   LFM_BOT_SERVICE_ID: "mosh.lfm-2.5-230m"
 };
@@ -37,8 +37,8 @@ test("loads safe defaults and resolves service-owned paths", () => {
 test("loads explicit settings and removes duplicate channels", () => {
   const config = loadConfig({
     ...required,
-    MATTERHORN_LAUNCHER_URL: " https://launcher.test ",
-    MATTERHORN_SERVICE_STORAGE: "credentials.enc",
+    MTN_LAUNCHER_URL: " https://launcher.test ",
+    MTN_SERVICE_STORAGE: "credentials.enc",
     LFM_MODEL_ID: "local/model",
     LFM_MODEL_DTYPE: "q8",
     LFM_MODEL_CACHE: "weights",
@@ -71,9 +71,9 @@ test("loads explicit settings and removes duplicate channels", () => {
 });
 
 test("rejects missing and malformed settings", () => {
-  assert.throws(() => loadConfig({}), /MATTERHORN_ROOM_INVITE/);
-  assert.throws(() => loadConfig({ MATTERHORN_ROOM_INVITE: "invite" }), /MATTERHORN_SERVICE_STORE_SECRET/);
-  assert.throws(() => loadConfig({ MATTERHORN_ROOM_INVITE: "invite", MATTERHORN_SERVICE_STORE_SECRET: "secret" }), /LFM_BOT_NAME/);
+  assert.throws(() => loadConfig({}), /MTN_ROOM_INVITE/);
+  assert.throws(() => loadConfig({ MTN_ROOM_INVITE: "invite" }), /MTN_SERVICE_STORE_SECRET/);
+  assert.throws(() => loadConfig({ MTN_ROOM_INVITE: "invite", MTN_SERVICE_STORE_SECRET: "secret" }), /LFM_BOT_NAME/);
   assert.throws(() => loadConfig({ ...required, LFM_CONTEXT_MESSAGES: "1.5" }), /integer/);
   assert.throws(() => loadConfig({ ...required, LFM_MAX_NEW_TOKENS: "513" }), /between/);
   assert.throws(() => loadConfig({ ...required, LFM_TEMPERATURE: "warm" }), /between/);

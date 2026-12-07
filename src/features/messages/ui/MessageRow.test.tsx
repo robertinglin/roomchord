@@ -108,9 +108,9 @@ describe("MessageRow personal-state actions", () => {
     );
     const action = screen.getByRole("button", { name: "React with 😀" });
     const actions = container.querySelector(".msg-actions")!;
-    expect(actions).toHaveStyle({ opacity: "0" });
+    expect(actions).not.toHaveClass("is-active");
     act(() => { fireEvent.focus(action); });
-    expect(actions).toHaveStyle({ opacity: "1" });
+    expect(actions).toHaveClass("is-active");
   });
 
   it("keeps Mark Unread disabled until Matterhorn exposes a room personal-state controller", async () => {
@@ -227,7 +227,7 @@ describe("MessageRow personal-state actions", () => {
     );
 
     fireEvent.contextMenu(container.querySelector("article")!, { clientX: 120, clientY: 160 });
-    expect(container.querySelector(".message-more-menu.fixed")).toBeInTheDocument();
+    expect(screen.getByRole("menu")).toHaveClass("fixed");
     await user.click(screen.getByRole("menuitem", { name: /Create Thread/ }));
     expect(onCreateThread).toHaveBeenCalledWith(current);
   });

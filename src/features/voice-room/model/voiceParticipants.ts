@@ -1,6 +1,6 @@
-import { mediaStreamForTrackRole, mediaTrackRole } from "matterhorn-sdk/browser/mediaCapture";
-import type { CallMediaSettings, CallMediaTrackInfo, ScreenPreviewSnapshot } from "matterhorn-sdk/browser/types";
-import type { EphemeralToken } from "matterhorn-sdk/browser/liveRoomConnector";
+import { mediaStreamForTrackRole, mediaTrackRole } from "@mtngg/sdk/browser/mediaCapture";
+import type { CallMediaSettings, CallMediaTrackInfo, ScreenPreviewSnapshot } from "@mtngg/sdk/browser/types";
+import type { EphemeralToken } from "@mtngg/sdk/browser/liveRoomConnector";
 import type { VoiceParticipant, VoiceRoomViewProps } from "@features/voice-room/model/types";
 
 function projectedModeration(room: VoiceRoomViewProps["room"], memberId: string | undefined) {

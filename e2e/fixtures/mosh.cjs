@@ -5,7 +5,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { test: base, expect } = require("playwright/test");
 
-const MATTERHORN_ROOT = path.resolve(__dirname, "../../../matterhorn");
+const MTN_ROOT = path.resolve(__dirname, "../../../matterhorn");
 const PROJECT_ROOT = path.resolve(__dirname, "../..");
 const ANSI = /\u001b\[[0-9;]*m/g;
 const LAUNCHER_ASSET_TYPES = new Set(["document", "script", "stylesheet", "font", "manifest", "image"]);
@@ -22,7 +22,7 @@ function assetDiagnostic(output, pageName, page, phase, kind, request, details =
 }
 
 function matterhornCli() {
-  return process.env.MATTERHORN_PLAYWRIGHT_CLI || path.join(MATTERHORN_ROOT, "bin", "matterhorn.cjs");
+  return process.env.MTN_PLAYWRIGHT_CLI || path.join(MTN_ROOT, "bin", "mtn.cjs");
 }
 
 function freePort() {
@@ -131,7 +131,7 @@ function copyProject(usePrebuilt = true) {
   // Freshness was checked above before copying it; prebuilt keeps Matterhorn
   // from rebuilding its sibling SDK during each test startup.
   if (usePrebuilt) {
-    const descriptorPath = path.join(target, "gg.matterhorn.mosh.json");
+    const descriptorPath = path.join(target, "gg.mtn.mosh.json");
     const descriptor = JSON.parse(fs.readFileSync(descriptorPath, "utf8"));
     descriptor.frontend = {
       ...descriptor.frontend,
@@ -142,7 +142,7 @@ function copyProject(usePrebuilt = true) {
     };
     fs.writeFileSync(descriptorPath, `${JSON.stringify(descriptor, null, 2)}\n`);
   } else {
-    const descriptorPath = path.join(target, "gg.matterhorn.mosh.json");
+    const descriptorPath = path.join(target, "gg.mtn.mosh.json");
     const descriptor = JSON.parse(fs.readFileSync(descriptorPath, "utf8"));
     for (const command of [descriptor.frontend?.bundle?.dev, descriptor.frontend?.bundle?.build]) {
       if (!Array.isArray(command?.args)) continue;
@@ -257,7 +257,7 @@ async function createEnvironment(testInfo) {
     detached: process.platform !== "win32",
     env: {
       ...process.env,
-      MATTERHORN_PEERJS_LOCAL_PORT: String(signalingPort),
+      MTN_PEERJS_LOCAL_PORT: String(signalingPort),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

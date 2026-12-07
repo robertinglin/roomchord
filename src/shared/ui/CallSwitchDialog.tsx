@@ -7,6 +7,8 @@ const styles = stylex.create({
   backdrop: {
     position: "fixed",
     inset: 0,
+    top: "var(--mosh-viewport-top, 0px)",
+    height: ["100vh", "var(--mosh-viewport-height, 100dvh)"],
     zIndex: 2147482000,
     display: "grid",
     placeItems: "center",
@@ -15,6 +17,10 @@ const styles = stylex.create({
   },
   dialog: {
     width: "min(420px, 100%)",
+    minWidth: 0,
+    maxHeight: "100%",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
     display: "grid",
     gap: "14px",
     padding: "18px",

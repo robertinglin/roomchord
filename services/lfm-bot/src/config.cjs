@@ -38,10 +38,10 @@ function csv(value) {
 
 function loadConfig(environment = process.env, serviceRoot = path.join(__dirname, "..")) {
   return {
-    inviteUrl: required(environment, "MATTERHORN_ROOM_INVITE"),
-    storageSecret: required(environment, "MATTERHORN_SERVICE_STORE_SECRET"),
-    launcherUrl: String(environment.MATTERHORN_LAUNCHER_URL || "").trim() || undefined,
-    storagePath: path.resolve(serviceRoot, environment.MATTERHORN_SERVICE_STORAGE || ".matterhorn/lfm-bot.enc"),
+    inviteUrl: required(environment, "MTN_ROOM_INVITE"),
+    storageSecret: required(environment, "MTN_SERVICE_STORE_SECRET"),
+    launcherUrl: String(environment.MTN_LAUNCHER_URL || "").trim() || undefined,
+    storagePath: path.resolve(serviceRoot, environment.MTN_SERVICE_STORAGE || ".matterhorn/lfm-bot.enc"),
     modelId: String(environment.LFM_MODEL_ID || "LiquidAI/LFM2.5-230M-ONNX").trim(),
     dtype: String(environment.LFM_MODEL_DTYPE || "q4").trim(),
     modelCache: path.resolve(serviceRoot, environment.LFM_MODEL_CACHE || ".cache/models"),
@@ -59,8 +59,8 @@ function loadConfig(environment = process.env, serviceRoot = path.join(__dirname
     perMemberLimit: integer(environment, "LFM_MEMBER_REQUESTS_PER_MINUTE", 6, 1, 120),
     perChannelLimit: integer(environment, "LFM_CHANNEL_REQUESTS_PER_MINUTE", 20, 1, 600),
     shutdownTimeoutMs: integer(environment, "LFM_SHUTDOWN_TIMEOUT_MS", 15_000, 1_000, 120_000),
-    connectAttempts: integer(environment, "MATTERHORN_CONNECT_ATTEMPTS", 5, 1, 20),
-    reconnectBaseMs: integer(environment, "MATTERHORN_RECONNECT_BASE_MS", 500, 100, 30_000),
+    connectAttempts: integer(environment, "MTN_CONNECT_ATTEMPTS", 5, 1, 20),
+    reconnectBaseMs: integer(environment, "MTN_RECONNECT_BASE_MS", 500, 100, 30_000),
     modelLoadAttempts: integer(environment, "LFM_MODEL_LOAD_ATTEMPTS", 3, 1, 10),
     maxNewTokens: integer(environment, "LFM_MAX_NEW_TOKENS", 160, 1, 512),
     temperature: decimal(environment, "LFM_TEMPERATURE", 0.2, 0, 2),

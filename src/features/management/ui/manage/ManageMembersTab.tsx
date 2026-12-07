@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import type { ActiveRules, ManagementRole, ManagementScope, MemberModerationStatus, ModerationAuditEntry } from "matterhorn-sdk/browser";
+import type { ActiveRules, ManagementRole, ManagementScope, MemberModerationStatus, ModerationAuditEntry } from "@mtngg/sdk/browser";
 import { roleNames, primaryRoleFor, roleChipFor, presenceStatus, type MemberOption } from "@entities/chat/model/roles";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import type { ChatState, RoleDefinition } from "@entities/chat/model/types";
@@ -125,7 +125,7 @@ export function ManageMembersTab({
                         key={member.id}
                         data-testid="manage-member-row"
                         data-member-id={member.id}
-                        {...stylex.props(row.row, row.tap, isActive && row.sel)}
+                        {...stylex.props(row.row, row.withLead, row.tap, isActive && row.sel)}
                         role="button"
                         tabIndex={0}
                         onClick={() => setSelectedMemberId(member.id)}
@@ -139,7 +139,7 @@ export function ManageMembersTab({
                           <span {...stylex.props(row.rowSub)}>{roleNames(member.roleIds, roleDefinitions).join(", ") || "No role tags"}</span>
                         </span>
                         {chip ? (
-                          <span {...stylex.props(row.rowEnd)}>
+                          <span {...stylex.props(row.rowEnd, row.leadEnd)}>
                             <RoleChip label={chip.label} color={chip.color} />
                           </span>
                         ) : null}

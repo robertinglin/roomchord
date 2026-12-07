@@ -2,9 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { tokens } from "../../../shared/ui/theme.stylex";
 
 export const voiceSettingsStyles = stylex.create({
-  stack: { display: "grid", gap: "30px" },
-  section: { display: "grid", gap: "14px" },
-  sectionHead: { display: "grid", gap: "4px" },
+  stack: { minWidth: 0, display: "grid", gap: "30px", overflowWrap: "anywhere" },
+  section: { minWidth: 0, display: "grid", gap: "14px" },
+  sectionHead: { minWidth: 0, display: "grid", gap: "4px" },
   eyebrow: {
     color: tokens.fg,
     fontFamily: tokens.fontDisplay,
@@ -31,6 +31,9 @@ export const voiceSettingsStyles = stylex.create({
     textTransform: "uppercase",
   },
   selectLike: {
+    width: "100%",
+    minWidth: 0,
+    maxWidth: "100%",
     minHeight: "40px",
     display: "flex",
     alignItems: "center",
@@ -43,6 +46,8 @@ export const voiceSettingsStyles = stylex.create({
     backgroundColor: tokens.fieldBg,
     boxShadow: tokens.elevCtrl,
     fontSize: "13px",
+    ":focus-visible": { outline: `2px solid ${tokens.accent}`, outlineOffset: "2px" },
+    "@media (max-width: 767px), (any-pointer: coarse)": { minHeight: "44px", fontSize: "16px" },
   },
   browserBadge: {
     flex: "0 0 auto",
@@ -60,6 +65,7 @@ export const voiceSettingsStyles = stylex.create({
     lineHeight: 1.45,
   },
   card: {
+    minWidth: 0,
     display: "grid",
     gap: "14px",
     padding: "16px",
@@ -74,6 +80,8 @@ export const voiceSettingsStyles = stylex.create({
     alignItems: "center",
     gap: "14px",
   },
+  shortcutRow: { "@media (max-width: 480px)": { gridTemplateColumns: "minmax(0, 1fr)" } },
+  shortcutControls: { minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" },
   rowCopy: { minWidth: 0, display: "grid", gap: "3px" },
   rowTitle: { color: tokens.fg, fontSize: "13px", fontWeight: 650 },
   rowDesc: { color: tokens.muted, fontSize: "12px", lineHeight: 1.4 },
@@ -125,6 +133,7 @@ export const voiceSettingsStyles = stylex.create({
   modeTitle: { color: "inherit", fontSize: "13px", fontWeight: 700 },
   modeDesc: { color: tokens.muted, fontSize: "11.5px", lineHeight: 1.4 },
   testCard: {
+    minWidth: 0,
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr) auto",
     alignItems: "center",

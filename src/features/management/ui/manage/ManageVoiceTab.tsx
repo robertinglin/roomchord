@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import type { ManagementAction, ManagementScope, RoleRule } from "matterhorn-sdk/browser";
+import type { ManagementAction, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 import { scopedRoomAccessSummary } from "@entities/chat/model/roles";
 import type { ChannelCategory, MediaRoom, RoleDefinition, RoomRoleAccess, VoiceRoomPlacement } from "@entities/chat/model/types";
 import { RoleAccessEditor } from "@features/management/ui/manage/RoleFields";

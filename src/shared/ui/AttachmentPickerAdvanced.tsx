@@ -4,7 +4,7 @@ import {
   mimeTypeMatches,
   normalizeMimeTypes,
   type ThumbnailLoader
-} from "matterhorn-sdk/file-picker";
+} from "@mtngg/sdk/file-picker";
 import type {
   AdvancedPickerSelection,
   AttachmentPickerConfig,

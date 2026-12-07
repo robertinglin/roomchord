@@ -19,11 +19,12 @@ import { HashGlyph, MenuGlyph } from "@shared/ui/design/icons";
 import type { AttachmentPreviewLoader, AttachmentRecord, AttachmentTransferState, EncryptedFileRecord, PendingAttachmentPreview } from "@shared/model/attachments";
 import type { AttachmentPickerConfig } from "@shared/model/attachmentPicker";
 import { ThreadPanel } from "@shared/ui/ThreadPanel";
+import { useIsMobile } from "@shared/ui/useIsMobile";
 import type { RoomHistoryState } from "@features/messages/model/useRoomHistory";
-import type { PersonalUnreadMarker } from "matterhorn-sdk/client";
-import type { Bookmark, Reminder } from "matterhorn-sdk/browser";
+import type { PersonalUnreadMarker } from "@mtngg/sdk/client";
+import type { Bookmark, Reminder } from "@mtngg/sdk/browser";
 import type { NotificationPreferencesController } from "@entities/chat/model/useNotificationPreferences";
-import type { NotificationScope } from "matterhorn-sdk/browser";
+import type { NotificationScope } from "@mtngg/sdk/browser";
 import { filterForumPosts, normalizeForumTagIds, type ForumLayout, type ForumTag } from "@entities/community/model/forum";
 import { ForumPostFilter } from "@entities/community/ui/ForumPostFilter";
 import { messageAnchorId } from "@entities/chat/model/messageLinks";
@@ -188,10 +189,12 @@ export function MessageFeed({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyCursor, setHistoryCursor] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  const pendingSourceIdRef = useRef<string | undefined>(undefined);
   const atBottomRef = useRef(true);
   const lastFeedKeyRef = useRef<string | undefined>(undefined);
   const lastMessageIdRef = useRef<string | undefined>(undefined);
   const forceNextBottomRef = useRef(false);
+  const isMobile = useIsMobile();
   const sidebarOpen = useChatUiStore((value) => value.sidebarOpen);
   const ui = useChatUiActions();
   const messagesById = new Map(messages.map((message) => [message.id, message]));
@@ -243,6 +246,26 @@ export function MessageFeed({
     lastMessageIdRef.current = lastMessageId;
   }, [activeFeedKey, lastMessageId, messages.length]);
 
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    // The viewport, keyboard and composer can settle after the initial render.
+    // Follow the bottom only while the reader has not scrolled into history.
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current) scrollToBottom();
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [activeFeedKey]);
+
+  useLayoutEffect(() => {
+    if (activeCommentThreadId !== undefined || !pendingSourceIdRef.current) return;
+    const source = document.getElementById(pendingSourceIdRef.current);
+    pendingSourceIdRef.current = undefined;
+    source?.scrollIntoView({ behavior: "smooth", block: "center" });
+    source?.focus({ preventScroll: true });
+  }, [activeCommentThreadId]);
+
   function submitMessage(body: string, forumTagIds?: string[]) {
     forceNextBottomRef.current = true;
     scrollToBottom();
@@ -261,12 +284,14 @@ export function MessageFeed({
   const channelName = title.replace(/^#/, "");
 
   return (
-    <section {...stylex.props(sectionShell.chat)}>
+    <section {...stylex.props(sectionShell.chat)} className={`message-feed${commentThreads.some((thread) => thread.id === activeCommentThreadId) ? " has-thread" : ""} ${stylex.props(sectionShell.chat).className}`}>
       <ChatHeader
         mobileToggle={
           <Button
             tone="muted"
             aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
+            aria-controls="mosh-navigation"
+            aria-expanded={sidebarOpen}
             title={sidebarOpen ? "Close navigation" : "Open navigation"}
             onClick={() => ui.setSidebarOpen(!sidebarOpen)}
           >
@@ -280,46 +305,51 @@ export function MessageFeed({
 
       {forumMode ? <ForumPostFilter query={forumQuery} postCount={visibleMessages.length} onQueryChange={setForumQuery} tags={forumTags} selectedTagId={forumTagFilter} onTagChange={setForumTagFilter} layout={forumLayout} onLayoutChange={onForumLayoutChange} onCreateTag={onCreateForumTag} onUpdateTag={onUpdateForumTag} onArchiveTag={onArchiveForumTag} /> : null}
 
-      {mode === "channel" && commentThreads.length > 0 ? (
-        <section aria-label="Channel threads" style={{ display: "grid", gap: 6, padding: "8px 16px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
-            <strong>Threads</strong>
-            <span>{commentThreads.length}</span>
-          </div>
-          <div style={{ display: "grid", gap: 4 }}>
-            {commentThreads.map((thread) => {
-              const replyCount = comments.filter((comment) => comment.threadId === thread.id && !comment.deletedAt).length;
-              const threadTitle = thread.title || "Untitled thread";
-              return (
-                <button
-                  key={thread.id}
-                  type="button"
-                  aria-label={`Open thread ${threadTitle}`}
-                  onClick={() => setActiveCommentThreadId(thread.id)}
-                  style={{ display: "flex", justifyContent: "space-between", gap: 12, textAlign: "left" }}
-                >
-                  <span>{threadTitle}</span>
-                  <small>{thread.resolved ? "Resolved" : "Open"} · {replyCount} {replyCount === 1 ? "reply" : "replies"}</small>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+      <div className="conversation-tools">
+        {mode === "channel" && commentThreads.length > 0 ? (
+          <details className="channel-threads" aria-label="Channel threads" open={!isMobile}>
+            <summary>
+              <strong>Threads</strong>
+              <span>{commentThreads.length}</span>
+            </summary>
+            <div>
+              {commentThreads.map((thread) => {
+                const replyCount = comments.filter((comment) => comment.threadId === thread.id && !comment.deletedAt).length;
+                const threadTitle = thread.title || "Untitled thread";
+                return (
+                  <button
+                    key={thread.id}
+                    type="button"
+                    aria-label={`Open thread ${threadTitle}`}
+                    onClick={() => setActiveCommentThreadId(thread.id)}
+                    style={{ display: "flex", justifyContent: "space-between", gap: 12, textAlign: "left" }}
+                  >
+                    <span>{threadTitle}</span>
+                    <small>{thread.resolved ? "Resolved" : "Open"} · {replyCount} {replyCount === 1 ? "reply" : "replies"}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+        ) : null}
 
-      <div className="message-history" role="group" aria-label="Message history controls">
-        <button type="button" aria-label="Load older messages" disabled={!history || history.loading} onClick={() => history?.loadOlder()} title="Load older encrypted messages">Load older</button>
-        <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} disabled={!history}>History options</button>
-        {historyOpen && history ? <div className="message-history-options">
-          <label>Open a saved position<input aria-label="History cursor" value={historyCursor} placeholder="Paste a message position" onChange={(event) => setHistoryCursor(event.currentTarget.value)} /></label>
-          <button type="button" disabled={history.loading || !historyCursor.trim()} title="Jump to encrypted history position" onClick={() => history.jumpToCursor(historyCursor.trim())}>Open position</button>
-          <p>Use a position shared by this room. This does not search or expose other rooms.</p>
-        </div> : null}
-        {history?.loading ? <span role="status">Loading encrypted history…</span> : null}
-        {history?.error ? <span role="alert">{history.error}</span> : null}
-        {history?.records.length ? <span role="status">Loaded {history.records.length} archived message records.</span> : null}
-        {forwardStatus ? <span role={forwardStatus.kind === "error" ? "alert" : "status"}>{forwardStatus.message}{forwardStatus.actionLabel && forwardStatus.onAction ? <button type="button" onClick={forwardStatus.onAction}>{forwardStatus.actionLabel}</button> : null}</span> : null}
+        <details className="conversation-history" open={!isMobile}>
+          <summary>History</summary>
+          <div className="message-history" role="group" aria-label="Message history controls">
+            <button type="button" aria-label="Load older messages" disabled={!history || history.loading} onClick={() => history?.loadOlder()} title="Load older encrypted messages">Load older</button>
+            <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} disabled={!history}>History options</button>
+            {historyOpen && history ? <div className="message-history-options">
+              <label>Open a saved position<input aria-label="History cursor" value={historyCursor} placeholder="Paste a message position" onChange={(event) => setHistoryCursor(event.currentTarget.value)} /></label>
+              <button type="button" disabled={history.loading || !historyCursor.trim()} title="Jump to encrypted history position" onClick={() => history.jumpToCursor(historyCursor.trim())}>Open position</button>
+              <p>Use a position shared by this room. This does not search or expose other rooms.</p>
+            </div> : null}
+            {history?.loading ? <span role="status">Loading encrypted history…</span> : null}
+            {history?.error ? <span role="alert">{history.error}</span> : null}
+            {history?.records.length ? <span role="status">Loaded {history.records.length} archived message records.</span> : null}
+          </div>
+        </details>
       </div>
+      {forwardStatus ? <div className="message-forward-status" role={forwardStatus.kind === "error" ? "alert" : "status"}>{forwardStatus.message}{forwardStatus.actionLabel && forwardStatus.onAction ? <button type="button" onClick={forwardStatus.onAction}>{forwardStatus.actionLabel}</button> : null}</div> : null}
       {history?.records.length ? (
         <ol aria-label="Archived message records" className="message-history-records">
           {history.records.map((record, index) => <li key={String(record.id || index)}>{historyRecordLabel(record, `Archived message ${index + 1}`)}</li>)}
@@ -420,9 +450,12 @@ export function MessageFeed({
             onAddMember={onAddThreadMember ? (memberId) => onAddThreadMember(thread.id, memberId) : undefined}
             onRemoveMember={onRemoveThreadMember ? (memberId) => onRemoveThreadMember(thread.id, memberId) : undefined}
             onOpenSource={thread.source?.messageId ? () => {
-              const source = document.getElementById(messageAnchorId(String(thread.source?.messageId)));
-              source?.scrollIntoView({ behavior: "smooth", block: "center" });
-              source?.focus();
+              const sourceId = messageAnchorId(String(thread.source?.messageId));
+              if (!document.getElementById(sourceId)) return;
+              pendingSourceIdRef.current = sourceId;
+              atBottomRef.current = false;
+              forceNextBottomRef.current = false;
+              setActiveCommentThreadId(undefined);
             } : undefined}
             onClose={() => setActiveCommentThreadId(undefined)}
           />

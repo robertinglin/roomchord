@@ -7,7 +7,7 @@ function clone(value) {
 }
 
 function loadTestingApi() {
-  testingApiPromise = testingApiPromise || import("matterhorn-sdk/testing");
+  testingApiPromise = testingApiPromise || import("@mtngg/sdk/testing");
   return testingApiPromise;
 }
 
