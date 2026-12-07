@@ -9,7 +9,7 @@
     "id": "gg.mtn.mosh",
     "name": "Mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-fc0dd0748f9236cb8e6f1d047be9aeaec06cc05479639a8e11a1cd07fc32061f",
+    "protocolHash": "sha256-0c155b2453d289074f23af3f0c6fc361388126c7cdec519764aa8493c27436b2",
     "publisher": {
       "id": "gg.mtn.schema",
       "name": "mtn Schema Builder",
@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-d3d3959304953a42a01cf4ad39fc62f979189a271b98f5101f06524911c89e4c"
+      "integrity": "sha256-d152cec263d897977ec7a077330884a43a4407e4fb6a08605a2145a80ba25390"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-72322e926aea60ef7ec116ba866c63e57589b30fabe169f5259caa814873aa18",
+        "integrity": "sha256-7761eb9007a3297d5fba26ad43e7de96387d5dbcb7fe645b70ef38b6f5b5a6da",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -39,10 +39,10 @@
       }
     ],
     "compatibility": {
-      "operationSchemaHash": "sha256-9dfb9879939055944b21e1193f24dab8c47810a3b9cbde17e43af8f44dc9df70",
+      "operationSchemaHash": "sha256-05a8c67befe1fa77c2441c7ef5a2c98e8f45233f3f372981a495cb9890a52da2",
       "stateSchemaHash": "sha256-f139153c0de5c5dba6a09cb5aaf3ac31380d92c2eead80472dc224b95ac9d6ad",
-      "pluginGraphHash": "sha256-9429b54794368eaccf0e2ed88602a8b6dfa01ca06c33fdb1a1ea41c14882c799",
-      "compositionSchemaHash": "sha256-ec640bf2f668d66a58fd6effaf3b4f02b5d774d6578f869b4c86125b7056bcc5"
+      "pluginGraphHash": "sha256-fc0ff8478ed34df46d13bdaa202dbd456616ba826f7ad3700d9ca8c86e8bfac9",
+      "compositionSchemaHash": "sha256-45022f14c8154d37b0580356b3ad69f351dc608f077f22c796606317a768194a"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -76,7 +76,7 @@
     "id": "gg.mtn.mosh.host",
     "appPackId": "gg.mtn.mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-fc0dd0748f9236cb8e6f1d047be9aeaec06cc05479639a8e11a1cd07fc32061f",
+    "protocolHash": "sha256-0c155b2453d289074f23af3f0c6fc361388126c7cdec519764aa8493c27436b2",
     "plugins": [
       {
         "id": "gg.mtn.mosh.plugin",
@@ -152,7 +152,7 @@
       }
     ],
     "compatibility": {
-      "pluginGraphHash": "sha256-9429b54794368eaccf0e2ed88602a8b6dfa01ca06c33fdb1a1ea41c14882c799"
+      "pluginGraphHash": "sha256-fc0ff8478ed34df46d13bdaa202dbd456616ba826f7ad3700d9ca8c86e8bfac9"
     },
     "runtime": {
       "minMtnVersion": "0.1.0",
@@ -321,7 +321,7 @@
         {
           "appPackId": "gg.mtn.mosh",
           "appPackRange": "^1.0.0",
-          "appProtocolHash": "sha256-fc0dd0748f9236cb8e6f1d047be9aeaec06cc05479639a8e11a1cd07fc32061f",
+          "appProtocolHash": "sha256-0c155b2453d289074f23af3f0c6fc361388126c7cdec519764aa8493c27436b2",
           "pluginIds": [
             "gg.mtn.examples.plugins.attachments",
             "gg.mtn.examples.plugins.calendar",
@@ -336,7 +336,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-ec640bf2f668d66a58fd6effaf3b4f02b5d774d6578f869b4c86125b7056bcc5"
+          "compositionSchemaHash": "sha256-45022f14c8154d37b0580356b3ad69f351dc608f077f22c796606317a768194a"
         }
       ],
       "recommendedFor": {
@@ -398,11 +398,10 @@
       "builtEntry": "mtn-mosh.js",
       "healthPath": "src/index.tsx",
       "dev": {
-        "command": "/home/robert/.local/share/mise/installs/node/26.2.0/bin/node",
+        "command": "npm",
         "args": [
-          "/home/robert/workspace/mosh/shared/frontendCommand.cjs",
-          "dev",
-          "/home/robert/workspace/mosh",
+          "run",
+          "dev:frontend",
           "--",
           "--host",
           "127.0.0.1",
@@ -412,11 +411,10 @@
         ]
       },
       "build": {
-        "command": "/home/robert/.local/share/mise/installs/node/26.2.0/bin/node",
+        "command": "npm",
         "args": [
-          "/home/robert/workspace/mosh/shared/frontendCommand.cjs",
-          "build",
-          "/home/robert/workspace/mosh"
+          "run",
+          "build:frontend"
         ]
       },
       "dist": "dist"
@@ -659,7 +657,8 @@
                   },
                   "max": 128
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -706,7 +705,8 @@
                   "type": "number",
                   "min": 0
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -736,7 +736,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -768,7 +769,8 @@
                   "type": "number",
                   "min": 0
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -849,7 +851,8 @@
                   },
                   "max": 128
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -952,7 +955,8 @@
                   },
                   "max": 128
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1006,7 +1010,8 @@
                   "type": "number",
                   "min": 0
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1048,7 +1053,8 @@
                     "voice"
                   ]
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1091,7 +1097,8 @@
                     "voice"
                   ]
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1129,7 +1136,8 @@
                   "type": "number",
                   "min": 0
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1167,7 +1175,8 @@
                   "type": "number",
                   "min": 0
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1205,7 +1214,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1302,7 +1312,8 @@
                   },
                   "max": 64
                 }
-              }
+              },
+              "additional": false
             },
             "guards": [
               {
@@ -1473,7 +1484,8 @@
                   },
                   "max": 64
                 }
-              }
+              },
+              "additional": false
             },
             "guards": [
               {
@@ -1594,7 +1606,8 @@
                 "embeds": {
                   "type": "array"
                 }
-              }
+              },
+              "additional": false
             },
             "guards": [
               {
@@ -1658,7 +1671,8 @@
                   "type": "string",
                   "max": 64
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1692,7 +1706,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1730,7 +1745,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1770,7 +1786,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "guards": [
               {
@@ -1826,7 +1843,8 @@
                 "chatDisabled": {
                   "type": "boolean"
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1880,7 +1898,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1938,7 +1957,8 @@
                   "max": 300,
                   "nullable": true
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -1970,7 +1990,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -2003,7 +2024,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -2033,7 +2055,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -2063,7 +2086,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -2093,7 +2117,8 @@
                   "type": "string",
                   "max": 200
                 }
-              }
+              },
+              "additional": false
             },
             "effects": [
               {
@@ -4535,121 +4560,9 @@
     ],
     "actions": [
       {
-        "name": "categoryArchive",
-        "plugin": "primary",
-        "type": "category.archive",
-        "requiredRole": "admin"
-      },
-      {
-        "name": "categoryCreate",
-        "plugin": "primary",
-        "type": "category.create",
-        "requiredRole": "admin"
-      },
-      {
-        "name": "categoryReorder",
-        "plugin": "primary",
-        "type": "category.reorder",
-        "requiredRole": "admin"
-      },
-      {
-        "name": "categoryUpdate",
-        "plugin": "primary",
-        "type": "category.update",
-        "requiredRole": "admin"
-      },
-      {
-        "name": "channelArchive",
-        "plugin": "primary",
-        "type": "channel.archive",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "channelCreate",
-        "plugin": "primary",
-        "type": "channel.create",
-        "requiredRole": "admin"
-      },
-      {
-        "name": "channelPin",
-        "plugin": "primary",
-        "type": "channel.pin",
-        "requiredRole": "admin"
-      },
-      {
-        "name": "channelRename",
-        "plugin": "primary",
-        "type": "channel.rename",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "channelReorder",
-        "plugin": "primary",
-        "type": "channel.reorder",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "channelUnpin",
-        "plugin": "primary",
-        "type": "channel.unpin",
-        "requiredRole": "admin"
-      },
-      {
-        "name": "inviteDisable",
-        "plugin": "primary",
-        "type": "invite.disable"
-      },
-      {
-        "name": "inviteRemove",
-        "plugin": "primary",
-        "type": "invite.remove"
-      },
-      {
-        "name": "joinApprove",
-        "plugin": "primary",
-        "type": "join.approve"
-      },
-      {
-        "name": "joinDeny",
-        "plugin": "primary",
-        "type": "join.deny"
-      },
-      {
-        "name": "memberBan",
-        "plugin": "primary",
-        "type": "member.ban"
-      },
-      {
-        "name": "memberCallUpdate",
-        "plugin": "primary",
-        "type": "member.call.update"
-      },
-      {
-        "name": "memberModerate",
-        "plugin": "primary",
-        "type": "member.moderate"
-      },
-      {
-        "name": "memberUnban",
-        "plugin": "primary",
-        "type": "member.unban"
-      },
-      {
-        "name": "messageDelete",
-        "plugin": "primary",
-        "type": "message.delete",
-        "requiredRole": "member"
-      },
-      {
         "name": "messageEdit",
         "plugin": "primary",
         "type": "message.edit"
-      },
-      {
-        "name": "messagePin",
-        "plugin": "primary",
-        "type": "message.pin",
-        "requiredRole": "moderator"
       },
       {
         "name": "messageReact",
@@ -4665,22 +4578,6 @@
         "name": "messageSend",
         "plugin": "primary",
         "type": "message.send"
-      },
-      {
-        "name": "messageUnpin",
-        "plugin": "primary",
-        "type": "message.unpin",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "voice-roomPlacementCreate",
-        "plugin": "primary",
-        "type": "voice-room.placement.create"
-      },
-      {
-        "name": "voice-roomPlacementUpdate",
-        "plugin": "primary",
-        "type": "voice-room.placement.update"
       },
       {
         "name": "commentsAdd",
@@ -4808,12 +4705,6 @@
         }
       },
       {
-        "name": "commentsThreadArchive",
-        "plugin": "comments",
-        "type": "comments.thread.archive",
-        "requiredRole": "moderator"
-      },
-      {
         "name": "commentsThreadCreate",
         "plugin": "comments",
         "type": "comments.thread.create",
@@ -4838,36 +4729,6 @@
             }
           }
         }
-      },
-      {
-        "name": "commentsThreadLock",
-        "plugin": "comments",
-        "type": "comments.thread.lock",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "commentsThreadMemberAdd",
-        "plugin": "comments",
-        "type": "comments.thread.member.add",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "commentsThreadMemberRemove",
-        "plugin": "comments",
-        "type": "comments.thread.member.remove",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "commentsThreadReopen",
-        "plugin": "comments",
-        "type": "comments.thread.reopen",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "commentsThreadUnlock",
-        "plugin": "comments",
-        "type": "comments.thread.unlock",
-        "requiredRole": "moderator"
       },
       {
         "name": "presenceClear",
@@ -4985,58 +4846,6 @@
             "scoped": {
               "payloadScopeTypeField": "scopeType",
               "payloadScopeIdField": "scopeId",
-              "minimumLevel": "moderator"
-            }
-          }
-        }
-      },
-      {
-        "name": "mediaRoomCreateV2",
-        "plugin": "mediaRooms",
-        "type": "media.room.create.v2",
-        "payloadSchema": {
-          "required": {
-            "roomId": {
-              "type": "string",
-              "max": 200
-            },
-            "name": {
-              "type": "string",
-              "max": 100
-            },
-            "parentScopeType": {
-              "type": "string",
-              "max": 80
-            },
-            "parentScopeId": {
-              "type": "string",
-              "max": 180
-            }
-          },
-          "optional": {
-            "allowsVideo": {
-              "type": "boolean",
-              "default": true
-            },
-            "group": {
-              "type": "string",
-              "max": 80,
-              "nullable": true,
-              "nonEmpty": false
-            },
-            "kind": {
-              "type": "string",
-              "enum": [
-                "voice",
-                "stage"
-              ],
-              "default": "voice"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "payloadScopeTypeField": "parentScopeType",
-              "payloadScopeIdField": "parentScopeId",
               "minimumLevel": "moderator"
             }
           }
@@ -5270,12 +5079,6 @@
             }
           }
         }
-      },
-      {
-        "name": "mediaRoomUpdate",
-        "plugin": "mediaRooms",
-        "type": "media.room.update",
-        "requiredRole": "moderator"
       },
       {
         "name": "mediaStageClose",
@@ -5536,18 +5339,6 @@
         }
       },
       {
-        "name": "attachmentAdd",
-        "plugin": "attachments",
-        "type": "attachment.add",
-        "requiredRole": "member"
-      },
-      {
-        "name": "attachmentRemove",
-        "plugin": "attachments",
-        "type": "attachment.remove",
-        "requiredRole": "member"
-      },
-      {
         "name": "attachmentRoom-assetAdd",
         "plugin": "attachments",
         "type": "attachment.room-asset.add",
@@ -5605,69 +5396,6 @@
         }
       },
       {
-        "name": "attachmentThird-partyAdd",
-        "plugin": "attachments",
-        "type": "attachment.third-party.add",
-        "payloadSchema": {
-          "required": {
-            "scopeType": {
-              "type": "string"
-            },
-            "scopeId": {
-              "type": "string"
-            },
-            "provider": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "mimeType": {
-              "type": "string"
-            },
-            "sizeBytes": {
-              "type": "number"
-            },
-            "providerFileId": {
-              "type": "string"
-            },
-            "shareUrl": {
-              "type": "string"
-            }
-          },
-          "optional": {
-            "embedUrl": {
-              "type": "string"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "payloadScopeTypeField": "scopeType",
-              "payloadScopeIdField": "scopeId",
-              "minimumLevel": "editor"
-            }
-          }
-        }
-      },
-      {
-        "name": "filePublishV2",
-        "plugin": "files",
-        "type": "file.publish.v2",
-        "requiredRole": "member"
-      },
-      {
-        "name": "filePublishV3",
-        "plugin": "files",
-        "type": "file.publish.v3",
-        "requiredRole": "member"
-      },
-      {
-        "name": "fileRemove",
-        "plugin": "files",
-        "type": "file.remove",
-        "requiredRole": "member"
-      },
-      {
         "name": "fileReshareRevokeV2",
         "plugin": "files",
         "type": "file.reshare.revoke.v2",
@@ -5675,6 +5403,19 @@
           "required": {
             "shareId": {
               "type": "string"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "record": {
+                "collection": "shares",
+                "idField": "shareId",
+                "scopeTypeField": "targetScopeType",
+                "scopeIdField": "targetScopeId",
+                "ownerField": "createdBy"
+              },
+              "minimumLevel": "moderator",
+              "ownerAllowed": true
             }
           }
         }
@@ -5710,6 +5451,13 @@
           "optional": {
             "recipientKeyWraps": {
               "type": "object"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "payloadScopeTypeField": "targetScopeType",
+              "payloadScopeIdField": "targetScopeId",
+              "minimumLevel": "editor"
             }
           }
         }
@@ -5792,12 +5540,6 @@
             }
           }
         }
-      },
-      {
-        "name": "fileRevisionPublishV3",
-        "plugin": "files",
-        "type": "file.revision.publish.v3",
-        "requiredRole": "member"
       },
       {
         "name": "reactionToggle",
@@ -5886,162 +5628,58 @@
         }
       },
       {
-        "name": "calendarEventRsvp",
-        "plugin": "calendar",
-        "type": "calendar.event.rsvp",
-        "requiredRole": "member"
+        "name": "categoryCreate",
+        "plugin": "primary",
+        "type": "category.create",
+        "requiredRole": "admin"
       },
       {
-        "name": "calendarNotificationRead",
-        "plugin": "calendar",
-        "type": "calendar.notification.read",
-        "requiredRole": "member"
+        "name": "categoryUpdate",
+        "plugin": "primary",
+        "type": "category.update",
+        "requiredRole": "admin"
       },
       {
-        "name": "pollClose",
-        "plugin": "polls",
-        "type": "poll.close",
-        "requiredRole": "moderator"
+        "name": "categoryArchive",
+        "plugin": "primary",
+        "type": "category.archive",
+        "requiredRole": "admin"
       },
       {
-        "name": "pollCreate",
-        "plugin": "polls",
-        "type": "poll.create",
-        "requiredRole": "member"
+        "name": "categoryReorder",
+        "plugin": "primary",
+        "type": "category.reorder",
+        "requiredRole": "admin"
       },
       {
-        "name": "pollVote",
-        "plugin": "polls",
-        "type": "poll.vote",
-        "requiredRole": "member"
-      },
-      {
-        "name": "channels.channelCreate",
-        "plugin": "channels",
+        "name": "channelCreate",
+        "plugin": "primary",
         "type": "channel.create",
-        "payloadSchema": {
-          "required": {
-            "scopeType": {
-              "type": "string"
-            },
-            "scopeId": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "optional": {
-            "kind": {
-              "type": "string",
-              "enum": [
-                "text",
-                "forum",
-                "announcement",
-                "onboarding",
-                "rules",
-                "voice-text",
-                "stage"
-              ]
-            },
-            "mediaRoomId": {
-              "type": "string"
-            },
-            "postingPolicy": {
-              "type": "string",
-              "enum": [
-                "members",
-                "moderators",
-                "none"
-              ]
-            },
-            "threadPolicy": {
-              "type": "string",
-              "enum": [
-                "members",
-                "moderators",
-                "none"
-              ]
-            },
-            "speakerPolicy": {
-              "type": "string",
-              "enum": [
-                "members",
-                "moderators",
-                "none"
-              ]
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "payloadScopeTypeField": "scopeType",
-              "payloadScopeIdField": "scopeId",
-              "minimumLevel": "moderator"
-            }
-          }
-        }
+        "requiredRole": "admin"
       },
       {
-        "name": "channelForumLayout",
-        "plugin": "channels",
-        "type": "channel.forum.layout",
+        "name": "channelRename",
+        "plugin": "primary",
+        "type": "channel.rename",
         "requiredRole": "moderator"
       },
       {
-        "name": "channelForumTagArchive",
-        "plugin": "channels",
-        "type": "channel.forum.tag.archive",
+        "name": "channelReorder",
+        "plugin": "primary",
+        "type": "channel.reorder",
         "requiredRole": "moderator"
       },
       {
-        "name": "channelForumTagCreate",
-        "plugin": "channels",
-        "type": "channel.forum.tag.create",
-        "requiredRole": "moderator"
+        "name": "channelPin",
+        "plugin": "primary",
+        "type": "channel.pin",
+        "requiredRole": "admin"
       },
       {
-        "name": "channelForumTagUpdate",
-        "plugin": "channels",
-        "type": "channel.forum.tag.update",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "channelPostingPolicy",
-        "plugin": "channels",
-        "type": "channel.posting.policy",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "channelSpeakerPolicy",
-        "plugin": "channels",
-        "type": "channel.speaker.policy",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "channelThreadPolicy",
-        "plugin": "channels",
-        "type": "channel.thread.policy",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "channelVoice-textBind",
-        "plugin": "channels",
-        "type": "channel.voice-text.bind",
-        "payloadSchema": {
-          "required": {
-            "channelId": {
-              "type": "string"
-            },
-            "mediaRoomId": {
-              "type": "string"
-            }
-          },
-          "authorize": {
-            "roles": [
-              "moderator"
-            ]
-          }
-        }
+        "name": "channelUnpin",
+        "plugin": "primary",
+        "type": "channel.unpin",
+        "requiredRole": "admin"
       },
       {
         "name": "voiceRoomPlacementCreate",
@@ -6056,9 +5694,21 @@
         "requiredRole": "moderator"
       },
       {
+        "name": "channelArchive",
+        "plugin": "primary",
+        "type": "channel.archive",
+        "requiredRole": "moderator"
+      },
+      {
         "name": "mediaRoomCreateScoped",
         "plugin": "mediaRooms",
         "type": "media.room.create.v2",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "mediaRoomUpdate",
+        "plugin": "mediaRooms",
+        "type": "media.room.update",
         "requiredRole": "moderator"
       },
       {
@@ -6505,9 +6155,57 @@
         "requiredRole": "member"
       },
       {
+        "name": "pollCreate",
+        "plugin": "polls",
+        "type": "poll.create",
+        "requiredRole": "member"
+      },
+      {
+        "name": "pollVote",
+        "plugin": "polls",
+        "type": "poll.vote",
+        "requiredRole": "member"
+      },
+      {
+        "name": "pollClose",
+        "plugin": "polls",
+        "type": "poll.close",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "calendarEventRsvp",
+        "plugin": "calendar",
+        "type": "calendar.event.rsvp",
+        "requiredRole": "member"
+      },
+      {
+        "name": "calendarNotificationRead",
+        "plugin": "calendar",
+        "type": "calendar.notification.read",
+        "requiredRole": "member"
+      },
+      {
         "name": "channelKindCreate",
         "plugin": "channels",
         "type": "channel.create",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "channelPostingPolicy",
+        "plugin": "channels",
+        "type": "channel.posting.policy",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "channelThreadPolicy",
+        "plugin": "channels",
+        "type": "channel.thread.policy",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "channelSpeakerPolicy",
+        "plugin": "channels",
+        "type": "channel.speaker.policy",
         "requiredRole": "moderator"
       },
       {
@@ -6517,9 +6215,123 @@
         "requiredRole": "moderator"
       },
       {
+        "name": "channelForumLayout",
+        "plugin": "channels",
+        "type": "channel.forum.layout",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "channelForumTagCreate",
+        "plugin": "channels",
+        "type": "channel.forum.tag.create",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "channelForumTagUpdate",
+        "plugin": "channels",
+        "type": "channel.forum.tag.update",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "channelForumTagArchive",
+        "plugin": "channels",
+        "type": "channel.forum.tag.archive",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "commentsThreadArchive",
+        "plugin": "comments",
+        "type": "comments.thread.archive",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "commentsThreadReopen",
+        "plugin": "comments",
+        "type": "comments.thread.reopen",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "commentsThreadLock",
+        "plugin": "comments",
+        "type": "comments.thread.lock",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "commentsThreadUnlock",
+        "plugin": "comments",
+        "type": "comments.thread.unlock",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "commentsThreadMemberAdd",
+        "plugin": "comments",
+        "type": "comments.thread.member.add",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "commentsThreadMemberRemove",
+        "plugin": "comments",
+        "type": "comments.thread.member.remove",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "filePublishV2",
+        "plugin": "files",
+        "type": "file.publish.v2",
+        "requiredRole": "member"
+      },
+      {
+        "name": "filePublishV3",
+        "plugin": "files",
+        "type": "file.publish.v3",
+        "requiredRole": "member"
+      },
+      {
+        "name": "fileRevisionPublishV3",
+        "plugin": "files",
+        "type": "file.revision.publish.v3",
+        "requiredRole": "member"
+      },
+      {
+        "name": "fileRemove",
+        "plugin": "files",
+        "type": "file.remove",
+        "requiredRole": "member"
+      },
+      {
+        "name": "attachmentAdd",
+        "plugin": "attachments",
+        "type": "attachment.add",
+        "requiredRole": "member"
+      },
+      {
         "name": "attachmentThirdPartyAdd",
         "plugin": "attachments",
         "type": "attachment.third-party.add",
+        "requiredRole": "member"
+      },
+      {
+        "name": "attachmentRemove",
+        "plugin": "attachments",
+        "type": "attachment.remove",
+        "requiredRole": "member"
+      },
+      {
+        "name": "messagePin",
+        "plugin": "primary",
+        "type": "message.pin",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "messageUnpin",
+        "plugin": "primary",
+        "type": "message.unpin",
+        "requiredRole": "moderator"
+      },
+      {
+        "name": "messageDelete",
+        "plugin": "primary",
+        "type": "message.delete",
         "requiredRole": "member"
       }
     ],
@@ -6742,7 +6554,7 @@
         }
       }
     },
-    "schemaHash": "sha256-ec640bf2f668d66a58fd6effaf3b4f02b5d774d6578f869b4c86125b7056bcc5"
+    "schemaHash": "sha256-45022f14c8154d37b0580356b3ad69f351dc608f077f22c796606317a768194a"
   },
   "artifacts": {
     "composition": {
@@ -6969,7 +6781,8 @@
                 },
                 "max": 128
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7016,7 +6829,8 @@
                 "type": "number",
                 "min": 0
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7046,7 +6860,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7078,7 +6893,8 @@
                 "type": "number",
                 "min": 0
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7159,7 +6975,8 @@
                 },
                 "max": 128
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7262,7 +7079,8 @@
                 },
                 "max": 128
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7316,7 +7134,8 @@
                 "type": "number",
                 "min": 0
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7358,7 +7177,8 @@
                   "voice"
                 ]
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7401,7 +7221,8 @@
                   "voice"
                 ]
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7439,7 +7260,8 @@
                 "type": "number",
                 "min": 0
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7477,7 +7299,8 @@
                 "type": "number",
                 "min": 0
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7515,7 +7338,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -7612,7 +7436,8 @@
                 },
                 "max": 64
               }
-            }
+            },
+            "additional": false
           },
           "guards": [
             {
@@ -7783,7 +7608,8 @@
                 },
                 "max": 64
               }
-            }
+            },
+            "additional": false
           },
           "guards": [
             {
@@ -7904,7 +7730,8 @@
               "embeds": {
                 "type": "array"
               }
-            }
+            },
+            "additional": false
           },
           "guards": [
             {
@@ -7968,7 +7795,8 @@
                 "type": "string",
                 "max": 64
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8002,7 +7830,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8040,7 +7869,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8080,7 +7910,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "guards": [
             {
@@ -8136,7 +7967,8 @@
               "chatDisabled": {
                 "type": "boolean"
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8190,7 +8022,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8248,7 +8081,8 @@
                 "max": 300,
                 "nullable": true
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8280,7 +8114,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8313,7 +8148,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8343,7 +8179,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8373,7 +8210,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8403,7 +8241,8 @@
                 "type": "string",
                 "max": 200
               }
-            }
+            },
+            "additional": false
           },
           "effects": [
             {
@@ -8535,101 +8374,9 @@
       }
     },
     "actions": {
-      "categoryArchive": {
-        "plugin": "primary",
-        "type": "category.archive",
-        "requiredRole": "admin"
-      },
-      "categoryCreate": {
-        "plugin": "primary",
-        "type": "category.create",
-        "requiredRole": "admin"
-      },
-      "categoryReorder": {
-        "plugin": "primary",
-        "type": "category.reorder",
-        "requiredRole": "admin"
-      },
-      "categoryUpdate": {
-        "plugin": "primary",
-        "type": "category.update",
-        "requiredRole": "admin"
-      },
-      "channelArchive": {
-        "plugin": "primary",
-        "type": "channel.archive",
-        "requiredRole": "moderator"
-      },
-      "channelCreate": {
-        "plugin": "primary",
-        "type": "channel.create",
-        "requiredRole": "admin"
-      },
-      "channelPin": {
-        "plugin": "primary",
-        "type": "channel.pin",
-        "requiredRole": "admin"
-      },
-      "channelRename": {
-        "plugin": "primary",
-        "type": "channel.rename",
-        "requiredRole": "moderator"
-      },
-      "channelReorder": {
-        "plugin": "primary",
-        "type": "channel.reorder",
-        "requiredRole": "moderator"
-      },
-      "channelUnpin": {
-        "plugin": "primary",
-        "type": "channel.unpin",
-        "requiredRole": "admin"
-      },
-      "inviteDisable": {
-        "plugin": "primary",
-        "type": "invite.disable"
-      },
-      "inviteRemove": {
-        "plugin": "primary",
-        "type": "invite.remove"
-      },
-      "joinApprove": {
-        "plugin": "primary",
-        "type": "join.approve"
-      },
-      "joinDeny": {
-        "plugin": "primary",
-        "type": "join.deny"
-      },
-      "memberBan": {
-        "plugin": "primary",
-        "type": "member.ban"
-      },
-      "memberCallUpdate": {
-        "plugin": "primary",
-        "type": "member.call.update"
-      },
-      "memberModerate": {
-        "plugin": "primary",
-        "type": "member.moderate"
-      },
-      "memberUnban": {
-        "plugin": "primary",
-        "type": "member.unban"
-      },
-      "messageDelete": {
-        "plugin": "primary",
-        "type": "message.delete",
-        "requiredRole": "member"
-      },
       "messageEdit": {
         "plugin": "primary",
         "type": "message.edit"
-      },
-      "messagePin": {
-        "plugin": "primary",
-        "type": "message.pin",
-        "requiredRole": "moderator"
       },
       "messageReact": {
         "plugin": "primary",
@@ -8642,19 +8389,6 @@
       "messageSend": {
         "plugin": "primary",
         "type": "message.send"
-      },
-      "messageUnpin": {
-        "plugin": "primary",
-        "type": "message.unpin",
-        "requiredRole": "moderator"
-      },
-      "voice-roomPlacementCreate": {
-        "plugin": "primary",
-        "type": "voice-room.placement.create"
-      },
-      "voice-roomPlacementUpdate": {
-        "plugin": "primary",
-        "type": "voice-room.placement.update"
       },
       "commentsAdd": {
         "plugin": "comments",
@@ -8776,11 +8510,6 @@
           }
         }
       },
-      "commentsThreadArchive": {
-        "plugin": "comments",
-        "type": "comments.thread.archive",
-        "requiredRole": "moderator"
-      },
       "commentsThreadCreate": {
         "plugin": "comments",
         "type": "comments.thread.create",
@@ -8805,31 +8534,6 @@
             }
           }
         }
-      },
-      "commentsThreadLock": {
-        "plugin": "comments",
-        "type": "comments.thread.lock",
-        "requiredRole": "moderator"
-      },
-      "commentsThreadMemberAdd": {
-        "plugin": "comments",
-        "type": "comments.thread.member.add",
-        "requiredRole": "moderator"
-      },
-      "commentsThreadMemberRemove": {
-        "plugin": "comments",
-        "type": "comments.thread.member.remove",
-        "requiredRole": "moderator"
-      },
-      "commentsThreadReopen": {
-        "plugin": "comments",
-        "type": "comments.thread.reopen",
-        "requiredRole": "moderator"
-      },
-      "commentsThreadUnlock": {
-        "plugin": "comments",
-        "type": "comments.thread.unlock",
-        "requiredRole": "moderator"
       },
       "presenceClear": {
         "plugin": "presence",
@@ -8942,57 +8646,6 @@
             "scoped": {
               "payloadScopeTypeField": "scopeType",
               "payloadScopeIdField": "scopeId",
-              "minimumLevel": "moderator"
-            }
-          }
-        }
-      },
-      "mediaRoomCreateV2": {
-        "plugin": "mediaRooms",
-        "type": "media.room.create.v2",
-        "payloadSchema": {
-          "required": {
-            "roomId": {
-              "type": "string",
-              "max": 200
-            },
-            "name": {
-              "type": "string",
-              "max": 100
-            },
-            "parentScopeType": {
-              "type": "string",
-              "max": 80
-            },
-            "parentScopeId": {
-              "type": "string",
-              "max": 180
-            }
-          },
-          "optional": {
-            "allowsVideo": {
-              "type": "boolean",
-              "default": true
-            },
-            "group": {
-              "type": "string",
-              "max": 80,
-              "nullable": true,
-              "nonEmpty": false
-            },
-            "kind": {
-              "type": "string",
-              "enum": [
-                "voice",
-                "stage"
-              ],
-              "default": "voice"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "payloadScopeTypeField": "parentScopeType",
-              "payloadScopeIdField": "parentScopeId",
               "minimumLevel": "moderator"
             }
           }
@@ -9220,11 +8873,6 @@
             }
           }
         }
-      },
-      "mediaRoomUpdate": {
-        "plugin": "mediaRooms",
-        "type": "media.room.update",
-        "requiredRole": "moderator"
       },
       "mediaStageClose": {
         "plugin": "mediaRooms",
@@ -9475,16 +9123,6 @@
           }
         }
       },
-      "attachmentAdd": {
-        "plugin": "attachments",
-        "type": "attachment.add",
-        "requiredRole": "member"
-      },
-      "attachmentRemove": {
-        "plugin": "attachments",
-        "type": "attachment.remove",
-        "requiredRole": "member"
-      },
       "attachmentRoom-assetAdd": {
         "plugin": "attachments",
         "type": "attachment.room-asset.add",
@@ -9541,65 +9179,6 @@
           }
         }
       },
-      "attachmentThird-partyAdd": {
-        "plugin": "attachments",
-        "type": "attachment.third-party.add",
-        "payloadSchema": {
-          "required": {
-            "scopeType": {
-              "type": "string"
-            },
-            "scopeId": {
-              "type": "string"
-            },
-            "provider": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "mimeType": {
-              "type": "string"
-            },
-            "sizeBytes": {
-              "type": "number"
-            },
-            "providerFileId": {
-              "type": "string"
-            },
-            "shareUrl": {
-              "type": "string"
-            }
-          },
-          "optional": {
-            "embedUrl": {
-              "type": "string"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "payloadScopeTypeField": "scopeType",
-              "payloadScopeIdField": "scopeId",
-              "minimumLevel": "editor"
-            }
-          }
-        }
-      },
-      "filePublishV2": {
-        "plugin": "files",
-        "type": "file.publish.v2",
-        "requiredRole": "member"
-      },
-      "filePublishV3": {
-        "plugin": "files",
-        "type": "file.publish.v3",
-        "requiredRole": "member"
-      },
-      "fileRemove": {
-        "plugin": "files",
-        "type": "file.remove",
-        "requiredRole": "member"
-      },
       "fileReshareRevokeV2": {
         "plugin": "files",
         "type": "file.reshare.revoke.v2",
@@ -9607,6 +9186,19 @@
           "required": {
             "shareId": {
               "type": "string"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "record": {
+                "collection": "shares",
+                "idField": "shareId",
+                "scopeTypeField": "targetScopeType",
+                "scopeIdField": "targetScopeId",
+                "ownerField": "createdBy"
+              },
+              "minimumLevel": "moderator",
+              "ownerAllowed": true
             }
           }
         }
@@ -9641,6 +9233,13 @@
           "optional": {
             "recipientKeyWraps": {
               "type": "object"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "payloadScopeTypeField": "targetScopeType",
+              "payloadScopeIdField": "targetScopeId",
+              "minimumLevel": "editor"
             }
           }
         }
@@ -9722,11 +9321,6 @@
             }
           }
         }
-      },
-      "fileRevisionPublishV3": {
-        "plugin": "files",
-        "type": "file.revision.publish.v3",
-        "requiredRole": "member"
       },
       "reactionToggle": {
         "plugin": "reactions",
@@ -9811,149 +9405,50 @@
           }
         }
       },
-      "calendarEventRsvp": {
-        "plugin": "calendar",
-        "type": "calendar.event.rsvp",
-        "requiredRole": "member"
+      "categoryCreate": {
+        "plugin": "primary",
+        "type": "category.create",
+        "requiredRole": "admin"
       },
-      "calendarNotificationRead": {
-        "plugin": "calendar",
-        "type": "calendar.notification.read",
-        "requiredRole": "member"
+      "categoryUpdate": {
+        "plugin": "primary",
+        "type": "category.update",
+        "requiredRole": "admin"
       },
-      "pollClose": {
-        "plugin": "polls",
-        "type": "poll.close",
-        "requiredRole": "moderator"
+      "categoryArchive": {
+        "plugin": "primary",
+        "type": "category.archive",
+        "requiredRole": "admin"
       },
-      "pollCreate": {
-        "plugin": "polls",
-        "type": "poll.create",
-        "requiredRole": "member"
+      "categoryReorder": {
+        "plugin": "primary",
+        "type": "category.reorder",
+        "requiredRole": "admin"
       },
-      "pollVote": {
-        "plugin": "polls",
-        "type": "poll.vote",
-        "requiredRole": "member"
-      },
-      "channels.channelCreate": {
-        "plugin": "channels",
+      "channelCreate": {
+        "plugin": "primary",
         "type": "channel.create",
-        "payloadSchema": {
-          "required": {
-            "scopeType": {
-              "type": "string"
-            },
-            "scopeId": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "optional": {
-            "kind": {
-              "type": "string",
-              "enum": [
-                "text",
-                "forum",
-                "announcement",
-                "onboarding",
-                "rules",
-                "voice-text",
-                "stage"
-              ]
-            },
-            "mediaRoomId": {
-              "type": "string"
-            },
-            "postingPolicy": {
-              "type": "string",
-              "enum": [
-                "members",
-                "moderators",
-                "none"
-              ]
-            },
-            "threadPolicy": {
-              "type": "string",
-              "enum": [
-                "members",
-                "moderators",
-                "none"
-              ]
-            },
-            "speakerPolicy": {
-              "type": "string",
-              "enum": [
-                "members",
-                "moderators",
-                "none"
-              ]
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "payloadScopeTypeField": "scopeType",
-              "payloadScopeIdField": "scopeId",
-              "minimumLevel": "moderator"
-            }
-          }
-        }
+        "requiredRole": "admin"
       },
-      "channelForumLayout": {
-        "plugin": "channels",
-        "type": "channel.forum.layout",
+      "channelRename": {
+        "plugin": "primary",
+        "type": "channel.rename",
         "requiredRole": "moderator"
       },
-      "channelForumTagArchive": {
-        "plugin": "channels",
-        "type": "channel.forum.tag.archive",
+      "channelReorder": {
+        "plugin": "primary",
+        "type": "channel.reorder",
         "requiredRole": "moderator"
       },
-      "channelForumTagCreate": {
-        "plugin": "channels",
-        "type": "channel.forum.tag.create",
-        "requiredRole": "moderator"
+      "channelPin": {
+        "plugin": "primary",
+        "type": "channel.pin",
+        "requiredRole": "admin"
       },
-      "channelForumTagUpdate": {
-        "plugin": "channels",
-        "type": "channel.forum.tag.update",
-        "requiredRole": "moderator"
-      },
-      "channelPostingPolicy": {
-        "plugin": "channels",
-        "type": "channel.posting.policy",
-        "requiredRole": "moderator"
-      },
-      "channelSpeakerPolicy": {
-        "plugin": "channels",
-        "type": "channel.speaker.policy",
-        "requiredRole": "moderator"
-      },
-      "channelThreadPolicy": {
-        "plugin": "channels",
-        "type": "channel.thread.policy",
-        "requiredRole": "moderator"
-      },
-      "channelVoice-textBind": {
-        "plugin": "channels",
-        "type": "channel.voice-text.bind",
-        "payloadSchema": {
-          "required": {
-            "channelId": {
-              "type": "string"
-            },
-            "mediaRoomId": {
-              "type": "string"
-            }
-          },
-          "authorize": {
-            "roles": [
-              "moderator"
-            ]
-          }
-        }
+      "channelUnpin": {
+        "plugin": "primary",
+        "type": "channel.unpin",
+        "requiredRole": "admin"
       },
       "voiceRoomPlacementCreate": {
         "plugin": "primary",
@@ -9965,9 +9460,19 @@
         "type": "voice-room.placement.update",
         "requiredRole": "moderator"
       },
+      "channelArchive": {
+        "plugin": "primary",
+        "type": "channel.archive",
+        "requiredRole": "moderator"
+      },
       "mediaRoomCreateScoped": {
         "plugin": "mediaRooms",
         "type": "media.room.create.v2",
+        "requiredRole": "moderator"
+      },
+      "mediaRoomUpdate": {
+        "plugin": "mediaRooms",
+        "type": "media.room.update",
         "requiredRole": "moderator"
       },
       "roleCreate": {
@@ -10383,9 +9888,49 @@
         "type": "dm.message.forward",
         "requiredRole": "member"
       },
+      "pollCreate": {
+        "plugin": "polls",
+        "type": "poll.create",
+        "requiredRole": "member"
+      },
+      "pollVote": {
+        "plugin": "polls",
+        "type": "poll.vote",
+        "requiredRole": "member"
+      },
+      "pollClose": {
+        "plugin": "polls",
+        "type": "poll.close",
+        "requiredRole": "moderator"
+      },
+      "calendarEventRsvp": {
+        "plugin": "calendar",
+        "type": "calendar.event.rsvp",
+        "requiredRole": "member"
+      },
+      "calendarNotificationRead": {
+        "plugin": "calendar",
+        "type": "calendar.notification.read",
+        "requiredRole": "member"
+      },
       "channelKindCreate": {
         "plugin": "channels",
         "type": "channel.create",
+        "requiredRole": "moderator"
+      },
+      "channelPostingPolicy": {
+        "plugin": "channels",
+        "type": "channel.posting.policy",
+        "requiredRole": "moderator"
+      },
+      "channelThreadPolicy": {
+        "plugin": "channels",
+        "type": "channel.thread.policy",
+        "requiredRole": "moderator"
+      },
+      "channelSpeakerPolicy": {
+        "plugin": "channels",
+        "type": "channel.speaker.policy",
         "requiredRole": "moderator"
       },
       "channelVoiceTextBind": {
@@ -10393,9 +9938,104 @@
         "type": "channel.voice-text.bind",
         "requiredRole": "moderator"
       },
+      "channelForumLayout": {
+        "plugin": "channels",
+        "type": "channel.forum.layout",
+        "requiredRole": "moderator"
+      },
+      "channelForumTagCreate": {
+        "plugin": "channels",
+        "type": "channel.forum.tag.create",
+        "requiredRole": "moderator"
+      },
+      "channelForumTagUpdate": {
+        "plugin": "channels",
+        "type": "channel.forum.tag.update",
+        "requiredRole": "moderator"
+      },
+      "channelForumTagArchive": {
+        "plugin": "channels",
+        "type": "channel.forum.tag.archive",
+        "requiredRole": "moderator"
+      },
+      "commentsThreadArchive": {
+        "plugin": "comments",
+        "type": "comments.thread.archive",
+        "requiredRole": "moderator"
+      },
+      "commentsThreadReopen": {
+        "plugin": "comments",
+        "type": "comments.thread.reopen",
+        "requiredRole": "moderator"
+      },
+      "commentsThreadLock": {
+        "plugin": "comments",
+        "type": "comments.thread.lock",
+        "requiredRole": "moderator"
+      },
+      "commentsThreadUnlock": {
+        "plugin": "comments",
+        "type": "comments.thread.unlock",
+        "requiredRole": "moderator"
+      },
+      "commentsThreadMemberAdd": {
+        "plugin": "comments",
+        "type": "comments.thread.member.add",
+        "requiredRole": "moderator"
+      },
+      "commentsThreadMemberRemove": {
+        "plugin": "comments",
+        "type": "comments.thread.member.remove",
+        "requiredRole": "moderator"
+      },
+      "filePublishV2": {
+        "plugin": "files",
+        "type": "file.publish.v2",
+        "requiredRole": "member"
+      },
+      "filePublishV3": {
+        "plugin": "files",
+        "type": "file.publish.v3",
+        "requiredRole": "member"
+      },
+      "fileRevisionPublishV3": {
+        "plugin": "files",
+        "type": "file.revision.publish.v3",
+        "requiredRole": "member"
+      },
+      "fileRemove": {
+        "plugin": "files",
+        "type": "file.remove",
+        "requiredRole": "member"
+      },
+      "attachmentAdd": {
+        "plugin": "attachments",
+        "type": "attachment.add",
+        "requiredRole": "member"
+      },
       "attachmentThirdPartyAdd": {
         "plugin": "attachments",
         "type": "attachment.third-party.add",
+        "requiredRole": "member"
+      },
+      "attachmentRemove": {
+        "plugin": "attachments",
+        "type": "attachment.remove",
+        "requiredRole": "member"
+      },
+      "messagePin": {
+        "plugin": "primary",
+        "type": "message.pin",
+        "requiredRole": "moderator"
+      },
+      "messageUnpin": {
+        "plugin": "primary",
+        "type": "message.unpin",
+        "requiredRole": "moderator"
+      },
+      "messageDelete": {
+        "plugin": "primary",
+        "type": "message.delete",
         "requiredRole": "member"
       }
     }

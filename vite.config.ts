@@ -4,12 +4,12 @@ import styleX from "@stylexjs/rollup-plugin";
 import { vitePlugin } from "@mtngg/sdk/vite";
 import path from "node:path";
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: path.resolve(__dirname),
   base: process.env.MTN_BUNDLE_BASE || "/",
-  define: {
-    "process.env.NODE_ENV": JSON.stringify("production")
-  },
+  // The library build inlines React, so it needs NODE_ENV fixed at build time.
+  // The dev server keeps React development warnings.
+  define: command === "build" ? { "process.env.NODE_ENV": JSON.stringify("production") } : {},
   plugins: [react(), styleX({ runtimeInjection: true }), vitePlugin({ archiveManifest: "external" })],
   resolve: {
     alias: {
@@ -32,4 +32,4 @@ export default defineConfig({
     }
   },
   server: { host: "127.0.0.1", port: 42732, strictPort: true, allowedHosts: ["launch.mtn.gg", "launch.mtn.app", "localhost", "127.0.0.1"] }
-});
+}));

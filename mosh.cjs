@@ -10,7 +10,6 @@ const path = require("node:path");
 const { p, action, query, defineModel, defineApp, permissions } = require("@mtngg/sdk");
 
 const packageRoot = path.join(__dirname, ".");
-const frontendCommand = path.join(packageRoot, "shared", "frontendCommand.cjs");
 
 /* ----- model: roles seed roleDefinitions; state shape drives collections ----- */
 
@@ -1039,24 +1038,6 @@ const app = defineApp({
     devEntry: "src/index.tsx",
     builtEntry: "mtn-mosh.js",
     dist: "dist",
-    dev: {
-      command: process.execPath,
-      args: [
-        frontendCommand,
-        "dev",
-        packageRoot,
-        "--",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "${bundlePort}",
-        "--strictPort",
-      ],
-    },
-    build: {
-      command: process.execPath,
-      args: [frontendCommand, "build", packageRoot],
-    },
   },
   mtn: {
     frontendProjection: "chat",

@@ -288,152 +288,12 @@ export namespace Mosh {
   export interface DirectMessageThread { thread: DirectThread; messages: DirectMessage[]; readTag?: ReadTagRecord; unreadCount?: number; firstUnreadMessageId?: MessageId; }
   export interface Actions {
     /**
-     * Requires `admin` role.
-     * categoryId: string, <= 200
-     */
-    categoryArchive: { categoryId: string };
-    /**
-     * Requires `admin` role.
-     * categoryId: string, <= 200
-     * name: string, <= 80
-     * position: number, >= 0
-     * visibility: enum
-     * allowedRoleIds: array, <= 64
-     * allowedMemberIds: array, <= 128
-     */
-    categoryCreate: { categoryId: string; name: string; position?: number; visibility?: "public" | "private"; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
-    /**
-     * Requires `admin` role.
-     * categoryId: string, <= 200
-     * position: number, >= 0
-     */
-    categoryReorder: { categoryId: string; position: number };
-    /**
-     * Requires `admin` role.
-     * categoryId: string, <= 200
-     * name: string, <= 80
-     * position: number, >= 0
-     */
-    categoryUpdate: { categoryId: string; name?: string; position?: number };
-    /**
-     * Requires `moderator` role.
-     * channelId: string, <= 200
-     */
-    channelArchive: { channelId: ChannelId };
-    /**
-     * Requires `admin` role.
-     * channelId: string, <= 200
-     * name: string, <= 80
-     * requiredRole: string, <= 120
-     * topic: string, <= 240, nullable, omit to leave unchanged; null to clear
-     * group: string, <= 80, nullable, omit to leave unchanged; null to clear
-     * categoryId: string, <= 200, nullable, omit to leave unchanged; null to clear
-     * position: number, >= 0
-     * visibility: enum
-     * allowedRoleIds: array, <= 64
-     * allowedMemberIds: array, <= 128
-     */
-    channelCreate: { channelId: ChannelId; name: string; requiredRole: string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
-    /**
-     * Requires `admin` role.
-     * pinId: string, <= 420
-     * channelId: string, <= 200
-     * channelKind: enum
-     */
-    channelPin: { pinId: string; channelId: ChannelId; channelKind: "channel" | "voice" };
-    /**
-     * Requires `moderator` role.
-     * channelId: string, <= 200
-     * name: string, <= 80, nullable, omit to leave unchanged; null to clear
-     * topic: string, <= 240, nullable, omit to leave unchanged; null to clear
-     * group: string, <= 80, nullable, omit to leave unchanged; null to clear
-     * categoryId: string, <= 200, nullable, omit to leave unchanged; null to clear
-     * position: number, >= 0
-     * visibility: enum
-     * requiredRole: string, <= 120
-     * allowedRoleIds: array, <= 64
-     * allowedMemberIds: array, <= 128
-     */
-    channelRename: { channelId: ChannelId; name?: null | string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; requiredRole?: string; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
-    /**
-     * Requires `moderator` role.
-     * channelId: string, <= 200
-     * categoryId: string, <= 200
-     * position: number, >= 0
-     */
-    channelReorder: { channelId: ChannelId; categoryId: string; position: number };
-    /**
-     * Requires `admin` role.
-     * pinId: string, <= 420
-     * channelId: string, <= 200
-     * channelKind: enum
-     */
-    channelUnpin: { pinId: string; channelId: ChannelId; channelKind: "channel" | "voice" };
-    /**
-     * Requires `admin` role.
-     * inviteId: string, <= 200
-     */
-    inviteDisable: { inviteId: string };
-    /**
-     * Requires `admin` role.
-     * inviteId: string, <= 200
-     */
-    inviteRemove: { inviteId: string };
-    /**
-     * Requires `admin` role.
-     * requestId: string, <= 200
-     */
-    joinApprove: { requestId: string };
-    /**
-     * Requires `admin` role.
-     * requestId: string, <= 200
-     */
-    joinDeny: { requestId: string };
-    /**
-     * Requires `admin` role.
-     * memberId: string, <= 200
-     * reason: string, <= 300, nullable, omit to leave unchanged; null to clear
-     */
-    memberBan: { memberId: MemberId; reason?: null | string };
-    /**
-     * Requires `member` role.
-     * clientId: string, <= 200
-     * peerId: string, <= 200
-     * callPubkey: string, <= 200
-     * peerAddress: string, <= 400
-     * name: string, <= 80
-     * avatar: string, <= 200
-     */
-    memberCallUpdate: { clientId: string; peerId: string; callPubkey: string; peerAddress?: string; name?: string; avatar?: string };
-    /**
-     * Requires `admin` role.
-     * memberId: string, <= 200
-     * nameLocked: boolean
-     * chatDisabled: boolean
-     */
-    memberModerate: { memberId: MemberId; nameLocked?: boolean; chatDisabled?: boolean };
-    /**
-     * Requires `admin` role.
-     * memberId: string, <= 200
-     */
-    memberUnban: { memberId: MemberId };
-    /**
-     * Requires `member` role.
-     * messageId: string, <= 200
-     */
-    messageDelete: { messageId: MessageId };
-    /**
      * Requires `member` role.
      * messageId: string, <= 200
      * body: string, <= 4000
      * embeds: array
      */
     messageEdit: { messageId: MessageId; body: string; embeds?: MessageEmbed[] };
-    /**
-     * Requires `moderator` role.
-     * messageId: string, <= 200
-     */
-    messagePin: { messageId: MessageId };
     /**
      * Requires `member` role.
      * messageId: string, <= 200
@@ -463,25 +323,6 @@ export namespace Mosh {
      */
     messageSend: { channelId: ChannelId; body: string; embeds?: MessageEmbed[]; mentionIds?: string[]; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
     /**
-     * Requires `moderator` role.
-     * messageId: string, <= 200
-     */
-    messageUnpin: { messageId: MessageId };
-    /**
-     * Requires `moderator` role.
-     * roomId: string, <= 200
-     * categoryId: string, <= 200
-     * position: number, >= 0
-     */
-    "voice-roomPlacementCreate": { roomId: RoomId; categoryId: string; position: number };
-    /**
-     * Requires `moderator` role.
-     * roomId: string, <= 200
-     * categoryId: string, <= 200
-     * position: number, >= 0
-     */
-    "voice-roomPlacementUpdate": { roomId: RoomId; categoryId: string; position: number };
-    /**
      * body: string
      * threadId: string
      * scopeType: string
@@ -510,11 +351,6 @@ export namespace Mosh {
      */
     commentsResolve: { threadId: ThreadId; resolved?: boolean };
     /**
-     * Requires `moderator` role.
-     * threadId: string
-     */
-    commentsThreadArchive: { threadId: ThreadId };
-    /**
      * scopeType: string
      * scopeId: string
      * title: string
@@ -525,33 +361,6 @@ export namespace Mosh {
      * privateMemberIds: string
      */
     commentsThreadCreate: { title?: string; visibility?: string; source?: string; sourceMessage?: string; memberIds?: string; privateMemberIds?: string } & ScopeRef;
-    /**
-     * Requires `moderator` role.
-     * threadId: string
-     */
-    commentsThreadLock: { threadId: ThreadId };
-    /**
-     * Requires `moderator` role.
-     * threadId: string
-     * memberId: string
-     */
-    commentsThreadMemberAdd: { threadId: ThreadId; memberId: MemberId };
-    /**
-     * Requires `moderator` role.
-     * threadId: string
-     * memberId: string
-     */
-    commentsThreadMemberRemove: { threadId: ThreadId; memberId: MemberId };
-    /**
-     * Requires `moderator` role.
-     * threadId: string
-     */
-    commentsThreadReopen: { threadId: ThreadId };
-    /**
-     * Requires `moderator` role.
-     * threadId: string
-     */
-    commentsThreadUnlock: { threadId: ThreadId };
     /**
      * Requires `member` role.
      * memberId: string
@@ -582,16 +391,6 @@ export namespace Mosh {
      * kind: string
      */
     mediaRoomCreate: { name: string; allowsVideo?: boolean; group?: null | string; kind?: string } & ScopeRef;
-    /**
-     * roomId: string, <= 200
-     * name: string, <= 100
-     * parentScopeType: string, <= 80
-     * parentScopeId: string, <= 180
-     * allowsVideo: boolean
-     * group: string, <= 80, nullable, omit to leave unchanged; null to clear
-     * kind: string
-     */
-    mediaRoomCreateV2: { roomId: RoomId; name: string; parentScopeType: string; parentScopeId: string; allowsVideo?: boolean; group?: null | string; kind?: string };
     /**
      * roomId: string, <= 200
      * media: object
@@ -629,16 +428,6 @@ export namespace Mosh {
      * reason: string, <= 500, nullable, omit to leave unchanged; null to clear
      */
     mediaRoomMemberSuppress: { roomId: RoomId; targetMemberId: MemberId; enabled?: boolean; reason?: null | string };
-    /**
-     * Requires `moderator` role.
-     * roomId: string, <= 200
-     * locked: boolean
-     * allowsVideo: boolean
-     * spotlightMemberId: string, <= 120
-     * name: string, <= 100
-     * group: string, <= 80, nullable, omit to leave unchanged; null to clear
-     */
-    mediaRoomUpdate: { roomId: RoomId; locked?: boolean; allowsVideo?: boolean; spotlightMemberId?: MemberId; name?: string; group?: null | string };
     /**
      * roomId: string, <= 200
      * reason: string, <= 500, nullable, omit to leave unchanged; null to clear
@@ -691,23 +480,6 @@ export namespace Mosh {
      */
     embedRemove: { embedId: EmbedId };
     /**
-     * Requires `member` role.
-     * scopeType: string
-     * scopeId: string
-     * url: string
-     * title: string
-     * mimeType: string
-     * sizeBytes: number
-     * provider: string
-     * note: string
-     */
-    attachmentAdd: { url: string; title: string; mimeType?: string; sizeBytes?: number; provider?: string; note?: string } & ScopeRef;
-    /**
-     * Requires `member` role.
-     * attachmentId: string
-     */
-    attachmentRemove: { attachmentId: string };
-    /**
      * scopeType: string
      * scopeId: string
      * assetId: string
@@ -723,45 +495,6 @@ export namespace Mosh {
      * expectedDimensions: object
      */
     "attachmentRoom-assetAdd": { assetId: string; fileId: string; provider: string; title: string; mimeType: string; sizeBytes: number; purpose: string; sourceEnvelope: { [key: string]: unknown }; mediaKind?: string; delivery?: string; expectedDimensions?: { [key: string]: unknown } } & ScopeRef;
-    /**
-     * scopeType: string
-     * scopeId: string
-     * provider: string
-     * title: string
-     * mimeType: string
-     * sizeBytes: number
-     * providerFileId: string
-     * shareUrl: string
-     * embedUrl: string
-     */
-    "attachmentThird-partyAdd": { provider: string; title: string; mimeType: string; sizeBytes: number; providerFileId: string; shareUrl: string; embedUrl?: string } & ScopeRef;
-    /**
-     * Requires `member` role.
-     * fileId: string
-     * scopeType: string
-     * scopeId: string
-     * encryptedManifest: object
-     * ciphertextBytes: number
-     * chunkCount: number
-     * relays: array
-     */
-    filePublishV2: { fileId: string; encryptedManifest: { encrypted: boolean; alg: string; kind: string; iv: string; data: string; epochId?: string }; ciphertextBytes: number; chunkCount: number; relays: { relayUrl: string; blobId: string }[] } & ScopeRef;
-    /**
-     * Requires `member` role.
-     * fileId: string
-     * fileKey: string
-     * manifestSha256: string
-     * manifestBytes: number
-     * ciphertextBytes: number
-     * chunkCount: number
-     * relays: array
-     */
-    filePublishV3: { fileId: string; fileKey: string; manifestSha256: string; manifestBytes: number; ciphertextBytes: number; chunkCount: number; relays: { relayUrl: string; blobId: string }[] };
-    /**
-     * Requires `member` role.
-     * fileId: string
-     */
-    fileRemove: { fileId: string };
     /**
      * shareId: string
      */
@@ -790,18 +523,6 @@ export namespace Mosh {
     fileRevisionPublishV2: { fileId: string; encryptedManifest: { encrypted: boolean; alg: string; kind: string; iv: string; data: string; epochId?: string }; ciphertextBytes: number; chunkCount: number; relays: { relayUrl: string; blobId: string }[]; expectedRevision: number } & ScopeRef;
     /**
      * Requires `member` role.
-     * fileId: string
-     * fileKey: string
-     * manifestSha256: string
-     * manifestBytes: number
-     * ciphertextBytes: number
-     * chunkCount: number
-     * relays: array
-     * expectedRevision: number
-     */
-    fileRevisionPublishV3: { fileId: string; fileKey: string; manifestSha256: string; manifestBytes: number; ciphertextBytes: number; chunkCount: number; relays: { relayUrl: string; blobId: string }[]; expectedRevision: number };
-    /**
-     * Requires `member` role.
      * scopeType: string
      * scopeId: string
      * emoji: string
@@ -822,102 +543,82 @@ export namespace Mosh {
      */
     calendarEventCreate: { title: string; startsAt: number; endsAt?: number; location?: string; description?: string } & ScopeRef;
     /**
-     * Requires `member` role.
-     * eventId: string
-     * status: string
+     * Requires `admin` role.
+     * categoryId: string, <= 200
+     * name: string, <= 80
+     * position: number, >= 0
+     * visibility: enum
+     * allowedRoleIds: array, <= 64
+     * allowedMemberIds: array, <= 128
      */
-    calendarEventRsvp: { eventId: string; status: string };
+    categoryCreate: { categoryId: string; name: string; position?: number; visibility?: "public" | "private"; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
     /**
-     * Requires `member` role.
-     * notificationId: string
+     * Requires `admin` role.
+     * categoryId: string, <= 200
+     * name: string, <= 80
+     * position: number, >= 0
      */
-    calendarNotificationRead: { notificationId: string };
+    categoryUpdate: { categoryId: string; name?: string; position?: number };
     /**
-     * Requires `moderator` role.
-     * pollId: string
+     * Requires `admin` role.
+     * categoryId: string, <= 200
      */
-    pollClose: { pollId: string };
+    categoryArchive: { categoryId: string };
     /**
-     * Requires `member` role.
-     * scopeType: string
-     * scopeId: string
-     * question: string
-     * options: array
-     * title: string
-     * kind: string
-     * maxSelections: number
-     * expiresAt: number
+     * Requires `admin` role.
+     * categoryId: string, <= 200
+     * position: number, >= 0
      */
-    pollCreate: { question: string; options: unknown[]; title?: string; kind?: string; maxSelections?: number; expiresAt?: number } & ScopeRef;
+    categoryReorder: { categoryId: string; position: number };
     /**
-     * Requires `member` role.
-     * pollId: string
-     * optionIds: array
+     * Requires `admin` role.
+     * channelId: string, <= 200
+     * name: string, <= 80
+     * requiredRole: string, <= 120
+     * topic: string, <= 240, nullable, omit to leave unchanged; null to clear
+     * group: string, <= 80, nullable, omit to leave unchanged; null to clear
+     * categoryId: string, <= 200, nullable, omit to leave unchanged; null to clear
+     * position: number, >= 0
+     * visibility: enum
+     * allowedRoleIds: array, <= 64
+     * allowedMemberIds: array, <= 128
      */
-    pollVote: { pollId: string; optionIds: unknown[] };
-    /**
-     * scopeType: string
-     * scopeId: string
-     * name: string
-     * kind: string
-     * mediaRoomId: string
-     * postingPolicy: string
-     * threadPolicy: string
-     * speakerPolicy: string
-     */
-    "channels.channelCreate": { name: string; kind?: string; mediaRoomId?: string; postingPolicy?: string; threadPolicy?: string; speakerPolicy?: string } & ScopeRef;
+    channelCreate: { channelId: ChannelId; name: string; requiredRole: string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
     /**
      * Requires `moderator` role.
-     * channelId: string
-     * layout: string
+     * channelId: string, <= 200
+     * name: string, <= 80, nullable, omit to leave unchanged; null to clear
+     * topic: string, <= 240, nullable, omit to leave unchanged; null to clear
+     * group: string, <= 80, nullable, omit to leave unchanged; null to clear
+     * categoryId: string, <= 200, nullable, omit to leave unchanged; null to clear
+     * position: number, >= 0
+     * visibility: enum
+     * requiredRole: string, <= 120
+     * allowedRoleIds: array, <= 64
+     * allowedMemberIds: array, <= 128
      */
-    channelForumLayout: { channelId: ChannelId; layout: string };
+    channelRename: { channelId: ChannelId; name?: null | string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; requiredRole?: string; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
     /**
      * Requires `moderator` role.
-     * channelId: string
-     * tagId: string
+     * channelId: string, <= 200
+     * categoryId: string, <= 200
+     * position: number, >= 0
      */
-    channelForumTagArchive: { channelId: ChannelId; tagId: string };
+    channelReorder: { channelId: ChannelId; categoryId: string; position: number };
     /**
-     * Requires `moderator` role.
-     * channelId: string
-     * name: string
-     * tagId: string
-     * color: string
+     * Requires `admin` role.
+     * pinId: string, <= 420
+     * channelId: string, <= 200
+     * channelKind: enum
      */
-    channelForumTagCreate: { channelId: ChannelId; name: string; tagId?: string; color?: string };
+    channelPin: { pinId: string; channelId: ChannelId; channelKind: "channel" | "voice" };
     /**
-     * Requires `moderator` role.
-     * channelId: string
-     * tagId: string
-     * name: string
-     * color: string
+     * Requires `admin` role.
+     * pinId: string, <= 420
+     * channelId: string, <= 200
+     * channelKind: enum
      */
-    channelForumTagUpdate: { channelId: ChannelId; tagId: string; name?: string; color?: string };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * policy: string
-     */
-    channelPostingPolicy: { channelId: ChannelId; policy: string };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * policy: string
-     */
-    channelSpeakerPolicy: { channelId: ChannelId; policy: string };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * policy: string
-     */
-    channelThreadPolicy: { channelId: ChannelId; policy: string };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * mediaRoomId: string
-     */
-    "channelVoice-textBind": { channelId: ChannelId; mediaRoomId: string };
+    channelUnpin: { pinId: string; channelId: ChannelId; channelKind: "channel" | "voice" };
     /**
      * Requires `moderator` role.
      * roomId: string, <= 200
@@ -934,6 +635,11 @@ export namespace Mosh {
     voiceRoomPlacementUpdate: { roomId: RoomId; categoryId: string; position: number };
     /**
      * Requires `moderator` role.
+     * channelId: string, <= 200
+     */
+    channelArchive: { channelId: ChannelId };
+    /**
+     * Requires `moderator` role.
      * roomId: string, <= 200
      * name: string, <= 100
      * parentScopeType: string, <= 80
@@ -943,6 +649,16 @@ export namespace Mosh {
      * kind: string
      */
     mediaRoomCreateScoped: { roomId: RoomId; name: string; parentScopeType: string; parentScopeId: string; allowsVideo?: boolean; group?: null | string; kind?: string };
+    /**
+     * Requires `moderator` role.
+     * roomId: string, <= 200
+     * locked: boolean
+     * allowsVideo: boolean
+     * spotlightMemberId: string, <= 120
+     * name: string, <= 100
+     * group: string, <= 80, nullable, omit to leave unchanged; null to clear
+     */
+    mediaRoomUpdate: { roomId: RoomId; locked?: boolean; allowsVideo?: boolean; spotlightMemberId?: MemberId; name?: string; group?: null | string };
     /**
      * Requires `admin` role.
      * roleId: string, <= 120
@@ -1161,6 +877,40 @@ export namespace Mosh {
      */
     directMessageForward: { userIds: MemberId[]; messageId: MessageId; sourceKind?: "channel" | "direct.thread"; sourceScopeId?: string; topicKey?: string; threadId?: ThreadId };
     /**
+     * Requires `member` role.
+     * scopeType: string
+     * scopeId: string
+     * question: string
+     * options: array
+     * title: string
+     * kind: string
+     * maxSelections: number
+     * expiresAt: number
+     */
+    pollCreate: { question: string; options: unknown[]; title?: string; kind?: string; maxSelections?: number; expiresAt?: number } & ScopeRef;
+    /**
+     * Requires `member` role.
+     * pollId: string
+     * optionIds: array
+     */
+    pollVote: { pollId: string; optionIds: unknown[] };
+    /**
+     * Requires `moderator` role.
+     * pollId: string
+     */
+    pollClose: { pollId: string };
+    /**
+     * Requires `member` role.
+     * eventId: string
+     * status: string
+     */
+    calendarEventRsvp: { eventId: string; status: string };
+    /**
+     * Requires `member` role.
+     * notificationId: string
+     */
+    calendarNotificationRead: { notificationId: string };
+    /**
      * Requires `moderator` role.
      * scopeType: string
      * scopeId: string
@@ -1175,9 +925,138 @@ export namespace Mosh {
     /**
      * Requires `moderator` role.
      * channelId: string
+     * policy: string
+     */
+    channelPostingPolicy: { channelId: ChannelId; policy: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * policy: string
+     */
+    channelThreadPolicy: { channelId: ChannelId; policy: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * policy: string
+     */
+    channelSpeakerPolicy: { channelId: ChannelId; policy: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
      * mediaRoomId: string
      */
     channelVoiceTextBind: { channelId: ChannelId; mediaRoomId: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * layout: string
+     */
+    channelForumLayout: { channelId: ChannelId; layout: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * name: string
+     * tagId: string
+     * color: string
+     */
+    channelForumTagCreate: { channelId: ChannelId; name: string; tagId?: string; color?: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * tagId: string
+     * name: string
+     * color: string
+     */
+    channelForumTagUpdate: { channelId: ChannelId; tagId: string; name?: string; color?: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * tagId: string
+     */
+    channelForumTagArchive: { channelId: ChannelId; tagId: string };
+    /**
+     * Requires `moderator` role.
+     * threadId: string
+     */
+    commentsThreadArchive: { threadId: ThreadId };
+    /**
+     * Requires `moderator` role.
+     * threadId: string
+     */
+    commentsThreadReopen: { threadId: ThreadId };
+    /**
+     * Requires `moderator` role.
+     * threadId: string
+     */
+    commentsThreadLock: { threadId: ThreadId };
+    /**
+     * Requires `moderator` role.
+     * threadId: string
+     */
+    commentsThreadUnlock: { threadId: ThreadId };
+    /**
+     * Requires `moderator` role.
+     * threadId: string
+     * memberId: string
+     */
+    commentsThreadMemberAdd: { threadId: ThreadId; memberId: MemberId };
+    /**
+     * Requires `moderator` role.
+     * threadId: string
+     * memberId: string
+     */
+    commentsThreadMemberRemove: { threadId: ThreadId; memberId: MemberId };
+    /**
+     * Requires `member` role.
+     * fileId: string
+     * scopeType: string
+     * scopeId: string
+     * encryptedManifest: object
+     * ciphertextBytes: number
+     * chunkCount: number
+     * relays: array
+     */
+    filePublishV2: { fileId: string; encryptedManifest: { encrypted: boolean; alg: string; kind: string; iv: string; data: string; epochId?: string }; ciphertextBytes: number; chunkCount: number; relays: { relayUrl: string; blobId: string }[] } & ScopeRef;
+    /**
+     * Requires `member` role.
+     * fileId: string
+     * fileKey: string
+     * manifestSha256: string
+     * manifestBytes: number
+     * ciphertextBytes: number
+     * chunkCount: number
+     * relays: array
+     */
+    filePublishV3: { fileId: string; fileKey: string; manifestSha256: string; manifestBytes: number; ciphertextBytes: number; chunkCount: number; relays: { relayUrl: string; blobId: string }[] };
+    /**
+     * Requires `member` role.
+     * fileId: string
+     * fileKey: string
+     * manifestSha256: string
+     * manifestBytes: number
+     * ciphertextBytes: number
+     * chunkCount: number
+     * relays: array
+     * expectedRevision: number
+     */
+    fileRevisionPublishV3: { fileId: string; fileKey: string; manifestSha256: string; manifestBytes: number; ciphertextBytes: number; chunkCount: number; relays: { relayUrl: string; blobId: string }[]; expectedRevision: number };
+    /**
+     * Requires `member` role.
+     * fileId: string
+     */
+    fileRemove: { fileId: string };
+    /**
+     * Requires `member` role.
+     * scopeType: string
+     * scopeId: string
+     * url: string
+     * title: string
+     * mimeType: string
+     * sizeBytes: number
+     * provider: string
+     * note: string
+     */
+    attachmentAdd: { url: string; title: string; mimeType?: string; sizeBytes?: number; provider?: string; note?: string } & ScopeRef;
     /**
      * Requires `member` role.
      * scopeType: string
@@ -1191,62 +1070,51 @@ export namespace Mosh {
      * embedUrl: string
      */
     attachmentThirdPartyAdd: { provider: string; title: string; mimeType: string; sizeBytes: number; providerFileId: string; shareUrl: string; embedUrl?: string } & ScopeRef;
+    /**
+     * Requires `member` role.
+     * attachmentId: string
+     */
+    attachmentRemove: { attachmentId: string };
+    /**
+     * Requires `moderator` role.
+     * messageId: string, <= 200
+     */
+    messagePin: { messageId: MessageId };
+    /**
+     * Requires `moderator` role.
+     * messageId: string, <= 200
+     */
+    messageUnpin: { messageId: MessageId };
+    /**
+     * Requires `member` role.
+     * messageId: string, <= 200
+     */
+    messageDelete: { messageId: MessageId };
   }
   export type ActionName = keyof Actions;
   export type ActionPayload<K extends ActionName> = Actions[K];
   export type OperationType = {
-    categoryArchive: "category.archive";
-    categoryCreate: "category.create";
-    categoryReorder: "category.reorder";
-    categoryUpdate: "category.update";
-    channelArchive: "channel.archive";
-    channelCreate: "channel.create";
-    channelPin: "channel.pin";
-    channelRename: "channel.rename";
-    channelReorder: "channel.reorder";
-    channelUnpin: "channel.unpin";
-    inviteDisable: "invite.disable";
-    inviteRemove: "invite.remove";
-    joinApprove: "join.approve";
-    joinDeny: "join.deny";
-    memberBan: "member.ban";
-    memberCallUpdate: "member.call.update";
-    memberModerate: "member.moderate";
-    memberUnban: "member.unban";
-    messageDelete: "message.delete";
     messageEdit: "message.edit";
-    messagePin: "message.pin";
     messageReact: "message.react";
     messageReply: "message.reply";
     messageSend: "message.send";
-    messageUnpin: "message.unpin";
-    "voice-roomPlacementCreate": "voice-room.placement.create";
-    "voice-roomPlacementUpdate": "voice-room.placement.update";
     commentsAdd: "comments.add";
     commentsDelete: "comments.delete";
     commentsEdit: "comments.edit";
     commentsReact: "comments.react";
     commentsResolve: "comments.resolve";
-    commentsThreadArchive: "comments.thread.archive";
     commentsThreadCreate: "comments.thread.create";
-    commentsThreadLock: "comments.thread.lock";
-    commentsThreadMemberAdd: "comments.thread.member.add";
-    commentsThreadMemberRemove: "comments.thread.member.remove";
-    commentsThreadReopen: "comments.thread.reopen";
-    commentsThreadUnlock: "comments.thread.unlock";
     presenceClear: "presence.clear";
     presencePing: "presence.ping";
     presenceUpdate: "presence.update";
     mediaRoomArchive: "media.room.archive";
     mediaRoomCreate: "media.room.create";
-    mediaRoomCreateV2: "media.room.create.v2";
     mediaRoomJoin: "media.room.join";
     mediaRoomLeave: "media.room.leave";
     mediaRoomMemberDeafen: "media.room.member.deafen";
     mediaRoomMemberKick: "media.room.member.kick";
     mediaRoomMemberMute: "media.room.member.mute";
     mediaRoomMemberSuppress: "media.room.member.suppress";
-    mediaRoomUpdate: "media.room.update";
     mediaStageClose: "media.stage.close";
     mediaStageOpen: "media.stage.open";
     mediaStageSpeakerApprove: "media.stage.speaker.approve";
@@ -1256,37 +1124,27 @@ export namespace Mosh {
     screenshareStop: "screenshare.stop";
     embedAdd: "embed.add";
     embedRemove: "embed.remove";
-    attachmentAdd: "attachment.add";
-    attachmentRemove: "attachment.remove";
     "attachmentRoom-assetAdd": "attachment.room-asset.add";
-    "attachmentThird-partyAdd": "attachment.third-party.add";
-    filePublishV2: "file.publish.v2";
-    filePublishV3: "file.publish.v3";
-    fileRemove: "file.remove";
     fileReshareRevokeV2: "file.reshare.revoke.v2";
     fileReshareV2: "file.reshare.v2";
     fileRevisionPublishV2: "file.revision.publish.v2";
-    fileRevisionPublishV3: "file.revision.publish.v3";
     reactionToggle: "reaction.toggle";
     calendarEventCancel: "calendar.event.cancel";
     calendarEventCreate: "calendar.event.create";
-    calendarEventRsvp: "calendar.event.rsvp";
-    calendarNotificationRead: "calendar.notification.read";
-    pollClose: "poll.close";
-    pollCreate: "poll.create";
-    pollVote: "poll.vote";
-    "channels.channelCreate": "channel.create";
-    channelForumLayout: "channel.forum.layout";
-    channelForumTagArchive: "channel.forum.tag.archive";
-    channelForumTagCreate: "channel.forum.tag.create";
-    channelForumTagUpdate: "channel.forum.tag.update";
-    channelPostingPolicy: "channel.posting.policy";
-    channelSpeakerPolicy: "channel.speaker.policy";
-    channelThreadPolicy: "channel.thread.policy";
-    "channelVoice-textBind": "channel.voice-text.bind";
+    categoryCreate: "category.create";
+    categoryUpdate: "category.update";
+    categoryArchive: "category.archive";
+    categoryReorder: "category.reorder";
+    channelCreate: "channel.create";
+    channelRename: "channel.rename";
+    channelReorder: "channel.reorder";
+    channelPin: "channel.pin";
+    channelUnpin: "channel.unpin";
     voiceRoomPlacementCreate: "voice-room.placement.create";
     voiceRoomPlacementUpdate: "voice-room.placement.update";
+    channelArchive: "channel.archive";
     mediaRoomCreateScoped: "media.room.create.v2";
+    mediaRoomUpdate: "media.room.update";
     roleCreate: "access.role.define";
     roleUpdate: "access.role.update";
     memberRoleAssign: "access.role.assign";
@@ -1317,67 +1175,63 @@ export namespace Mosh {
     directMessageUnpin: "dm.message.unpin";
     messageForward: "message.forward";
     directMessageForward: "dm.message.forward";
+    pollCreate: "poll.create";
+    pollVote: "poll.vote";
+    pollClose: "poll.close";
+    calendarEventRsvp: "calendar.event.rsvp";
+    calendarNotificationRead: "calendar.notification.read";
     channelKindCreate: "channel.create";
+    channelPostingPolicy: "channel.posting.policy";
+    channelThreadPolicy: "channel.thread.policy";
+    channelSpeakerPolicy: "channel.speaker.policy";
     channelVoiceTextBind: "channel.voice-text.bind";
+    channelForumLayout: "channel.forum.layout";
+    channelForumTagCreate: "channel.forum.tag.create";
+    channelForumTagUpdate: "channel.forum.tag.update";
+    channelForumTagArchive: "channel.forum.tag.archive";
+    commentsThreadArchive: "comments.thread.archive";
+    commentsThreadReopen: "comments.thread.reopen";
+    commentsThreadLock: "comments.thread.lock";
+    commentsThreadUnlock: "comments.thread.unlock";
+    commentsThreadMemberAdd: "comments.thread.member.add";
+    commentsThreadMemberRemove: "comments.thread.member.remove";
+    filePublishV2: "file.publish.v2";
+    filePublishV3: "file.publish.v3";
+    fileRevisionPublishV3: "file.revision.publish.v3";
+    fileRemove: "file.remove";
+    attachmentAdd: "attachment.add";
     attachmentThirdPartyAdd: "attachment.third-party.add";
+    attachmentRemove: "attachment.remove";
+    messagePin: "message.pin";
+    messageUnpin: "message.unpin";
+    messageDelete: "message.delete";
   };
   export interface ActionRecordScopePolicy { collection: string; idField: string; scopeTypeField?: string; scopeIdField?: string; ownerField?: string; }
   export interface ActionScopePolicy { scopeType?: ScopeType; scopeId?: string; payloadScopeTypeField?: string; payloadScopeIdField?: string; record?: ActionRecordScopePolicy; minimumLevel?: string; ownerAllowed?: boolean; }
   export interface ActionAuthorizationPolicy { roles?: readonly string[]; scoped?: ActionScopePolicy; }
   export interface ActionPolicy { operationType: string; authorize?: ActionAuthorizationPolicy; }
   export interface ActionPolicies {
-    categoryArchive: { operationType: "category.archive"; authorize: { roles: ["admin"] } };
-    categoryCreate: { operationType: "category.create"; authorize: { roles: ["admin"] } };
-    categoryReorder: { operationType: "category.reorder"; authorize: { roles: ["admin"] } };
-    categoryUpdate: { operationType: "category.update"; authorize: { roles: ["admin"] } };
-    channelArchive: { operationType: "channel.archive"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "channels"; idField: "channelId"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
-    channelCreate: { operationType: "channel.create"; authorize: { roles: ["admin"] } };
-    channelPin: { operationType: "channel.pin"; authorize: { roles: ["admin"] } };
-    channelRename: { operationType: "channel.rename"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "channels"; idField: "channelId"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
-    channelReorder: { operationType: "channel.reorder"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "channels"; idField: "channelId"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
-    channelUnpin: { operationType: "channel.unpin"; authorize: { roles: ["admin"] } };
-    inviteDisable: { operationType: "invite.disable"; authorize: { roles: ["admin"] } };
-    inviteRemove: { operationType: "invite.remove"; authorize: { roles: ["admin"] } };
-    joinApprove: { operationType: "join.approve"; authorize: { roles: ["admin"] } };
-    joinDeny: { operationType: "join.deny"; authorize: { roles: ["admin"] } };
-    memberBan: { operationType: "member.ban"; authorize: { roles: ["admin"] } };
-    memberCallUpdate: { operationType: "member.call.update"; authorize: { roles: ["member"] } };
-    memberModerate: { operationType: "member.moderate"; authorize: { roles: ["admin"] } };
-    memberUnban: { operationType: "member.unban"; authorize: { roles: ["admin"] } };
-    messageDelete: { operationType: "message.delete"; authorize: { roles: ["member"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId"; ownerField: "authorId" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     messageEdit: { operationType: "message.edit"; authorize: { roles: ["member"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId"; ownerField: "authorId" }; minimumLevel: "editor"; ownerAllowed: true } } };
-    messagePin: { operationType: "message.pin"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId" }; minimumLevel: "moderator" } } };
     messageReact: { operationType: "message.react"; authorize: { roles: ["member"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId" }; minimumLevel: "editor" } } };
     messageReply: { operationType: "message.reply"; authorize: { roles: ["guest", "member"]; scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "editor" } } };
     messageSend: { operationType: "message.send"; authorize: { roles: ["guest", "member"]; scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "editor" } } };
-    messageUnpin: { operationType: "message.unpin"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId" }; minimumLevel: "moderator" } } };
-    "voice-roomPlacementCreate": { operationType: "voice-room.placement.create"; authorize: { roles: ["moderator"] } };
-    "voice-roomPlacementUpdate": { operationType: "voice-room.placement.update"; authorize: { roles: ["moderator"] } };
     commentsAdd: { operationType: "comments.add"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; record: { collection: "threads"; idField: "threadId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "editor" } } };
     commentsDelete: { operationType: "comments.delete"; authorize: { scoped: { record: { collection: "comments"; idField: "commentId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "authorId" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     commentsEdit: { operationType: "comments.edit"; authorize: { scoped: { record: { collection: "comments"; idField: "commentId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "authorId" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     commentsReact: { operationType: "comments.react"; authorize: { scoped: { record: { collection: "comments"; idField: "commentId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "editor" } } };
     commentsResolve: { operationType: "comments.resolve"; authorize: { scoped: { record: { collection: "threads"; idField: "threadId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
-    commentsThreadArchive: { operationType: "comments.thread.archive" };
     commentsThreadCreate: { operationType: "comments.thread.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    commentsThreadLock: { operationType: "comments.thread.lock" };
-    commentsThreadMemberAdd: { operationType: "comments.thread.member.add" };
-    commentsThreadMemberRemove: { operationType: "comments.thread.member.remove" };
-    commentsThreadReopen: { operationType: "comments.thread.reopen" };
-    commentsThreadUnlock: { operationType: "comments.thread.unlock" };
     presenceClear: { operationType: "presence.clear"; authorize: { roles: ["member"] } };
     presencePing: { operationType: "presence.ping"; authorize: { roles: ["member"] } };
     presenceUpdate: { operationType: "presence.update"; authorize: { roles: ["member"] } };
     mediaRoomArchive: { operationType: "media.room.archive"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaRoomCreate: { operationType: "media.room.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "moderator" } } };
-    mediaRoomCreateV2: { operationType: "media.room.create.v2"; authorize: { scoped: { payloadScopeTypeField: "parentScopeType"; payloadScopeIdField: "parentScopeId"; minimumLevel: "moderator" } } };
     mediaRoomJoin: { operationType: "media.room.join"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "editor" } } };
     mediaRoomLeave: { operationType: "media.room.leave"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "viewer" } } };
     mediaRoomMemberDeafen: { operationType: "media.room.member.deafen"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaRoomMemberKick: { operationType: "media.room.member.kick"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaRoomMemberMute: { operationType: "media.room.member.mute"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaRoomMemberSuppress: { operationType: "media.room.member.suppress"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
-    mediaRoomUpdate: { operationType: "media.room.update"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaStageClose: { operationType: "media.stage.close"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaStageOpen: { operationType: "media.stage.open"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaStageSpeakerApprove: { operationType: "media.stage.speaker.approve"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
@@ -1387,37 +1241,27 @@ export namespace Mosh {
     screenshareStop: { operationType: "screenshare.stop"; authorize: { scoped: { record: { collection: "shares"; idField: "shareId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "presenterId" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     embedAdd: { operationType: "embed.add"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
     embedRemove: { operationType: "embed.remove"; authorize: { scoped: { record: { collection: "embeds"; idField: "embedId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "addedBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
-    attachmentAdd: { operationType: "attachment.add"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    attachmentRemove: { operationType: "attachment.remove"; authorize: { scoped: { record: { collection: "attachments"; idField: "attachmentId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "addedBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     "attachmentRoom-assetAdd": { operationType: "attachment.room-asset.add"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    "attachmentThird-partyAdd": { operationType: "attachment.third-party.add"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    filePublishV2: { operationType: "file.publish.v2"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    filePublishV3: { operationType: "file.publish.v3"; authorize: { scoped: { minimumLevel: "editor" } } };
-    fileRemove: { operationType: "file.remove"; authorize: { scoped: { record: { collection: "files"; idField: "fileId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "uploadedBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
-    fileReshareRevokeV2: { operationType: "file.reshare.revoke.v2" };
-    fileReshareV2: { operationType: "file.reshare.v2" };
+    fileReshareRevokeV2: { operationType: "file.reshare.revoke.v2"; authorize: { scoped: { record: { collection: "shares"; idField: "shareId"; scopeTypeField: "targetScopeType"; scopeIdField: "targetScopeId"; ownerField: "createdBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
+    fileReshareV2: { operationType: "file.reshare.v2"; authorize: { scoped: { payloadScopeTypeField: "targetScopeType"; payloadScopeIdField: "targetScopeId"; minimumLevel: "editor" } } };
     fileRevisionPublishV2: { operationType: "file.revision.publish.v2"; authorize: { scoped: { record: { collection: "files"; idField: "fileId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "uploadedBy" }; minimumLevel: "editor"; ownerAllowed: true } } };
-    fileRevisionPublishV3: { operationType: "file.revision.publish.v3"; authorize: { scoped: { record: { collection: "files"; idField: "fileId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "uploadedBy" }; minimumLevel: "editor"; ownerAllowed: true } } };
     reactionToggle: { operationType: "reaction.toggle"; authorize: { roles: ["member"]; scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
     calendarEventCancel: { operationType: "calendar.event.cancel"; authorize: { scoped: { record: { collection: "events"; idField: "eventId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "createdBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     calendarEventCreate: { operationType: "calendar.event.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    calendarEventRsvp: { operationType: "calendar.event.rsvp"; authorize: { roles: ["member"] } };
-    calendarNotificationRead: { operationType: "calendar.notification.read"; authorize: { roles: ["member"] } };
-    pollClose: { operationType: "poll.close"; authorize: { roles: ["moderator"] } };
-    pollCreate: { operationType: "poll.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    pollVote: { operationType: "poll.vote"; authorize: { roles: ["member"] } };
-    "channels.channelCreate": { operationType: "channel.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "moderator" } } };
-    channelForumLayout: { operationType: "channel.forum.layout"; authorize: { roles: ["moderator"] } };
-    channelForumTagArchive: { operationType: "channel.forum.tag.archive"; authorize: { roles: ["moderator"] } };
-    channelForumTagCreate: { operationType: "channel.forum.tag.create"; authorize: { roles: ["moderator"] } };
-    channelForumTagUpdate: { operationType: "channel.forum.tag.update"; authorize: { roles: ["moderator"] } };
-    channelPostingPolicy: { operationType: "channel.posting.policy"; authorize: { roles: ["moderator"] } };
-    channelSpeakerPolicy: { operationType: "channel.speaker.policy"; authorize: { roles: ["moderator"] } };
-    channelThreadPolicy: { operationType: "channel.thread.policy"; authorize: { roles: ["moderator"] } };
-    "channelVoice-textBind": { operationType: "channel.voice-text.bind"; authorize: { roles: ["moderator"] } };
+    categoryCreate: { operationType: "category.create"; authorize: { roles: ["admin"] } };
+    categoryUpdate: { operationType: "category.update"; authorize: { roles: ["admin"] } };
+    categoryArchive: { operationType: "category.archive"; authorize: { roles: ["admin"] } };
+    categoryReorder: { operationType: "category.reorder"; authorize: { roles: ["admin"] } };
+    channelCreate: { operationType: "channel.create"; authorize: { roles: ["admin"] } };
+    channelRename: { operationType: "channel.rename"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "channels"; idField: "channelId"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
+    channelReorder: { operationType: "channel.reorder"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "channels"; idField: "channelId"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
+    channelPin: { operationType: "channel.pin"; authorize: { roles: ["admin"] } };
+    channelUnpin: { operationType: "channel.unpin"; authorize: { roles: ["admin"] } };
     voiceRoomPlacementCreate: { operationType: "voice-room.placement.create"; authorize: { roles: ["moderator"] } };
     voiceRoomPlacementUpdate: { operationType: "voice-room.placement.update"; authorize: { roles: ["moderator"] } };
+    channelArchive: { operationType: "channel.archive"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "channels"; idField: "channelId"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     mediaRoomCreateScoped: { operationType: "media.room.create.v2"; authorize: { scoped: { payloadScopeTypeField: "parentScopeType"; payloadScopeIdField: "parentScopeId"; minimumLevel: "moderator" } } };
+    mediaRoomUpdate: { operationType: "media.room.update"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     roleCreate: { operationType: "access.role.define"; authorize: { roles: ["admin"] } };
     roleUpdate: { operationType: "access.role.update"; authorize: { roles: ["admin"] } };
     memberRoleAssign: { operationType: "access.role.assign"; authorize: { roles: ["admin"] } };
@@ -1448,9 +1292,36 @@ export namespace Mosh {
     directMessageUnpin: { operationType: "dm.message.unpin"; authorize: { roles: ["member"] } };
     messageForward: { operationType: "message.forward"; authorize: { roles: ["member"] } };
     directMessageForward: { operationType: "dm.message.forward"; authorize: { roles: ["member"] } };
+    pollCreate: { operationType: "poll.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
+    pollVote: { operationType: "poll.vote"; authorize: { roles: ["member"] } };
+    pollClose: { operationType: "poll.close"; authorize: { roles: ["moderator"] } };
+    calendarEventRsvp: { operationType: "calendar.event.rsvp"; authorize: { roles: ["member"] } };
+    calendarNotificationRead: { operationType: "calendar.notification.read"; authorize: { roles: ["member"] } };
     channelKindCreate: { operationType: "channel.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "moderator" } } };
+    channelPostingPolicy: { operationType: "channel.posting.policy"; authorize: { roles: ["moderator"] } };
+    channelThreadPolicy: { operationType: "channel.thread.policy"; authorize: { roles: ["moderator"] } };
+    channelSpeakerPolicy: { operationType: "channel.speaker.policy"; authorize: { roles: ["moderator"] } };
     channelVoiceTextBind: { operationType: "channel.voice-text.bind"; authorize: { roles: ["moderator"] } };
+    channelForumLayout: { operationType: "channel.forum.layout"; authorize: { roles: ["moderator"] } };
+    channelForumTagCreate: { operationType: "channel.forum.tag.create"; authorize: { roles: ["moderator"] } };
+    channelForumTagUpdate: { operationType: "channel.forum.tag.update"; authorize: { roles: ["moderator"] } };
+    channelForumTagArchive: { operationType: "channel.forum.tag.archive"; authorize: { roles: ["moderator"] } };
+    commentsThreadArchive: { operationType: "comments.thread.archive" };
+    commentsThreadReopen: { operationType: "comments.thread.reopen" };
+    commentsThreadLock: { operationType: "comments.thread.lock" };
+    commentsThreadUnlock: { operationType: "comments.thread.unlock" };
+    commentsThreadMemberAdd: { operationType: "comments.thread.member.add" };
+    commentsThreadMemberRemove: { operationType: "comments.thread.member.remove" };
+    filePublishV2: { operationType: "file.publish.v2"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
+    filePublishV3: { operationType: "file.publish.v3"; authorize: { scoped: { minimumLevel: "editor" } } };
+    fileRevisionPublishV3: { operationType: "file.revision.publish.v3"; authorize: { scoped: { record: { collection: "files"; idField: "fileId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "uploadedBy" }; minimumLevel: "editor"; ownerAllowed: true } } };
+    fileRemove: { operationType: "file.remove"; authorize: { scoped: { record: { collection: "files"; idField: "fileId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "uploadedBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
+    attachmentAdd: { operationType: "attachment.add"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
     attachmentThirdPartyAdd: { operationType: "attachment.third-party.add"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
+    attachmentRemove: { operationType: "attachment.remove"; authorize: { scoped: { record: { collection: "attachments"; idField: "attachmentId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "addedBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
+    messagePin: { operationType: "message.pin"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId" }; minimumLevel: "moderator" } } };
+    messageUnpin: { operationType: "message.unpin"; authorize: { roles: ["moderator"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId" }; minimumLevel: "moderator" } } };
+    messageDelete: { operationType: "message.delete"; authorize: { roles: ["member"]; scoped: { scopeType: "channel"; record: { collection: "messages"; idField: "messageId"; scopeIdField: "channelId"; ownerField: "authorId" }; minimumLevel: "moderator"; ownerAllowed: true } } };
   }
   export type ActionPolicyName = keyof ActionPolicies;
   export type ActionPolicyFor<K extends ActionPolicyName> = ActionPolicies[K];
