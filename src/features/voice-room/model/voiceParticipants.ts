@@ -254,3 +254,16 @@ export function participantGridClass(count: number) {
   if (count >= 9) return "participant-count-many";
   return `participant-count-${Math.max(1, count)}`;
 }
+
+/** Remote participants whose audio should be heard for this room (shared by the
+ * room view and the background sink that keeps a joined room audible while the
+ * user browses text channels). */
+export function remoteRoomAudioStreams(props: VoiceRoomViewProps): Array<{ id: string; label: string; stream: MediaStream }> {
+  return roomParticipants(props)
+    .filter((participant) => !participant.isLocal && !isVoiceParticipantMuted(participant, props.mutedVoiceParticipantIds) && participant.stream && audioOn(participant) && streamHasTrack(participant.stream, "audio"))
+    .map((participant) => ({
+      id: participant.id,
+      label: `${participant.name} room audio`,
+      stream: participant.stream!
+    }));
+}

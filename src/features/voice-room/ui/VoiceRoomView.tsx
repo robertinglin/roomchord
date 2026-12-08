@@ -4,7 +4,7 @@ import { RemoteAudioSink } from "@features/voice-room/ui/RemoteAudioSink";
 import { VoiceParticipantGrid } from "@features/voice-room/ui/VoiceParticipantGrid";
 import { VoiceScreenShares, type ActiveScreenShare } from "@features/voice-room/ui/VoiceScreenShares";
 import type { VoiceRoomViewProps } from "@features/voice-room/model/types";
-import { audioOn, isVoiceParticipantMuted, roomParticipants, screenOn, screenShareStream, streamHasTrack } from "@features/voice-room/model/voiceParticipants";
+import { remoteRoomAudioStreams, roomParticipants, screenOn, screenShareStream } from "@features/voice-room/model/voiceParticipants";
 import { VoiceControlPanel } from "@shared/ui/VoiceControlPanel";
 import { Button, MenuGlyph, MicGlyph } from "@shared/ui/design";
 import { tokens } from "../../../shared/ui/theme.stylex";
@@ -114,13 +114,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
     if (share.participant.isLocal) return true;
     return !watchedShares[share.participant.id] || !share.stream;
   });
-  const remoteAudioStreams = participants
-    .filter((participant) => !participant.isLocal && !isVoiceParticipantMuted(participant, props.mutedVoiceParticipantIds) && participant.stream && audioOn(participant) && streamHasTrack(participant.stream, "audio"))
-    .map((participant) => ({
-      id: participant.id,
-      label: `${participant.name} room audio`,
-      stream: participant.stream!
-    }));
+  const remoteAudioStreams = remoteRoomAudioStreams(props);
   const stageOpen = props.room.kind === "stage" && props.room.stage?.open === true;
   const localParticipant = participants.find((participant) => participant.isLocal);
   const moderationStatus = props.voiceModeration?.error

@@ -7,6 +7,7 @@ import { useChatRuntime } from "@entities/chat/model/chatRuntime";
 import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiStore";
 import { MessageFeed, type MessageForwardStatus } from "@features/messages/ui/MessageFeed";
 import { VoiceRoomView } from "@features/voice-room/ui/VoiceRoomView";
+import { JoinedRoomAudio } from "@features/voice-room/ui/JoinedRoomAudio";
 import type { MediaRoom, RoomId, ScreenShare, ThreadId } from "@entities/chat/model/types";
 import { useIsMobile } from "@shared/ui/useIsMobile";
 import { useAttachments } from "@features/attachments/model/useAttachments";
@@ -48,6 +49,24 @@ export function ChatContent() {
   const [forwardStatus, setForwardStatus] = useState<MessageForwardStatus>();
   const [forumChannel, setForumChannel] = useState<Mosh.ChannelKind | undefined>();
   const isMobile = useIsMobile();
+  // Keep the joined voice room audible when its view is not on screen (text
+  // channel open, or browsing a different voice room).
+  const joinedMediaRoom = view.joinedRoomId ? (view.visibleRooms || []).find((item) => item.id === view.joinedRoomId) : undefined;
+  const joinedRoomAudio = joinedMediaRoom ? (
+    <JoinedRoomAudio
+      actorId={live.actor.memberId}
+      actorName={view.actorName}
+      actorAvatar={avatarForActor(live.actor)}
+      joinedRoomId={view.joinedRoomId}
+      localMedia={localMediaSettings}
+      mediaDeviceController={mediaDevices}
+      mutedVoiceParticipantIds={mutedVoiceParticipantIds}
+      room={joinedMediaRoom}
+      sfu={media.sfu}
+      voicePreferences={heldMediaRoomIds[joinedMediaRoom.id] ? { ...view.effectiveVoicePreferences, muted: true, deafened: true } : view.effectiveVoicePreferences}
+      voiceTokens={media.voiceTokens}
+    />
+  ) : null;
   const history = useRoomHistory(live, view.showingDm ? view.currentThreadId : view.currentChannelId, view.showingDm ? "direct.thread" : "channel");
   const unreadTopic = view.showingDm && view.currentThreadId
     ? directThreadReadTopic(view.currentThreadId)
@@ -214,6 +233,8 @@ export function ChatContent() {
     }
 
     return (
+      <>
+      {joinedMediaRoom && joinedMediaRoom.id !== room.id ? joinedRoomAudio : null}
       <VoiceRoomView
         actorId={live.actor.memberId}
         actorName={view.actorName}
@@ -249,6 +270,7 @@ export function ChatContent() {
         onStopWatchingScreenShare={media.stopWatchingScreenShare}
         onWatchScreenShare={media.watchScreenShare}
       />
+      </>
     );
   }
 
@@ -284,6 +306,7 @@ export function ChatContent() {
 
   return (
     <div style={{ position: "relative", display: "grid", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
+      {joinedRoomAudio}
       <MessageFeed
       title={view.feedTitle}
       subtitle={view.feedSubtitle}
