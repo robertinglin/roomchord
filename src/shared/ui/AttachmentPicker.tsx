@@ -289,8 +289,8 @@ export function AttachmentPicker({
 
   return (
     <span className="attachment-picker" ref={pickerRef}>
-      <input ref={uploadInput} type="file" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload?.(file); event.target.value = ""; }} />
-      <input ref={driveInput} type="file" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) onShareDrive?.(file); event.target.value = ""; }} />
+      <input ref={uploadInput} type="file" multiple hidden onChange={(event) => { for (const file of Array.from(event.target.files || [])) onUpload?.(file); event.target.value = ""; }} />
+      <input ref={driveInput} type="file" multiple hidden onChange={(event) => { for (const file of Array.from(event.target.files || [])) onShareDrive?.(file); event.target.value = ""; }} />
       <Button
         aria-expanded={menuOpen}
         aria-haspopup="menu"

@@ -1,4 +1,4 @@
-import { messageAnchorId } from "@entities/chat/model/messageLinks";
+import { messageAnchorId, requestMessageNavigation } from "@entities/chat/model/messageLinks";
 import type { Message } from "@entities/chat/model/types";
 
 export function authorName(message: Message, memberNamesById: Record<string, string>) {
@@ -20,7 +20,8 @@ export function previewText(body: string) {
   return normalized.length > 160 ? `${normalized.slice(0, 157)}...` : normalized;
 }
 
-export function focusMessage(messageId: string) {
+export function focusMessage(messageId: string, location?: { channelId?: string; directThreadId?: string; threadId?: string }) {
+  requestMessageNavigation(messageId, location);
   window.requestAnimationFrame(() => {
     const target = document.getElementById(messageAnchorId(messageId));
     target?.scrollIntoView?.({ block: "center" });

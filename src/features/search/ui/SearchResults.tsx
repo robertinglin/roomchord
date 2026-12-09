@@ -1,21 +1,35 @@
 import React, { useState } from "react";
 import { dateInputValue, epochMillisForDateInput, type SearchFilters, type SearchScope } from "@features/search/model/search";
 import type { RoomSearchState } from "@features/search/model/useRoomSearch";
+import type { ConversationNavigationTarget } from "@shared/model/conversationNavigation";
+
+export type SearchResultTarget = ConversationNavigationTarget;
 
 function resultLabel(record: Record<string, unknown>, fallback: string) {
-  for (const key of ["body", "text", "title", "name"]) {
+  for (const key of ["body", "text", "title", "fileName", "displayName", "name"]) {
     if (typeof record[key] === "string" && record[key]) return record[key] as string;
   }
   return fallback;
 }
 
 function resultItems(state: NonNullable<RoomSearchState["result"]>) {
-  if (state.records?.length) return state.records.map((record, index) => resultLabel(record, `Encrypted result ${index + 1}`));
+  if (state.records?.length) return state.records.map((record, index) => {
+    const match = state.matches.find((item) => [record.id, record.operationId, record.eventId, record.ledgerId, record.snowflakeId].includes(item.targetOperationId || item.eventId));
+    const searchScope = record.searchScope as SearchResultTarget["scope"];
+    const kind = typeof record.entityType === "string" && ["file", "attachment", "member", "channel", "thread"].includes(record.entityType) ? record.entityType as SearchResultTarget["kind"]
+      : typeof record.fileId === "string" ? "file" : typeof record.assetId === "string" ? "attachment" : "message";
+    const scope = searchScope && ["channel", "thread", "direct.thread"].includes(searchScope.scopeType) ? searchScope : match?.scope
+      || (typeof record.scopeType === "string" && typeof record.scopeId === "string" && kind !== "message" ? { scopeType: record.scopeType, scopeId: record.scopeId } as SearchResultTarget["scope"]
+      : typeof record.channelId === "string" ? { scopeType: "channel" as const, scopeId: record.channelId }
+      : typeof record.threadId === "string" ? { scopeType: (record.scopeType ? "thread" : "direct.thread") as "thread" | "direct.thread", scopeId: record.threadId } : undefined);
+    return { label: resultLabel(record, `Encrypted result ${index + 1}`), target: { record, scope, kind,
+      ...(kind === "message" ? { messageId: typeof record.id === "string" ? record.id : match?.targetOperationId || match?.eventId } : {}), cursor: match?.hlc } satisfies SearchResultTarget };
+  });
   if (state.matches.length) return state.matches.map((match, index) => {
     const scope = match.scope ? ` · ${match.scope.scopeType}:${match.scope.scopeId}` : "";
-    return `Encrypted match ${index + 1}${scope}`;
+    return { label: `Encrypted match ${index + 1}${scope}`, target: { scope: match.scope, messageId: match.targetOperationId || match.eventId, cursor: match.hlc } satisfies SearchResultTarget };
   });
-  return state.events.map((event, index) => `Encrypted event ${event.id || index + 1}`);
+  return state.events.map((event, index) => ({ label: `Encrypted event ${event.id || index + 1}`, target: { messageId: event.id } as SearchResultTarget }));
 }
 
 function visibleSearchError(error: string) {
@@ -29,12 +43,14 @@ export function SearchResults({
   state,
   onScopeChange,
   onFiltersChange,
+  onOpenResult,
   memberNamesById = {}
 }: {
   filters: SearchFilters;
   state?: RoomSearchState;
   onScopeChange?: (scope: SearchScope) => void;
   onFiltersChange?: (patch: Partial<SearchFilters>) => void;
+  onOpenResult?: (target: SearchResultTarget) => void;
   memberNamesById?: Record<string, string>;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -116,11 +132,16 @@ export function SearchResults({
           <p className="search-empty">{state.result.total} encrypted result{state.result.total === 1 ? "" : "s"}</p>
           {resultItems(state.result).length ? (
             <ol className="search-result-list">
-              {resultItems(state.result).map((label, index) => (
-                <li key={`${label}:${index}`}>{label}</li>
+              {resultItems(state.result).map(({ label, target }, index) => (
+                <li key={`${target.messageId || label}:${index}`}><button type="button" onClick={() => onOpenResult?.(target)} disabled={!onOpenResult} style={{ textAlign: "left", width: "100%", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{label}</button></li>
               ))}
             </ol>
           ) : <p className="search-empty">No matching results.</p>}
+          <nav aria-label="Search result pages">
+            <button type="button" disabled={!filters.offset} onClick={() => onFiltersChange?.({ offset: Math.max(0, (filters.offset || 0) - (filters.limit || 25)) })}>Previous results</button>
+            <span>Page {Math.floor((filters.offset || 0) / (filters.limit || 25)) + 1}</span>
+            <button type="button" disabled={(filters.offset || 0) + (filters.limit || 25) >= state.result.total} onClick={() => onFiltersChange?.({ offset: (filters.offset || 0) + (filters.limit || 25) })}>Next results</button>
+          </nav>
         </div>
       ) : null}
     </section>

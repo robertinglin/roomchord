@@ -14,8 +14,8 @@ import {
 import type { MessageForwardTarget } from "@entities/chat/model/messageForwardingTypes";
 
 export type LinkedMessageLocation =
-  | { messageId: string; view: "channel"; channelId: string }
-  | { messageId: string; view: "dm"; threadId: string };
+  | { messageId: string; view: "channel"; channelId: string; commentThreadId?: string }
+  | { messageId: string; view: "dm"; threadId: string; commentThreadId?: string };
 
 export function currentHash() {
   return typeof window === "undefined" ? "" : window.location.hash;
@@ -37,14 +37,17 @@ export function messageEmbeds(body: string): MarkdownEmbed[] {
 export function linkedMessageLocation(state: ChatState, hash: string, messageIdFromHash: (hash: string) => string | undefined): LinkedMessageLocation | undefined {
   const messageId = messageIdFromHash(hash);
   if (!messageId) return undefined;
-  const channelMessage = state.messages?.[messageId as MessageId];
+  const channelMessage = state.messages?.[messageId as MessageId] || Object.values(state.messages || {}).find((record) => [record.id, (record as any).operationId, (record as any).ledgerId, (record as any).eventId, (record as any).snowflakeId].includes(messageId));
   if (channelMessage?.channelId && !channelMessage.deletedAt) {
-    return { messageId, view: "channel", channelId: channelMessage.channelId };
+    return { messageId: String(channelMessage.id), view: "channel", channelId: channelMessage.channelId };
   }
-  const directMessage = state.directMessages?.[messageId as MessageId];
+  const directMessage = state.directMessages?.[messageId as MessageId] || Object.values(state.directMessages || {}).find((record) => [record.id, (record as any).operationId, (record as any).ledgerId, (record as any).eventId, (record as any).snowflakeId].includes(messageId));
   if (directMessage?.threadId && !directMessage.deletedAt && isCoreDirectMessage(directMessage)) {
-    return { messageId, view: "dm", threadId: directMessage.threadId };
+    return { messageId: String(directMessage.id), view: "dm", threadId: directMessage.threadId };
   }
+  const comment = Object.values(state.comments || {}).find((entry) => [entry.id, (entry as any).operationId, (entry as any).ledgerId, (entry as any).eventId].includes(messageId) && !entry.deletedAt);
+  if (comment?.scopeType === "channel" && comment.scopeId) return { messageId: String(comment.id), view: "channel", channelId: comment.scopeId, commentThreadId: comment.threadId };
+  if (comment?.scopeType === "direct.thread" && comment.scopeId) return { messageId: String(comment.id), view: "dm", threadId: comment.scopeId, commentThreadId: comment.threadId };
   return undefined;
 }
 

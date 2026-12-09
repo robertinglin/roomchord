@@ -39,6 +39,8 @@ type ChatUiValues = {
   mutedVoiceParticipantIds: Record<string, boolean>;
   pendingComposerText?: PendingComposerText;
   pendingScrollMessageId?: string;
+  navigationError?: string;
+  pendingCommentThreadId?: string;
   readAtByThread: Record<string, number>;
   recentVoiceJoin?: RecentVoiceJoin;
   routedHash: string;
@@ -86,6 +88,8 @@ export type ChatUiActions = {
   setMemberNickname(memberId: string, nickname: string | null): void;
   setMemberNote(memberId: string, note: string | null): void;
   setPendingScrollMessageId(messageId?: string): void;
+  setNavigationError(error?: string): void;
+  setPendingCommentThreadId(threadId?: string): void;
   setSelectedMediaRoomId(roomId?: string): void;
   setVoiceSettingsOpen(open: boolean): void;
   showDirectThread(threadId: string): void;
@@ -235,13 +239,13 @@ export function createChatUiStore(input: ChatUiStoreInput): ChatUiStore {
       },
       openLinkedMessage(location, hash) {
         set((state) => {
-          if (state.routedHash === hash) return {};
           const next: Partial<ChatUiValues> = {
             pendingScrollMessageId: location.messageId,
             routedHash: hash
           };
           if (location.view === "channel") {
             next.activeChannelId = location.channelId;
+            next.pendingCommentThreadId = location.commentThreadId;
             next.activeView = "channel";
             return next;
           }
@@ -249,11 +253,14 @@ export function createChatUiStore(input: ChatUiStoreInput): ChatUiStore {
           delete closedDirectThreads[location.threadId];
           saveClosedDirectThreads(state.storageKeys.closedDirectThreads, closedDirectThreads);
           next.activeThreadId = location.threadId;
+          next.pendingCommentThreadId = location.commentThreadId;
           next.activeView = "dm";
           next.closedDirectThreads = closedDirectThreads;
           return next;
         });
       },
+      setNavigationError(error) { set({ navigationError: error }); },
+      setPendingCommentThreadId(threadId) { set({ pendingCommentThreadId: threadId }); },
       openManageDialog(tab = "overview", targetId) {
         set({ manageDialog: {
           tab,

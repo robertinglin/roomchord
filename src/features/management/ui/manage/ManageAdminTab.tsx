@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import type { ManagementSnapshot } from "@mtngg/sdk/browser/management";
+import type { ManagementSnapshot, RoomAdmissionPolicy } from "@mtngg/sdk/browser/management";
 import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, ManagementRole, MemberModerationStatus, ModerationAuditEntry, ModerationReport } from "@mtngg/sdk/browser";
 import { joinRequestsForState, memberModerationFor, publicInvitesForState } from "@entities/chat/model/state";
 import { memberOptions } from "@entities/chat/model/roles";
 import { SafetyControls } from "@features/management/ui/manage/SafetyControls";
+import { AdmissionControls } from "@features/management/ui/manage/AdmissionControls";
 import { AutoModControls } from "@features/management/ui/manage/AutoModControls";
 import type { Actor, ChatState, MemberModeration } from "@entities/chat/model/types";
 import type { InviteInput } from "@entities/chat/model/managementTypes";
@@ -26,9 +27,11 @@ type Props = {
   actor: Actor;
   canManageMembers: boolean;
   managementSnapshot?: ManagementSnapshot;
+  onUpdateAdmissionPolicy?: (policy: RoomAdmissionPolicy) => Promise<unknown>;
   state: ChatState;
   onApproveJoinRequest: (requestId: string) => void;
-  onBanMember: (memberId: string) => void;
+  onBanMember: (memberId: string, reason?: string) => void | Promise<void>;
+  onKickMember?: (memberId: string, reason?: string) => void | Promise<void>;
   onDenyJoinRequest: (requestId: string) => void;
   onDisableInvite: (inviteId: string) => void;
   onModerateMember: (memberId: string, input: { chatDisabled?: boolean; nameLocked?: boolean }) => void;
@@ -48,6 +51,7 @@ type Props = {
   onPublishRules?: (text: string, version: number, required?: boolean, reason?: string) => Promise<void>;
   onAcceptRules?: (version?: number) => Promise<void>;
   onReportInbox?: () => Promise<ModerationReport[]>;
+  onOpenReportContext?: (report: ModerationReport, reference?: string) => void;
   onResolveReport?: (reportId: string, status: "resolved" | "dismissed", reason?: string) => Promise<void>;
   onAuditQuery?: () => Promise<ModerationAuditEntry[]>;
   onActiveAutoMod?: () => Promise<AutoModPolicy | undefined>;
@@ -86,9 +90,11 @@ export function ManageAdminTab({
   actor,
   canManageMembers,
   managementSnapshot,
+  onUpdateAdmissionPolicy,
   state,
   onApproveJoinRequest,
   onBanMember,
+  onKickMember,
   onDenyJoinRequest,
   onDisableInvite,
   onModerateMember,
@@ -108,6 +114,7 @@ export function ManageAdminTab({
   onPublishRules,
   onAcceptRules,
   onReportInbox,
+  onOpenReportContext,
   onResolveReport,
   onAuditQuery,
   onActiveAutoMod,
@@ -117,6 +124,14 @@ export function ManageAdminTab({
   onQuarantineAutoMod,
   onEvaluateAutoMod,
 }: Props) {
+  const [moderationError, setModerationError] = useState("");
+  const [moderationReason, setModerationReason] = useState("");
+  const [moderatingId, setModeratingId] = useState<string>();
+  async function memberAction(memberId: string, action: () => void | Promise<void>) {
+    setModeratingId(memberId); setModerationError("");
+    try { await action(); } catch (error) { setModerationError(error instanceof Error ? error.message : "The action did not complete."); }
+    finally { setModeratingId(undefined); }
+  }
   const [inviteRoleId, setInviteRoleId] = useState("member");
   const [inviteName, setInviteName] = useState("");
   const [inviteExpiry, setInviteExpiry] = useState("7");
@@ -176,7 +191,8 @@ export function ManageAdminTab({
           <div {...stylex.props(panel.bodyFlush)}>
             <div {...stylex.props(layout.rowStack)}>
               {members.map((member) => {
-                const self = member.isCurrent;
+                const rank: Record<string, number> = { guest: 0, member: 1, moderator: 2, admin: 3, owner: 4 };
+                const self = member.isCurrent || (rank[member.role || "member"] ?? 0) >= (rank[actor.role] ?? 0) || moderatingId === member.id;
                 const muted = Boolean(member.moderation?.chatDisabled);
                 const locked = Boolean(member.moderation?.nameLocked);
                 const banned = Boolean(member.moderation?.bannedAt);
@@ -193,10 +209,11 @@ export function ManageAdminTab({
                       <button data-testid="member-toggle-profile-lock" type="button" title={self ? "You cannot moderate your own account." : banned ? "Unban this member before changing profile access." : undefined} disabled={!canManageMembers || self || banned} onClick={() => onModerateMember(member.id, { nameLocked: !locked })} {...stylex.props(button.btn, button.secondary, button.sm)}>
                         {locked ? "Unlock profile" : "Lock profile"}
                       </button>
+                      {!banned && onKickMember ? <button type="button" disabled={!canManageMembers || self} onClick={() => { void memberAction(member.id, () => onKickMember(member.id, moderationReason.trim() || undefined)); }} {...stylex.props(button.btn, button.danger, button.sm)}>Kick</button> : null}
                       {banned ? (
-                        <button data-testid="member-unban" type="button" title={self ? "You cannot moderate your own account." : undefined} disabled={!canManageMembers || self} onClick={() => onUnbanMember(member.id)} {...stylex.props(button.btn, button.secondary, button.sm)}>Unban</button>
+                        <button data-testid="member-unban" type="button" title={self ? "You cannot moderate your own account." : undefined} disabled={!canManageMembers || self} onClick={() => { void memberAction(member.id, () => onUnbanMember(member.id)); }} {...stylex.props(button.btn, button.secondary, button.sm)}>Unban</button>
                       ) : (
-                        <button data-testid="member-ban" type="button" title={self ? "You cannot moderate your own account." : "Removes this member from the room."} disabled={!canManageMembers || self} onClick={() => onBanMember(member.id)} {...stylex.props(button.btn, button.danger, button.sm)}>Ban</button>
+                        <button data-testid="member-ban" type="button" title={self ? "You cannot moderate your own account." : "Removes this member and prevents this identity from joining again."} disabled={!canManageMembers || self} onClick={() => { void memberAction(member.id, () => onBanMember(member.id, moderationReason.trim() || undefined)); }} {...stylex.props(button.btn, button.danger, button.sm)}>Ban</button>
                       )}
                     </span>
                   </article>
@@ -229,11 +246,18 @@ export function ManageAdminTab({
         onPublishRules={onPublishRules}
         onAcceptRules={onAcceptRules}
         onReportInbox={onReportInbox}
+                onOpenReportContext={onOpenReportContext}
         onResolveReport={onResolveReport}
         onAuditQuery={onAuditQuery}
       />
 
+      <AdmissionControls policy={managementSnapshot?.admissionPolicy} onUpdate={onUpdateAdmissionPolicy} />
       <AutoModControls
+        heldMessages={Object.entries((state as any).moderation?.automod?.quarantinedMessages || {}).filter(([, value]: [string, any]) => !value.reviewed).map(([id, value]: [string, any]) => ({ id,
+          memberId: value.operation?.actor?.memberId || value.record?.value?.createdBy || value.record?.value?.authorId || "Unknown member",
+          scopeId: value.operation?.payload?.channelId || value.operation?.payload?.scopeId || value.record?.value?.channelId || value.record?.value?.scopeId,
+          body: String(value.operation?.payload?.body || value.operation?.payload?.text || value.record?.value?.body || value.record?.value?.text || "").slice(0, 2000),
+          createdAt: Number(value.createdAt), revision: Number((state as any).moderation?.automod?.overrides?.[id]?.revision || 0) + 1 }))}
         canModerate={canModerateSafety}
         onActive={onActiveAutoMod}
         onPublish={onPublishAutoMod}

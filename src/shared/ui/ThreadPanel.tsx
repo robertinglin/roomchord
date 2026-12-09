@@ -26,7 +26,10 @@ export function ThreadPanel({
   onNotificationModeChange,
   onAddMember,
   onRemoveMember,
-  onOpenSource
+  onOpenSource,
+  renderComment,
+  renderComposer,
+  renderNavigation
 }: {
   thread: CommentThread;
   comments: ThreadComment[];
@@ -37,7 +40,7 @@ export function ThreadPanel({
   notificationMode?: NotificationMode;
   notificationSummary?: string;
   onAddComment: (body: string) => void;
-  onResolve: (resolved: boolean) => void;
+  onResolve?: (resolved: boolean) => void;
   onClose: () => void;
   onArchive?: () => void;
   onReopen?: () => void;
@@ -50,6 +53,9 @@ export function ThreadPanel({
   onAddMember?: (memberId: string) => void;
   onRemoveMember?: (memberId: string) => void;
   onOpenSource?: () => void;
+  renderComment?: (comment: ThreadComment) => React.ReactNode;
+  renderComposer?: () => React.ReactNode;
+  renderNavigation?: () => React.ReactNode;
 }) {
   const [body, setBody] = useState("");
   const [memberId, setMemberId] = useState("");
@@ -85,7 +91,7 @@ export function ThreadPanel({
           </div>
           <div className="thread-panel-actions">
             {thread.source && onOpenSource ? <button type="button" onClick={onOpenSource}>Open source message</button> : null}
-            {!archived && !locked ? <button type="button" onClick={() => onResolve(!thread.resolved)}>{thread.resolved ? "Reopen" : "Resolve"}</button> : null}
+            {!archived && !locked && onResolve ? <button type="button" onClick={() => onResolve(!thread.resolved)}>{thread.resolved ? "Reopen" : "Resolve"}</button> : null}
             {archived ? (onReopen ? <button type="button" onClick={onReopen}>Reopen thread</button> : null) : (onArchive ? <button type="button" onClick={onArchive}>Archive thread</button> : null)}
             {locked ? (onUnlock ? <button type="button" onClick={onUnlock}>Unlock thread</button> : null) : (!archived && onLock ? <button type="button" onClick={onLock}>Lock thread</button> : null)}
             {currentUserId && (followed ? (onUnfollow ? <button type="button" onClick={onUnfollow}>Unfollow</button> : null) : (onFollow ? <button type="button" onClick={onFollow}>Follow</button> : null))}
@@ -110,9 +116,11 @@ export function ThreadPanel({
           ) : null}
         </section>
       ) : null}
+      {renderNavigation?.()}
       <div className="thread-panel-comments">
         {comments.length === 0 ? <p className="thread-empty">No replies yet.</p> : null}
         {comments.map((comment) => (
+          renderComment ? <React.Fragment key={comment.id}>{renderComment(comment)}</React.Fragment> :
           <article key={comment.id} className="thread-comment">
             <strong>{memberNamesById[comment.authorId] || comment.authorName || comment.authorId}</strong>
             {comment.authorId === currentUserId ? <small>You</small> : null}
@@ -122,7 +130,7 @@ export function ThreadPanel({
       </div>
       {archived ? <p role="status">This thread is archived.</p> : null}
       {locked ? <p role="status">This thread is locked.</p> : null}
-      {!thread.resolved && !archived && !locked ? (
+      {!thread.resolved && !archived && !locked ? renderComposer ? renderComposer() : (
         <form className="thread-composer" onSubmit={submit}>
           <input aria-label="Thread reply" value={body} onChange={(event) => setBody(event.target.value)} placeholder="Reply in thread" />
           <button type="submit" disabled={!body.trim()}>Send</button>

@@ -1,5 +1,5 @@
-import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useChatSyncEffects } from "./useChatSyncEffects";
 
 function uiActions() {
@@ -10,6 +10,7 @@ function uiActions() {
     clearDraftDirectThread: vi.fn(),
     setActiveThreadId: vi.fn(),
     clearRoutedHash: vi.fn(),
+    setNavigationError: vi.fn(),
     openLinkedMessage: vi.fn(),
     setPendingScrollMessageId: vi.fn(),
     refreshRecentVoiceJoin: vi.fn(),
@@ -33,18 +34,13 @@ function syncInput(options: Record<string, unknown> = {}) {
 }
 
 describe("visible chat read cursors", () => {
-  it("uses the app read-tag operation for a visible channel", () => {
+  it("does not consume channel activity merely because the channel is selected", () => {
     const input = syncInput();
     renderHook(() => useChatSyncEffects(input));
-    expect(input.live.dispatch).toHaveBeenCalledWith("read.tag.set", expect.objectContaining({
-      scopeType: "channel",
-      scopeId: "general",
-      messageId: "channel-message",
-      operationId: "channel-message"
-    }));
+    expect(input.live.dispatch).not.toHaveBeenCalled();
   });
 
-  it("uses the app read-tag operation for a visible direct thread", () => {
+  it("does not consume direct activity merely because the thread is selected", () => {
     const input = syncInput({
       currentChannelId: undefined,
       currentThreadId: "thread-1",
@@ -60,11 +56,32 @@ describe("visible chat read cursors", () => {
       }
     });
     renderHook(() => useChatSyncEffects(input));
-    expect(input.live.dispatch).toHaveBeenCalledWith("read.tag.set", expect.objectContaining({
-      scopeType: "direct.thread",
-      scopeId: "thread-1",
-      messageId: "direct-message",
-      operationId: "direct-message"
-    }));
+    expect(input.live.dispatch).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("old and repeated message links", () => {
+  afterEach(() => window.history.replaceState({}, "", "/"));
+  it("recovers before routing and handles another click on the identical canonical hash", async () => {
+    const hash = "#/room/r?messageId=old&notifyChannel=general";
+    window.history.replaceState({}, "", hash);
+    const state = { messages: {}, directMessages: {}, comments: {}, channels: [{ id: "general" }], rooms: [] };
+    const history = vi.fn().mockResolvedValue({ records: [{ id: "old", channelId: "general", body: "restored" }], events: [], total: 1 });
+    const input = syncInput({ state, live: { state, loadRoomHistory: history, actor: { memberId: "alice" } } });
+    const { unmount } = renderHook(() => useChatSyncEffects(input));
+    await waitFor(() => expect(input.ui.openLinkedMessage).toHaveBeenCalledTimes(1));
+    expect(history).toHaveBeenCalledWith(expect.objectContaining({ messageId: "old", scope: { scopeType: "channel", scopeId: "general" } }));
+    act(() => window.dispatchEvent(new CustomEvent("mosh:message-navigation", { detail: { hash } })));
+    await waitFor(() => expect(input.ui.openLinkedMessage).toHaveBeenCalledTimes(2));
+    expect(window.location.hash).toContain("notifyChannel=general"); unmount();
+  });
+  it("reports deleted saved-room activity targets instead of leaving a permanent pending scroll", async () => {
+    const state = { messages: {}, directMessages: {}, comments: {}, rooms: [] };
+    const input = syncInput({ state, live: { state, appContext: { view: "dm", threadId: "group-2", messageId: "removed" },
+      loadRoomHistory: vi.fn().mockRejectedValue(new Error("This message has been deleted.")), actor: { memberId: "alice" } } });
+    renderHook(() => useChatSyncEffects(input));
+    await waitFor(() => expect(input.ui.setNavigationError).toHaveBeenCalledWith("This message has been deleted."));
+    expect(input.ui.openLinkedMessage).not.toHaveBeenCalled(); expect(input.ui.setPendingScrollMessageId).toHaveBeenCalledWith(undefined);
   });
 });

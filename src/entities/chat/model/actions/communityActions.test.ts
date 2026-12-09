@@ -66,7 +66,10 @@ describe("Matterhorn calendar community actions", () => {
     await handlers.createChannelKind({ scopeType: "room", scopeId: "room-1", name: "General" });
 
     expect(dispatch).toHaveBeenNthCalledWith(1, "pollCreate", expect.objectContaining({ kind: "single", expiresAt: undefined }));
-    expect(dispatch).toHaveBeenNthCalledWith(2, "channelKindCreate", expect.objectContaining({ kind: "text" }));
+    const [, primary, parent, kind] = dispatch.mock.calls;
+    expect(primary).toEqual(["channelCreate", expect.objectContaining({ name: "General", categoryId: "general" })]);
+    expect(parent).toEqual(["scopeParentSet", expect.objectContaining({ scopeId: primary[1].channelId, parentScopeId: "general" })]);
+    expect(kind).toEqual(["channelKindCreate", expect.objectContaining({ channelId: primary[1].channelId, scopeType: "channel", scopeId: primary[1].channelId, kind: "text" })]);
   });
 
   it("dispatches channel kind and policy operations", async () => {
@@ -77,11 +80,11 @@ describe("Matterhorn calendar community actions", () => {
     await handlers.setChannelSpeakerPolicy("channel-1", "moderators");
     await handlers.bindVoiceTextChannel("channel-1", "voice-1");
 
-    expect(dispatch).toHaveBeenNthCalledWith(1, "channelKindCreate", expect.objectContaining({ kind: "announcement" }));
-    expect(dispatch).toHaveBeenNthCalledWith(2, "channelPostingPolicy", { channelId: "channel-1", policy: "moderators" });
-    expect(dispatch).toHaveBeenNthCalledWith(3, "channelThreadPolicy", { channelId: "channel-1", policy: "members" });
-    expect(dispatch).toHaveBeenNthCalledWith(4, "channelSpeakerPolicy", { channelId: "channel-1", policy: "moderators" });
-    expect(dispatch).toHaveBeenNthCalledWith(5, "channelVoiceTextBind", { channelId: "channel-1", mediaRoomId: "voice-1" });
+    expect(dispatch).toHaveBeenNthCalledWith(3, "channelKindCreate", expect.objectContaining({ kind: "announcement", channelId: dispatch.mock.calls[0][1].channelId }));
+    expect(dispatch).toHaveBeenNthCalledWith(4, "channelPostingPolicy", { channelId: "channel-1", policy: "moderators" });
+    expect(dispatch).toHaveBeenNthCalledWith(5, "channelThreadPolicy", { channelId: "channel-1", policy: "members" });
+    expect(dispatch).toHaveBeenNthCalledWith(6, "channelSpeakerPolicy", { channelId: "channel-1", policy: "moderators" });
+    expect(dispatch).toHaveBeenNthCalledWith(7, "channelVoiceTextBind", { channelId: "channel-1", mediaRoomId: "voice-1" });
   });
 
   it("dispatches authoritative forum layout and tag operations", async () => {

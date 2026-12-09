@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { displayName } from "@mtngg/sdk/browser/displayName";
-import { channelReadTopic, roleRank, unreadCountsByTopic, type ReadTopic, type TopicReadCursor, type TopicReadableItem } from "@mtngg/sdk/browser";
+import { channelReadTopic, directThreadReadTopic, roleRank, unreadCountsByTopic, type ReadTopic, type TopicReadCursor, type TopicReadableItem } from "@mtngg/sdk/browser";
 import type { MessageForwardTarget } from "@entities/chat/model/messageForwardingTypes";
 import type { ActiveView } from "@entities/chat/model/chatUiStore";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import type { RecentVoiceJoin } from "@entities/chat/model/localVoiceReconnect";
-import { canEditRoom, canViewRoom, assignedRoleIds } from "@entities/chat/model/roles";
+import { canEditRoom, canViewRoom, assignedRoleIds, delegatedAssignableRoleIds } from "@entities/chat/model/roles";
 import { channelThreads, latestDirectMessageTime, memberChatDisabled } from "@entities/chat/model/state";
 import { directCallMatchesThread, directCallThreadForMembers } from "@entities/chat/model/directCallThreads";
 import type { ChatMediaRooms } from "@entities/chat/model/useChatMediaRooms";
@@ -24,6 +24,7 @@ import type { Mosh} from "../../../../types";
 export type ChatViewDataInput = {
   activeChannelId?: string;
   activeDirectCallMemberIds?: string[];
+  activeDirectCallThreadId?: string;
   activeThreadId?: string;
   activeView: ActiveView;
   closedDirectThreads: Record<string, number>;
@@ -92,11 +93,11 @@ export function useChatViewData(input: ChatViewDataInput) {
       if (!hasRealThread) visible.push(input.draftDirectThread);
     }
     const activeCallThread = directCallThreadForMembers(live.actor.memberId, input.activeDirectCallMemberIds || []);
-    if (activeCallThread && !visible.some((thread) => directCallMatchesThread(thread, live.actor.memberId, activeCallThread.userIds || []))) {
+    if (activeCallThread && !visible.some((thread) => thread.id === input.activeDirectCallThreadId) && !visible.some((thread) => directCallMatchesThread(thread, live.actor.memberId, activeCallThread.userIds || []))) {
       visible.push(activeCallThread);
     }
     return visible;
-  }, [actorCanReceiveDirectMessages, directGroups, input.activeDirectCallMemberIds, input.closedDirectThreads, input.draftDirectThread, live.actor.memberId, state]);
+  }, [actorCanReceiveDirectMessages, directGroups, input.activeDirectCallMemberIds, input.activeDirectCallThreadId, input.closedDirectThreads, input.draftDirectThread, live.actor.memberId, state]);
   const memberNamesById = useMemo(() => memberNamesForState(state, live.actor, input.memberPreferences), [input.memberPreferences, live.actor, state.members, state.presence]);
   const memberAvatarsById = useMemo(() => memberAvatarsForState(state, live.actor), [live.actor, state.members, state.presence]);
   const topicUnreadCounts = useMemo(() => {
@@ -113,16 +114,22 @@ export function useChatViewData(input: ChatViewDataInput) {
     return unreadCountsByTopic(items, (topic) => readTags[topic] || live.notifications?.getReadCursor(topic), { currentUserId: live.actor.memberId });
   }, [live.actor.memberId, live.notifications, state.members, state.messages]);
   const unreadCounts = useMemo(() => Object.fromEntries(directGroups.map((group) => {
-    const ignored = (group.thread.userIds || []).some((memberId) => memberId !== live.actor.memberId && input.memberPreferences[memberId]?.ignored);
-    if (ignored) return [group.thread.id, 0];
-    const readAt = Number(input.readAtByThread[group.thread.id] || 0);
-    if (readAt <= 0) return [group.thread.id, group.unreadCount || 0];
+    const topic = directThreadReadTopic(group.thread.id);
+    const personalCursor = live.notifications?.getReadCursor(topic);
+    const readTag = state.members?.[live.actor.memberId]?.readTags?.[topic];
+    const readAt = Math.max(Number(input.readAtByThread[group.thread.id] || 0), Number(personalCursor?.createdAt || 0));
+    const readId = readTag?.messageId || readTag?.operationId || personalCursor?.operationId;
+    const readMessage = readId ? group.messages.find((message) => message.id === readId) : undefined;
+    const cursorAt = Math.max(readAt, Number(readMessage?.createdAt || 0));
+    if (cursorAt <= 0 && !group.messages.some((message) => input.memberPreferences[message.authorId]?.ignored || input.memberPreferences[message.authorId]?.blocked)) return [group.thread.id, group.unreadCount || 0];
     const unread = group.messages.filter((message) =>
       message.authorId !== live.actor.memberId
-      && Number(message.createdAt || 0) > readAt
+      && !message.deletedAt
+      && !input.memberPreferences[message.authorId]?.ignored && !input.memberPreferences[message.authorId]?.blocked
+      && (Number(message.createdAt || 0) > cursorAt || Number(message.createdAt || 0) === cursorAt && Boolean(readId) && String(message.id) > String(readId))
     ).length;
     return [group.thread.id, unread];
-  })), [directGroups, input.memberPreferences, input.readAtByThread, live.actor.memberId]);
+  })), [directGroups, input.memberPreferences, input.readAtByThread, live.actor.memberId, live.notifications, state.members]);
   const actorRoleIds = useMemo(() => assignedRoleIds(live.actor.memberId, live.actor.role, state), [live.actor.memberId, live.actor.role, state]);
   const actorRoleRank = Math.max(...actorRoleIds.map((roleId) => roleRank(roleId, state)), 0);
   const actorIsRoleAdministrator = live.actor.role === "admin" || live.actor.role === "owner";
@@ -133,7 +140,7 @@ export function useChatViewData(input: ChatViewDataInput) {
   // custom roles must never make a member appear to be an administrator.
   const actorCanManageRoles = actorIsRoleAdministrator && (live.can("roleCreate") || live.can("memberRoleAssign") || live.can("scopeMemberOverrideSet"));
   const actorCanManageMembers = live.can("banMember") || live.can("moderateMember") || live.can("disableInvite") || live.can("approveJoinRequest") || actorRoleRank >= 3;
-  const actorCanManageAnything = actorCanManageRooms || actorCanCreateChannels || actorCanCreateCategories || actorCanManageRoles || actorCanManageMembers;
+  const actorCanManageAnything = actorCanManageRooms || actorCanCreateChannels || actorCanCreateCategories || actorCanManageRoles || actorCanManageMembers || delegatedAssignableRoleIds(live.actor, state).length > 0 || live.can("memberTimeout") || live.can("memberQuarantine") || live.can("channelSlowmode");
   const actorCanSendMessages = live.can("messageSend");
   const actorChatDisabled = memberChatDisabled(state, live.actor.memberId);
   const effectiveVoicePreferences = useMemo(
@@ -163,7 +170,7 @@ export function useChatViewData(input: ChatViewDataInput) {
   const embeds = showingDm ? [] : channel.embeds;
   const threadsForChannel = showingDm ? [] : channel.threads;
   const activeScreenShares = Object.values(state.screenShares || {}).filter((share) => !share.stoppedAt);
-  const joinedRoomId = media.sfu.mediaRoomId || input.joinedMediaRoomId;
+  const joinedRoomId = media.sfu.status === "connected" ? media.sfu.mediaRoomId : undefined;
   const visibleRooms = useMemo(() => live.select.records("rooms").filter((room) => {
     if (room.archivedAt) return false;
     const access = live.permissions.roomAccessLevel?.(room);

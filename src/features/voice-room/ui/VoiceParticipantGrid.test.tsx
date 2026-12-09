@@ -13,6 +13,14 @@ const remote: VoiceParticipant = {
 };
 
 describe("VoiceParticipantGrid authoritative moderation menu", () => {
+  it("reports a participant with its stable call reference without requiring moderation authority", () => {
+    const report = vi.fn();
+    render(<VoiceParticipantGrid actorId="mina" participants={[remote]} roomId="direct-room" roomName="Direct call"
+      voicePreferences={defaultVoicePreferences()} onReportMember={report} reportScopeId="group-thread" reportReference="call:session-1" />);
+    fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report participant" }));
+    expect(report).toHaveBeenCalledWith("robin", { scopeId: "group-thread", references: ["call:session-1"] });
+  });
   it("does not expose operations while browser SFU enforcement is unavailable", () => {
     const voiceModeration = {
       available: false as const,
@@ -38,13 +46,13 @@ describe("VoiceParticipantGrid authoritative moderation menu", () => {
       />
     );
     fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });
-    expect(screen.getByRole("menuitem", { name: "Mute" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Mute for me" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Kick from voice" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Mute" }));
-    expect(onToggle).toHaveBeenCalledWith("robin-client");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mute for me" }));
+    expect(onToggle).toHaveBeenCalledWith("robin");
   });
 
-  it("does not offer a local mute fallback when authority denies every operation", () => {
+  it("offers listener mute even when authority denies every moderation operation", () => {
     render(
       <VoiceParticipantGrid
         actorId="mina"
@@ -57,7 +65,8 @@ describe("VoiceParticipantGrid authoritative moderation menu", () => {
       />
     );
     fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });
-    expect(screen.queryByRole("menuitem", { name: "Mute" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Mute for me" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Server mute" })).not.toBeInTheDocument();
   });
 
   it("renders and dispatches the complete authoritative member and stage menu", () => {
@@ -84,13 +93,13 @@ describe("VoiceParticipantGrid authoritative moderation menu", () => {
       />
     );
     fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });
-    expect(screen.getByRole("menuitem", { name: "Mute" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Server mute" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Deafen" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Suppress speaker" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Kick from voice" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Approve speaker" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Remove speaker" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Mute" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Server mute" }));
     expect(memberAction).toHaveBeenCalledWith("stage-1", "robin", "mute", true);
   });
 
@@ -156,8 +165,8 @@ describe("VoiceParticipantGrid authoritative moderation menu", () => {
     expect(onDirectMessage).toHaveBeenCalledWith("robin");
 
     fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Unmute" }));
-    expect(onToggle).toHaveBeenCalledWith("robin-client");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Unmute for me" }));
+    expect(onToggle).toHaveBeenCalledWith("robin");
   });
 
   it("uses authoritative inverse actions for already-muted, deafened, and suppressed members", () => {
@@ -184,7 +193,7 @@ describe("VoiceParticipantGrid authoritative moderation menu", () => {
       />
     );
     fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Clear mute" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear server mute" }));
     fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });
     fireEvent.click(screen.getByRole("menuitem", { name: "Clear deafen" }));
     fireEvent.contextMenu(screen.getByLabelText("Robin participant").firstElementChild!, { clientX: 20, clientY: 20 });

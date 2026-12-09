@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   parseMarkdown,
   type MarkdownDocument,
@@ -22,6 +22,19 @@ import { MemberContextMenu } from "@shared/ui/MemberContextMenu";
 import { BotBadge } from "@shared/ui/BotBadge";
 
 const SINGLE_EMOJI_RE = /^(?:[\d#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u;
+
+const ChannelReferences = createContext<{ names: Record<string, string>; open?: (id: string) => void }>({ names: {} });
+
+function ChannelText({ value }: { value: string }) {
+  const channels = useContext(ChannelReferences);
+  return <>{value.split(/(#\[[^\]\s]+\])/g).map((part, index) => {
+    const id = /^#\[([^\]\s]+)\]$/.exec(part)?.[1];
+    if (!id) return <React.Fragment key={index}>{part}</React.Fragment>;
+    const name = channels.names[id];
+    if (!name) return <span key={index}>#unavailable-channel</span>;
+    return channels.open ? <button type="button" key={index} className="channel-reference" onClick={() => channels.open?.(id)} aria-label={`Open channel ${name}`}>#{name}</button> : <span key={index}>#{name}</span>;
+  })}</>;
+}
 
 function parseBody(body: string): MarkdownDocument {
   try {
@@ -53,7 +66,7 @@ function InlineText({
   return (
     <>
       {mentionSegments(value, memberNamesById).map((segment, index) => {
-        if (segment.type === "text") return <React.Fragment key={index}>{segment.text}</React.Fragment>;
+        if (segment.type === "text") return <ChannelText key={index} value={segment.text} />;
         return (
           <MemberContextMenu
             currentUserId={currentUserId}
@@ -394,12 +407,16 @@ export function MarkdownMessage({
   currentUserId,
   memberNamesById = {},
   memberKindsById = {},
+  channelNamesById = {},
+  onOpenChannel,
   onDirectMessage
 }: {
   body: string;
   currentUserId?: string;
   memberNamesById?: Record<string, string>;
   memberKindsById?: Record<string, "bot" | undefined>;
+  channelNamesById?: Record<string, string>;
+  onOpenChannel?: (channelId: string) => void;
   onDirectMessage?: (memberId: string) => void;
 }) {
   const displayBody = useMemo(() => renderMentionNames(body, memberNamesById), [body, memberNamesById]);
@@ -421,7 +438,7 @@ export function MarkdownMessage({
     );
   }
   return (
-    <>
+    <ChannelReferences.Provider value={{ names: channelNamesById, open: onOpenChannel }}>
       <div className="message-markdown">
         <MarkdownNodes
           currentUserId={currentUserId}
@@ -444,6 +461,6 @@ export function MarkdownMessage({
           ))}
         </div>
       ) : null}
-    </>
+    </ChannelReferences.Provider>
   );
 }

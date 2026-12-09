@@ -1,4 +1,4 @@
-import type { CallMediaSettings } from "@mtngg/sdk/browser/types";
+import type { CallMediaSettings, CallMode } from "@mtngg/sdk/browser/types";
 import { directCallMatchesThread } from "@entities/chat/model/directCallThreads";
 import { mediaWithVoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import { canEditRoom } from "@entities/chat/model/roles";
@@ -13,7 +13,7 @@ export function mediaActions(input: ChatActionHandlersInput) {
     const audioEnabled = mediaSettings?.audio !== false && !input.localVoicePreferences.muted && !input.localVoicePreferences.deafened;
     const nextMedia = mediaWithVoicePreferences({ audio: audioEnabled, video: Boolean(mediaSettings?.video), screen: Boolean(mediaSettings?.screen) }, input.localVoicePreferences);
     ui.setLocalMediaSettings(nextMedia);
-    if (!media.joinRoom(room, nextMedia)) ui.setJoinedMediaRoomId(room.id);
+    media.joinRoom(room, nextMedia);
   }
 
   function directCallIsActive() {
@@ -64,9 +64,39 @@ export function mediaActions(input: ChatActionHandlersInput) {
     ui.holdMediaRoom(room.id);
   }
 
-  function startDirectCall(memberId: string) {
-    holdCurrentMediaRoomIfActive();
-    directCalls.callMember(memberId, "voice");
+  function startDirectCall(memberId: string, mode: CallMode = "voice") {
+    return startGroupDirectCall([memberId], mode);
+  }
+
+  async function startGroupDirectCall(memberIds: string[], mode: CallMode = "voice", threadId?: string) {
+    if (directCallIsActive()) {
+      const requested = [...new Set(memberIds.filter((id) => id !== input.live.actor.memberId))].sort();
+      const current = [...new Set(directCalls.memberIds.filter((id) => id !== input.live.actor.memberId))].sort();
+      if (threadId ? directCalls.threadId === threadId : requested.length === current.length && requested.every((id, index) => id === current[index])) {
+        resumeActiveDirectCall();
+        return true;
+      }
+      const decision = await input.requestCallSwitch?.({ currentLabel: directCalls.state.remoteName || "the current direct call", targetLabel: "another direct call", allowHold: false });
+      if (decision !== "end") return false;
+      directCalls.endCall();
+    }
+    const started = threadId && directCalls.callThread
+      ? await directCalls.callThread(memberIds, mode, threadId)
+      : memberIds.length === 1 && !threadId
+        ? directCalls.callMember(memberIds[0], mode)
+        : directCalls.callMembers(memberIds, mode, threadId);
+    if (started) holdCurrentMediaRoomIfActive();
+    return started;
+  }
+
+  function startThreadCall(threadId: string, mode: CallMode = "voice") {
+    const thread = view.threads.find((item) => item.id === threadId);
+    if (!thread || !thread.userIds.some((id) => id === input.live.actor.memberId)) return false;
+    if (directCallIsActive() && (directCalls.threadId ? directCalls.threadId === threadId : directCallMatchesThread(thread, input.live.actor.memberId, directCalls.memberIds))) {
+      resumeDirectCallThread(threadId);
+      return true;
+    }
+    return startGroupDirectCall(thread.userIds, mode, threadId);
   }
 
   async function joinMediaRoom(room: MediaRoom, mediaSettings?: CallMediaSettings) {
@@ -84,7 +114,7 @@ export function mediaActions(input: ChatActionHandlersInput) {
       ui.selectMediaRoom(room.id);
       const nextMedia = unheldLocalMedia(mediaSettings || input.localMediaSettings || input.recentVoiceJoin?.media);
       ui.setLocalMediaSettings(nextMedia);
-      if (!media.updateRoomMedia(room, nextMedia)) ui.setJoinedMediaRoomId(room.id);
+      media.updateRoomMedia(room, nextMedia);
       return;
     }
     if (!await prepareDirectCallSwitch(room)) return;
@@ -103,7 +133,7 @@ export function mediaActions(input: ChatActionHandlersInput) {
     ui.clearMediaRoomHold(room.id);
     ui.setSelectedMediaRoomId(room.id);
     ui.setLocalMediaSettings(nextMedia);
-    if (!media.updateRoomMedia(room, nextMedia)) ui.setJoinedMediaRoomId(room.id);
+    media.updateRoomMedia(room, nextMedia);
   }
 
   async function leaveMediaRoom(roomId: string) {
@@ -120,7 +150,7 @@ export function mediaActions(input: ChatActionHandlersInput) {
     const mediaSettings = {
       audio: !input.localVoicePreferences.muted && !input.localVoicePreferences.deafened,
       video: Boolean(input.recentVoiceJoin?.media.video),
-      screen: Boolean(input.recentVoiceJoin?.media.screen)
+      screen: false
     };
     void joinMediaRoom(room, mediaWithVoicePreferences(mediaSettings, input.localVoicePreferences));
   }
@@ -132,10 +162,17 @@ export function mediaActions(input: ChatActionHandlersInput) {
       return;
     }
     const thread = view.threads.find((item) => item.id === threadId);
-    if (!thread || !directCallMatchesThread(thread, input.live.actor.memberId, directCalls.memberIds)) {
+    if (!thread || (directCalls.threadId ? directCalls.threadId !== threadId : !directCallMatchesThread(thread, input.live.actor.memberId, directCalls.memberIds))) {
       ui.selectDirectThread(threadId);
       return;
     }
+    resumeActiveDirectCall();
+    ui.selectDirectThread(threadId);
+  }
+
+  function resumeActiveDirectCall() {
+    const direct = directCalls.state;
+    if (!direct.directRoomId || !directCallIsActive()) return;
     if (view.joinedRoomId) {
       const room = view.visibleRooms.find((item) => item.id === view.joinedRoomId);
       if (room) {
@@ -144,7 +181,6 @@ export function mediaActions(input: ChatActionHandlersInput) {
       }
     }
     ui.clearDirectCallHold(direct.directRoomId);
-    ui.selectDirectThread(threadId);
     directCalls.updateMedia({
       audio: !input.localVoicePreferences.muted && !input.localVoicePreferences.deafened,
       video: Boolean(direct.media?.video),
@@ -157,8 +193,11 @@ export function mediaActions(input: ChatActionHandlersInput) {
     leaveMediaRoom,
     reconnectVoiceRoom,
     resumeDirectCallThread,
+    resumeActiveDirectCall,
     selectMediaRoom,
     startDirectCall,
+    startGroupDirectCall,
+    startThreadCall,
     updateMediaRoom
   };
 }

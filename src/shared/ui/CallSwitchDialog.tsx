@@ -2,6 +2,7 @@ import React from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "@shared/ui/design";
 import { tokens } from "./theme.stylex";
+import { useModalFocus } from "./useModalFocus";
 
 const styles = stylex.create({
   backdrop: {
@@ -47,22 +48,24 @@ type Props = {
   onCancel: () => void;
   onEnd: () => void;
   onHold: () => void;
+  allowHold?: boolean;
 };
 
-export function CallSwitchDialog({ currentLabel, targetLabel, onCancel, onEnd, onHold }: Props) {
+export function CallSwitchDialog({ currentLabel, targetLabel, onCancel, onEnd, onHold, allowHold = true }: Props) {
+  const ref = useModalFocus<HTMLElement>(onCancel);
   return (
     <div {...stylex.props(styles.backdrop)} role="presentation">
-      <section {...stylex.props(styles.dialog)} aria-modal="true" role="dialog" aria-labelledby="call-switch-title">
+      <section ref={ref} tabIndex={-1} {...stylex.props(styles.dialog)} aria-modal="true" role="dialog" aria-labelledby="call-switch-title">
         <div {...stylex.props(styles.copy)}>
           <h2 id="call-switch-title" {...stylex.props(styles.title)}>Switch calls?</h2>
           <p {...stylex.props(styles.text)}>
-            Hold {currentLabel} to join {targetLabel}, or end the current call first.
+            {allowHold ? `Hold ${currentLabel} to join ${targetLabel}, or end the current call first.` : `End ${currentLabel} to start ${targetLabel}.`}
           </p>
         </div>
         <div {...stylex.props(styles.actions)}>
           <Button tone="muted" variant="etched" onClick={onCancel}>Cancel</Button>
           <Button tone="danger" variant="solid" onClick={onEnd}>End</Button>
-          <Button tone="accent" variant="solid" onClick={onHold}>Hold</Button>
+          {allowHold ? <Button tone="accent" variant="solid" onClick={onHold}>Hold</Button> : null}
         </div>
       </section>
     </div>

@@ -18,6 +18,7 @@ import { voiceReconnectStorageKey } from "@entities/chat/model/localVoiceReconne
 import { channelMessages } from "@entities/chat/model/state";
 import { directCallCanRenderRoom, directCallMatchesThread, directCallPresenceLabel, directCallThreadForMembers } from "@entities/chat/model/directCallThreads";
 import type { ChatState } from "@entities/chat/model/types";
+import type { ContactPatch, SocialState } from "@mtngg/sdk/browser/socialContacts";
 
 const state: ChatState = {
   categories: [
@@ -115,6 +116,9 @@ const testAppMetadata = {
       { name: "mediaRoomCreateScoped", type: "media.room.create.v2", authorize: { roles: ["moderator"] } },
       { name: "mediaRoomUpdate", type: "media.room.update", authorize: { roles: ["moderator", "admin"] } },
       { name: "messagePin", type: "message.pin", authorize: { roles: ["moderator"] } },
+      { name: "messageUnpin", type: "message.unpin", authorize: { roles: ["moderator"] } },
+      { name: "messageReact", type: "message.react", authorize: { roles: ["guest", "member"] } },
+      { name: "directMessageReact", type: "dm.react", authorize: { roles: ["member"] } },
       { name: "directMessageSend", type: "dm.message", authorize: { roles: ["member"] } },
       { name: "messageSend", type: "message.send", authorize: { roles: ["guest", "member"] } },
       { name: "messageReply", type: "message.reply", authorize: { roles: ["guest", "member"] } },
@@ -192,6 +196,8 @@ function installTestScope(
   hostOverrides: Record<string, unknown> = {}
 ) {
   resetForTests();
+  let socialState: SocialState = { ownerId: actor.memberId, policy: "everyone", contacts: [], requests: [], conversations: [], syncPending: false };
+  const socialListeners = new Set<(value: SocialState) => void>();
   const sendRoomOperation = vi.fn(async (operation) => {
     if (operation.type === "read.tag.set" || operation.schemaAction === "read.tag.set") {
       return { ok: true, operation };
@@ -207,6 +213,23 @@ function installTestScope(
       appMetadata: testAppMetadata,
       getAppMetadata: () => testAppMetadata,
       getState: vi.fn(async () => initialState),
+      getSocialState: async () => socialState,
+      subscribeSocialState(listener: (value: SocialState) => void) {
+        socialListeners.add(listener);
+        return () => socialListeners.delete(listener);
+      },
+      async updateSocialContact(memberId: string, patch: ContactPatch) {
+        const existing = socialState.contacts.find(contact => contact.memberIds.chat === memberId);
+        const publicKey = (memberId === "lee" ? "a" : "b").repeat(64);
+        const next = {
+          id: publicKey, rootPublicKey: publicKey, memberIds: { chat: memberId }, displayName: initialState.members?.[memberId]?.displayName || memberId,
+          blocked: false, ignored: false, relationship: "none" as const, privacyAt: 1, privacyRevision: "1", relationshipAt: 1, relationshipRevision: "1", updatedAt: 1,
+          ...existing, ...patch, nickname: patch.nickname === null ? undefined : patch.nickname ?? existing?.nickname, note: patch.note === null ? undefined : patch.note ?? existing?.note
+        };
+        socialState = { ...socialState, contacts: [...socialState.contacts.filter(contact => contact.id !== next.id), next] };
+        socialListeners.forEach(listener => listener(socialState));
+        return socialState;
+      },
       sendOperation: sendRoomOperation,
       getCallPublicKey: () => loadCallIdentityForProfile({ roomId: "chat", profile: { id: actor.memberId } }).pubkey,
       reserveDirectThread: vi.fn(async ({ userIds, topicKey }: { userIds: string[]; topicKey?: string }) => ({
@@ -909,8 +932,8 @@ describe("ChatApp", () => {
     await user.type(screen.getByLabelText("Message # general"), "Ship it");
     await user.click(screen.getByRole("button", { name: "Send message" }));
     await user.click(screen.getByRole("button", { name: "Join Launch Room" }));
-    expect(sidebarVoiceControls()).toBeInTheDocument();
-    expect(within(sidebarVoiceControls()).getByRole("button", { name: "Turn camera on" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Voice controls")).not.toBeInTheDocument();
+    expect(await screen.findByText("Voice media bridge is unavailable.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open status menu" }));
     await user.click(screen.getByRole("menuitem", { name: "Set busy" }));
 
@@ -942,7 +965,10 @@ describe("ChatApp", () => {
         join_pending: { id: "join_pending", inviteId: "invite_active", profile: { name: "Pending User" }, status: "pending" }
       }
     } as ChatState;
-    renderChat(vi.fn(async (operation) => { sent.push(operation); return { ok: true, state: adminState, operation }; }), adminState);
+    const banMember = vi.fn(async () => ({ ok: true }));
+    const restoreMember = vi.fn(async () => ({ ok: true }));
+    renderChat(vi.fn(async (operation) => { sent.push(operation); return { ok: true, state: adminState, operation }; }), adminState,
+      { memberId: "alice", deviceId: "dev", role: "admin", displayName: "Alice" }, { management: { banMember, restoreMember } });
 
     await user.click(await screen.findByRole("button", { name: "Manage" }));
     const manageDialog = await screen.findByRole("dialog", { name: "Manage" });
@@ -963,6 +989,8 @@ describe("ChatApp", () => {
     await user.click(within(manageDialog).getByRole("button", { name: "Deny" }));
 
     await waitFor(() => expect(sent).toHaveLength(8));
+    expect(banMember).toHaveBeenCalledWith("lee", undefined);
+    expect(restoreMember).toHaveBeenCalledWith("banned", undefined);
     expect(sent.map((op) => op.schemaAction)).toEqual([
       "moderateMember",
       "moderateMember",
@@ -1382,7 +1410,7 @@ describe("ChatApp", () => {
     );
 
     expect(screen.getAllByLabelText("Alice participant")).toHaveLength(1);
-    expect(screen.getByRole("heading", { name: "Launch Room" }).nextElementSibling).toHaveTextContent(/^1 connected/);
+    expect(screen.getByRole("heading", { name: "Launch Room" }).nextElementSibling).toHaveTextContent(/^1 participant/);
   });
 
   it("shows a local screen share beside the local participant tile", () => {
@@ -1618,10 +1646,10 @@ describe("ChatApp", () => {
       getRelaySfuInfo: vi.fn(() => ({ enabled: false })),
       sendPeerSignal: vi.fn(() => true),
       subscribeRelayMessage: vi.fn(() => vi.fn()),
-      claimEphemeralToken: vi.fn(() => {
+      claimEphemeralToken: vi.fn((input) => {
         const release = vi.fn();
         releases.push(release);
-        return { id: `voice-token-${releases.length}`, update: vi.fn(), release, token: vi.fn() };
+        return { id: `voice-token-${releases.length}`, update: vi.fn(), release, token: vi.fn(() => ({ ...input, id: `voice-token-${releases.length}` })) };
       }),
       getEphemeralTokens: vi.fn(() => []),
       subscribeEphemeralTokens: vi.fn(() => vi.fn())
@@ -2041,10 +2069,10 @@ describe("ChatApp", () => {
     const menu = screen.getByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: "Delete Message" })).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Pin Message⌖" })).toBeDisabled();
+    expect(within(menu).getByRole("menuitem", { name: /^Pin Message/ })).toBeDisabled();
   });
 
-  it("duplicates pinned messages and lets moderators unpin them", async () => {
+  it("shows pinned messages once in the feed and lets moderators unpin from the pins browser", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const sent: any[] = [];
     const pinnedState: ChatState = {
@@ -2056,19 +2084,16 @@ describe("ChatApp", () => {
     };
     renderChat(vi.fn(async (operation) => { sent.push(operation); return { ok: true, state: pinnedState, operation }; }), pinnedState);
 
-    expect(await screen.findAllByText("Pinned update")).toHaveLength(2);
+    expect(await screen.findAllByText("Pinned update")).toHaveLength(1);
     const rows = Array.from(document.querySelectorAll<HTMLElement>(".msgs .msg"));
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Pinned update");
     expect(rows[0]).toHaveClass("pinned");
-    expect(rows[0]).not.toHaveAttribute("id");
-    expect(rows[1]).toHaveTextContent("Pinned update");
-    expect(rows[1]).toHaveClass("pinned");
-    expect(rows[1]).toHaveAttribute("id", "message-m1");
-    expect(rows[2]).toHaveTextContent("Later update");
+    expect(rows[0]).toHaveAttribute("id", "message-m1");
+    expect(rows[1]).toHaveTextContent("Later update");
 
-    await user.click(within(rows[0]).getByRole("button", { name: "More actions for message from Mina" }));
-    await user.click(screen.getByRole("menuitem", { name: "Unpin Message" }));
+    await user.click(screen.getByRole("button", { name: "Pinned messages (1)" }));
+    await user.click(within(screen.getByLabelText("Pinned messages")).getByRole("button", { name: "Unpin" }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ type: "messageUnpin", schemaAction: "messageUnpin", payload: { messageId: "m1" } });
@@ -2115,11 +2140,11 @@ describe("ChatApp", () => {
       });
 
       const preview = await screen.findByRole("link", { name: "Replying to Mina: Welcome to the live chat app" });
-      expect(preview).toHaveAttribute("href", "#/room/mtn-mosh-6?messageId=m1");
-      expect(screen.getByRole("link", { name: "Link to message from Mina" })).toHaveAttribute("href", "#/room/mtn-mosh-6?messageId=m1");
+      expect(preview).toHaveAttribute("href", "#/room/mtn-mosh-6?messageId=m1&notifyChannel=general");
+      expect(screen.getByRole("link", { name: "Link to message from Mina" })).toHaveAttribute("href", "#/room/mtn-mosh-6?messageId=m1&notifyChannel=general");
 
       await user.click(preview);
-      expect(window.location.hash).toBe("#/room/mtn-mosh-6?messageId=m1");
+      expect(window.location.hash).toBe("#/room/mtn-mosh-6?messageId=m1&notifyChannel=general");
       expect(document.getElementById("message-m1")).toBeInTheDocument();
     } finally {
       window.location.hash = "";
@@ -2630,7 +2655,8 @@ describe("ChatApp", () => {
     const first = renderChat();
 
     await user.click(await screen.findByRole("button", { name: "Join Launch Room" }));
-    expect(screen.getByLabelText("Voice controls")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Voice controls")).not.toBeInTheDocument();
+    expect(await screen.findByText("Voice media bridge is unavailable.")).toBeInTheDocument();
     first.unmount();
 
     renderChat();
@@ -2641,6 +2667,9 @@ describe("ChatApp", () => {
 
   it("keeps read direct-message notifications read after an app restart", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100, x: 0, y: 0, toJSON() {} });
     const first = renderChat();
 
     await user.click(await screen.findByRole("button", { name: "Lee, 1 unread DM" }));
@@ -2741,7 +2770,7 @@ describe("ChatApp", () => {
     expect(within(manageDialog).queryByRole("heading", { name: "Role tags for Alice" })).not.toBeInTheDocument();
   });
 
-  it("toggles local member blocking from the context menu", async () => {
+  it("updates account-owned member blocking from the context menu", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const sent: any[] = [];
     renderChat(vi.fn(async (operation) => { sent.push(operation); return { ok: true, state, operation }; }));
@@ -2796,7 +2825,11 @@ describe("ChatApp", () => {
     expect(screen.queryByRole("complementary", { name: "Direct call" })).not.toBeInTheDocument();
     await user.click(within(navigation).getByRole("button", { name: "Alice" }));
     expect(await screen.findByRole("heading", { name: "Alice" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Voice room controls")).toBeInTheDocument();
+    const activeCall = screen.getByLabelText("Active direct call");
+    expect(within(activeCall).getByLabelText("Direct call controls")).toBeInTheDocument();
+    await user.click(within(activeCall).getByRole("button", { name: "Show call view" }));
+    expect(within(activeCall).getByRole("heading", { name: "Alice" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Message Alice")).toBeInTheDocument();
     await waitFor(() => expect(sendPeerSignal.mock.calls.some((call) => call[2]?.type === "direct-call.invite")).toBe(true));
     const invite = sendPeerSignal.mock.calls.find((call) => call[2]?.type === "direct-call.invite");
     expect(invite?.[0]).toBe("client-alice");

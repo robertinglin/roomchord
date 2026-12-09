@@ -8,6 +8,10 @@ export function communityActions(input: ChatActionHandlersInput) {
     });
   }
 
+  async function updateEvent(value: { eventId: string; title: string; startsAt: number; endsAt?: number; location?: string; description?: string }) {
+    await input.live.dispatch("calendarEventUpdate", value);
+  }
+
   async function cancelEvent(eventId: string) {
     await input.live.dispatch("calendarEventCancel", { eventId });
   }
@@ -32,8 +36,14 @@ export function communityActions(input: ChatActionHandlersInput) {
     await input.live.dispatch("pollClose", { pollId });
   }
 
-  async function createChannelKind(value: { scopeType: string; scopeId: string; name: string; kind?: "text" | "forum" | "announcement" | "onboarding" | "rules" | "voice-text" | "stage"; mediaRoomId?: string; postingPolicy?: "members" | "moderators" | "none"; threadPolicy?: "members" | "moderators" | "none"; speakerPolicy?: "members" | "moderators" | "none" }) {
-    await input.live.dispatch("channelKindCreate", { ...value, kind: value.kind || "text" });
+  async function createChannelKind(value: { channelId?: string; scopeType: string; scopeId: string; name: string; kind?: "text" | "forum" | "announcement" | "onboarding" | "rules" | "voice-text" | "stage"; mediaRoomId?: string; postingPolicy?: "members" | "moderators" | "none"; threadPolicy?: "members" | "moderators" | "none"; speakerPolicy?: "members" | "moderators" | "none" }) {
+    let channelId = value.channelId || (value.scopeType === "channel" ? value.scopeId : undefined);
+    if (!channelId) {
+      channelId = `channel_${crypto.randomUUID()}`;
+      await input.live.dispatch("channelCreate", { channelId, name: value.name, categoryId: "general", visibility: "public", requiredRole: "member" });
+      await input.live.dispatch("scopeParentSet", { scopeType: "channel", scopeId: channelId, parentScopeType: "category", parentScopeId: "general" });
+    }
+    await input.live.dispatch("channelKindCreate", { ...value, channelId, scopeType: "channel", scopeId: channelId, kind: value.kind || "text" });
   }
 
   async function setChannelPostingPolicy(channelId: string, policy: "members" | "moderators" | "none") {
@@ -87,6 +97,7 @@ export function communityActions(input: ChatActionHandlersInput) {
     setChannelPostingPolicy,
     setChannelSpeakerPolicy,
     setChannelThreadPolicy,
+    updateEvent,
     updateForumTag,
     votePoll
   };

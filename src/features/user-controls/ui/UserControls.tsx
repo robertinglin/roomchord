@@ -35,6 +35,7 @@ export type UserControlsProps = {
   onVoiceSettingsOpenChange?: (open: boolean) => void;
   onUpdateStatus: (status: string, activity: string) => void;
   hideVoicePanel?: boolean;
+  voicePreferencesManagedByRuntime?: boolean;
 };
 
 const styles = stylex.create({
@@ -87,7 +88,8 @@ export function UserControls({
   onOpenVoiceSettingsPanel,
   onVoiceSettingsOpenChange,
   onUpdateStatus,
-  hideVoicePanel = false
+  hideVoicePanel = false,
+  voicePreferencesManagedByRuntime = false
 }: UserControlsProps) {
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -115,9 +117,10 @@ export function UserControls({
   }, [voicePreferences]);
 
   React.useEffect(() => {
+    if (onOpenVoiceSettingsPanel) return;
     onVoiceSettingsOpenChange?.(settingsOpen);
     return () => onVoiceSettingsOpenChange?.(false);
-  }, [onVoiceSettingsOpenChange, settingsOpen]);
+  }, [onOpenVoiceSettingsPanel, onVoiceSettingsOpenChange, settingsOpen]);
 
   function audioSuspendedVoiceSettingsMedia(preferences: VoicePreferences): CallMediaSettings {
     const restore = mediaBeforeSettings.current || activeMedia;
@@ -141,17 +144,17 @@ export function UserControls({
   function updateVoicePreferences(preferences: VoicePreferences) {
     latestVoicePreferences.current = preferences;
     onUpdateVoicePreferences(preferences);
-    updateRoomMedia(mediaForVoicePreferences(preferences));
+    if (!voicePreferencesManagedByRuntime) updateRoomMedia(mediaForVoicePreferences(preferences));
   }
 
   function suspendVoiceSettingsMedia(preferences: VoicePreferences) {
     setVoiceTestActive(true);
-    updateRoomMedia(audioSuspendedVoiceSettingsMedia(preferences));
+    if (!voicePreferencesManagedByRuntime) updateRoomMedia(audioSuspendedVoiceSettingsMedia(preferences));
   }
 
   function restoreVoiceSettingsMedia(preferences: VoicePreferences) {
     setVoiceTestActive(false);
-    updateRoomMedia(mediaForVoicePreferences(preferences, false));
+    if (!voicePreferencesManagedByRuntime) updateRoomMedia(mediaForVoicePreferences(preferences, false));
     mediaBeforeSettings.current = undefined;
   }
 

@@ -1,6 +1,6 @@
 import React from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Button, LeaveGlyph, ScreenGlyph, SpeakerGlyph, VideoGlyph } from "@shared/ui/design";
+import { Button, LeaveGlyph, ScreenGlyph, SpeakerGlyph, VideoGlyph, MicGlyph, MicOffGlyph, HeadphonesGlyph } from "@shared/ui/design";
 import { tokens } from "./theme.stylex";
 
 const styles = stylex.create({
@@ -81,6 +81,10 @@ export function VoiceControlPanel({
   showScreenShare = true,
   shareActive,
   variant = "panel",
+  muted,
+  deafened,
+  onToggleMute,
+  onToggleDeafen,
   videoOn
 }: {
   canUseVideo: boolean;
@@ -99,9 +103,13 @@ export function VoiceControlPanel({
   showScreenShare?: boolean;
   shareActive: boolean;
   variant?: "panel" | "bar";
+  muted?: boolean;
+  deafened?: boolean;
+  onToggleMute?: () => void;
+  onToggleDeafen?: () => void;
   videoOn: boolean;
 }) {
-  const voiceTitle = sfuActive && sfuStatus === "connecting" ? "Voice connecting" : sfuActive ? "Voice connected" : "Voice joined";
+  const voiceTitle = holdActive ? "Voice on hold" : sfuStatus === "connecting" ? "Voice connecting" : sfuStatus === "connected" ? "Voice connected" : "Voice not connected";
   const bar = variant === "bar";
   return (
     <section {...stylex.props(styles.panel, sfuActive && styles.panelConnected, bar && styles.bar)} aria-label={label}>
@@ -119,6 +127,8 @@ export function VoiceControlPanel({
       </div>
 
       <div {...stylex.props(styles.row, bar && styles.rowBar)}>
+        {onToggleMute ? <Button aria-label={muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={Boolean(muted)} tone={muted ? "danger" : "muted"} onClick={onToggleMute}>{muted ? <MicOffGlyph size={16} /> : <MicGlyph size={16} />}</Button> : null}
+        {onToggleDeafen ? <Button aria-label={deafened ? "Undeafen" : "Deafen"} aria-pressed={Boolean(deafened)} tone={deafened ? "danger" : "muted"} onClick={onToggleDeafen}><HeadphonesGlyph size={16} /></Button> : null}
         <Button
           shape={bar ? "round" : "square"}
           size={bar ? "lg" : "md"}

@@ -5,7 +5,7 @@ import { remoteRoomAudioStreams } from "@features/voice-room/model/voiceParticip
 
 type Props = Pick<VoiceRoomViewProps,
   "actorAvatar" | "actorId" | "actorName" | "joinedRoomId" | "localMedia" | "mediaDeviceController"
-  | "mutedVoiceParticipantIds" | "room" | "sfu" | "voicePreferences" | "voiceTokens">;
+  | "mutedVoiceParticipantIds" | "participantVolumes" | "memberIdForClientId" | "room" | "sfu" | "voicePreferences" | "voiceTokens">;
 
 /**
  * Plays a joined voice room's audio while its room view is not on screen, so

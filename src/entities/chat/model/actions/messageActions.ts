@@ -1,5 +1,7 @@
 import { latestDirectMessageTime } from "@entities/chat/model/state";
 import { parseMentionedMemberIds } from "@entities/chat/model/mentions";
+import { dispatchRecoverableMessage, sendRejected } from "@entities/chat/model/recoverableSend";
+import type { MessageSendOptions } from "@shared/lib/draftStorage";
 import type { ChannelId, MemberId, Message, MessageId } from "@entities/chat/model/types";
 import type { MessageForwardTarget } from "@entities/chat/model/messageForwardingTypes";
 import {
@@ -48,38 +50,40 @@ export function messageActions(input: ChatActionHandlersInput) {
   // surface the data its audience expressions need. Mentions can only be
   // resolved client-side (member names live here), so we attach the resolved
   // recipient ids as `mentionIds`; the relay still never sees message content.
-  async function sendChannelMessageToChannel(channelId: string, body: string, attachmentIds: string[] = [], tagIds: string[] = []) {
-    if (view.actorChatDisabled || !hasMessageContent(body, attachmentIds)) return;
+  async function sendChannelMessageToChannel(channelId: string, body: string, attachmentIds: string[] = [], tagIds: string[] = [], options: MessageSendOptions = {}) {
+    if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
+    if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a message or attach a file.");
     const embeds = messageEmbeds(body);
     const mentionIds = parseMentionedMemberIds(body, view.memberNamesById);
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
     const payload = { channelId: channelId as ChannelId, body, embeds, mentionIds: mentionIds as MemberId[], attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) };
-    await dispatch("messageSend", payload);
+    await dispatchRecoverableMessage(live, "messageSend", payload, options);
     for (const embed of embeds) {
       if (embed.provider === "link") continue;
-      await dispatch("embedAdd", { scopeType: "channel", scopeId: channelId, url: embed.url, title: embed.title, provider: embed.provider });
+      void dispatch("embedAdd", { scopeType: "channel", scopeId: channelId, url: embed.url, title: embed.title, provider: embed.provider }).catch(() => undefined);
     }
   }
 
-  async function sendChannelMessage(body: string, attachmentIds: string[] = [], tagIds: string[] = []) {
-    if (!view.currentChannelId) return;
-    await sendChannelMessageToChannel(view.currentChannelId, body, attachmentIds, tagIds);
+  async function sendChannelMessage(body: string, attachmentIds: string[] = [], tagIds: string[] = [], options: MessageSendOptions = {}) {
+    if (!view.currentChannelId) throw sendRejected("Select a channel before sending.");
+    await sendChannelMessageToChannel(view.currentChannelId, body, attachmentIds, tagIds, options);
   }
 
-  async function sendDirectMessageToThread(threadId: string, userIds: string[], body: string, attachmentIds: string[] = []) {
-    if (view.actorChatDisabled || !hasMessageContent(body, attachmentIds)) return;
-    try {
+  async function sendDirectMessageToThread(threadId: string, userIds: string[], body: string, attachmentIds: string[] = [], options: MessageSendOptions = {}) {
+    if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
+    if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a message or attach a file.");
+    const selectedThread = live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || state.directThreads?.[threadId as keyof typeof state.directThreads];
+    {
       const payload = {
         userIds: userIds as MemberId[],
-        ...(view.activeThread?.topicKey ? { topicKey: view.activeThread.topicKey } : {}),
+        ...(selectedThread ? { threadId } : {}),
+        ...((live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || view.activeThread)?.topicKey ? { topicKey: (live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || view.activeThread)!.topicKey } : {}),
         body,
         attachmentIds
       };
-      await dispatch("directMessageSend", payload);
-    } catch {
-      return;
+      await dispatchRecoverableMessage(live, "directMessageSend", payload, options);
     }
-    const committedThread = directThreadForUsers(live.state, userIds) || directThreadForUsers(state, userIds);
+    const committedThread = live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || selectedThread || directThreadForUsers(live.state, userIds) || directThreadForUsers(state, userIds);
     if (committedThread) {
       ui.clearDraftDirectThread(committedThread.id);
       ui.showDirectThread(committedThread.id);
@@ -90,11 +94,11 @@ export function messageActions(input: ChatActionHandlersInput) {
     ui.setActiveThreadId(threadId);
   }
 
-  async function sendDirectMessage(body: string, attachmentIds: string[] = []) {
-    if (!view.currentThreadId) return;
+  async function sendDirectMessage(body: string, attachmentIds: string[] = [], options: MessageSendOptions = {}) {
+    if (!view.currentThreadId) throw sendRejected("Select a direct conversation before sending.");
     const userIds = view.activeThread?.userIds;
-    if (!userIds || userIds.length < 2) return;
-    await sendDirectMessageToThread(view.currentThreadId, userIds, body, attachmentIds);
+    if (!userIds || userIds.length < 2) throw sendRejected("The direct conversation is unavailable.");
+    await sendDirectMessageToThread(view.currentThreadId, userIds, body, attachmentIds, options);
   }
 
   async function forwardMessage(message: Message, target: MessageForwardTarget): Promise<ForwardMessageResult> {
@@ -139,24 +143,33 @@ export function messageActions(input: ChatActionHandlersInput) {
     }
   }
 
-  async function replyToMessage(replyToId: string, body: string, attachmentIds: string[] = [], tagIds: string[] = []) {
-    if (!hasMessageContent(body, attachmentIds)) return;
+  async function replyToMessage(replyToId: string, body: string, attachmentIds: string[] = [], tagIds: string[] = [], options: MessageSendOptions = {}) {
+    if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a reply or attach a file.");
     const directTarget = state.directMessages?.[replyToId as MessageId];
-    if (directTarget?.threadId && directTarget.userIds?.length) {
-      await dispatch("directMessageReply", {
-        userIds: directTarget.userIds as MemberId[],
-        topicKey: directTarget.topicKey || undefined,
+    if (view.showingDm || directTarget?.threadId) {
+      const threadId = view.showingDm ? view.currentThreadId : directTarget?.threadId;
+      const thread = threadId ? state.directThreads?.[threadId as keyof typeof state.directThreads] || (view.activeThread?.id === threadId ? view.activeThread : undefined) : undefined;
+      const userIds = thread?.userIds || directTarget?.userIds;
+      if (!threadId || !userIds?.includes(live.actor.memberId) || userIds.length < 2 || thread?.archivedAt) throw sendRejected("The direct conversation is unavailable.", "unauthorized");
+      if (directTarget?.threadId && directTarget.threadId !== threadId) throw sendRejected("The original message belongs to another conversation.");
+      if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
+      await dispatchRecoverableMessage(live, "directMessageReply", {
+        userIds: userIds as MemberId[],
+        threadId,
+        topicKey: thread?.topicKey || directTarget?.topicKey || undefined,
         replyToId: replyToId as MessageId,
         body,
         attachmentIds
-      });
+      }, options);
       return;
     }
-    if (!view.currentChannelId) return;
-    if (view.actorChatDisabled) return;
+    if (!view.currentChannelId) throw sendRejected("The channel is unavailable.");
+    if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
     const mentionIds = parseMentionedMemberIds(body, view.memberNamesById);
+    const replyAuthor = state.messages?.[replyToId as MessageId]?.authorId;
+    if (options.notifyReply !== false && replyAuthor && replyAuthor !== live.actor.memberId && !mentionIds.includes(replyAuthor)) mentionIds.push(replyAuthor);
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
-    await dispatch("messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, body, mentionIds: mentionIds as MemberId[], attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) });
+    await dispatchRecoverableMessage(live, "messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, body, mentionIds: mentionIds as MemberId[], ...(options.notifyReply === false ? { notifyReply: false } : {}), attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) }, options);
   }
 
   async function reactToMessage(messageId: string, emoji: string) {

@@ -15,6 +15,8 @@ import { useNotificationPreferences, type NotificationPreferencesController } fr
 import type { Room } from "@mtngg/sdk/client";
 import type { Mosh} from "../../../../types";
 import { CallSwitchDialog } from "@shared/ui/CallSwitchDialog";
+import { useSocialContacts, type SocialContactsController } from "@entities/chat/model/useSocialContacts";
+import { useVoiceListenerPreferences } from "@entities/chat/model/localVoiceListeners";
 
 type ChatRuntime = {
   actions: ChatActionHandlers;
@@ -25,6 +27,8 @@ type ChatRuntime = {
   mediaDeviceState: MediaDeviceState;
   notificationPreferences: NotificationPreferencesController;
   productivity: PersonalProductivityController;
+  social: SocialContactsController;
+  voiceListeners: ReturnType<typeof useVoiceListenerPreferences>;
   roomName: string;
   view: ChatViewData;
 };
@@ -43,7 +47,10 @@ export function ChatRuntimeProvider({ children, live, roomName }: { children: Re
   const heldMediaRoomIds = useChatUiStore((value) => value.heldMediaRoomIds);
   const joinedMediaRoomId = useChatUiStore((value) => value.joinedMediaRoomId);
   const localMediaSettings = useChatUiStore((value) => value.localMediaSettings);
-  const memberPreferences = useChatUiStore((value) => value.memberPreferences);
+  const localMemberPreferences = useChatUiStore((value) => value.memberPreferences);
+  const social = useSocialContacts(live, roomName);
+  const memberPreferences = React.useMemo(() => ({ ...localMemberPreferences, ...social.memberPreferences }), [localMemberPreferences, social.memberPreferences]);
+  const voiceListeners = useVoiceListenerPreferences(roomName, live.actor.memberId);
   const pendingScrollMessageId = useChatUiStore((value) => value.pendingScrollMessageId);
   const readAtByThread = useChatUiStore((value) => value.readAtByThread);
   const recentVoiceJoin = useChatUiStore((value) => value.recentVoiceJoin);
@@ -66,6 +73,7 @@ export function ChatRuntimeProvider({ children, live, roomName }: { children: Re
   }), []);
   const media = useChatMediaRooms({
     heldMediaRoomIds,
+    audioSuspended: voiceSettingsOpen,
     live,
     mediaDeviceController: mediaDevices,
     onVoiceConnected: (roomId, mediaSettings) => ui.rememberVoiceJoin(roomId, mediaSettings),
@@ -148,11 +156,16 @@ export function ChatRuntimeProvider({ children, live, roomName }: { children: Re
     onBeforeAccept: handleBeforeAcceptDirectCall,
     mediaDeviceController: mediaDevices,
     roomName,
-    state
+    state,
+    voicePreferences,
+    audioSuspended: voiceSettingsOpen,
+    heldDirectCallRoomId,
+    blockedMemberIds: Object.keys(memberPreferences).filter((memberId) => memberPreferences[memberId].blocked)
   });
   const view = useChatViewData({
     activeChannelId,
     activeDirectCallMemberIds: directCalls.memberIds,
+    activeDirectCallThreadId: directCalls.threadId,
     activeThreadId,
     activeView,
     closedDirectThreads,
@@ -189,6 +202,36 @@ export function ChatRuntimeProvider({ children, live, roomName }: { children: Re
     }
   }, [directCalls.state.directRoomId, heldDirectCallRoomId, ui]);
 
+  useEffect(() => {
+    const connectedId = media.sfu.status === "connected" ? media.sfu.mediaRoomId : undefined;
+    if (joinedMediaRoomId !== connectedId) ui.setJoinedMediaRoomId(connectedId);
+  }, [media.sfu.status, media.sfu.mediaRoomId, joinedMediaRoomId, ui]);
+
+  const admittedLanding = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const scopeType = live.appContext?.inviteLandingScopeType;
+    const scopeId = live.appContext?.inviteLandingScopeId;
+    if (typeof scopeType !== "string" || typeof scopeId !== "string" || admittedLanding.current === `${scopeType}:${scopeId}`) return;
+    if (scopeType === "channel" && view.channels.some((channel) => channel.id === scopeId)) { ui.selectChannel(scopeId); admittedLanding.current = `${scopeType}:${scopeId}`; }
+    if (scopeType === "media-room" && view.visibleRooms.some((room) => room.id === scopeId)) { ui.selectMediaRoom(scopeId); admittedLanding.current = `${scopeType}:${scopeId}`; }
+  }, [live.appContext, view.channels, view.visibleRooms, ui]);
+
+  const accountRoute = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const context = live.appContext;
+    const route = JSON.stringify([roomName, context?.view, context?.channelId, context?.threadId, context?.messageId]);
+    if (accountRoute.current === route) return;
+    if (context?.view === "channel" && typeof context.channelId === "string" && view.channels.some((channel) => channel.id === context.channelId)) {
+      ui.selectChannel(context.channelId); accountRoute.current = route;
+    } else if (context?.view === "dm" && typeof context.threadId === "string" && Object.values(state.directThreads || {}).some((thread) => thread.id === context.threadId && !thread.archivedAt && thread.userIds.includes(live.actor.memberId))) {
+      ui.showDirectThread(context.threadId); ui.selectDirectThread(context.threadId); accountRoute.current = route;
+    } else if (context?.view === "thread" && typeof context.threadId === "string") {
+      const thread = Object.values(state.commentThreads || {}).find((item) => item.id === context.threadId && !item.archivedAt && view.channels.some((channel) => channel.id === item.scopeId));
+      if (thread) { ui.selectChannel(thread.scopeId); ui.setPendingCommentThreadId(thread.id); accountRoute.current = route; }
+    }
+    if (accountRoute.current === route && typeof context?.messageId === "string" && context.messageId) ui.setPendingScrollMessageId(context.messageId);
+  }, [live.appContext, live.actor.memberId, roomName, view.channels, state.directThreads, state.commentThreads, ui]);
+
   useChatNotifications({ actions, live, ui });
 
   useChatSyncEffects({
@@ -208,12 +251,13 @@ export function ChatRuntimeProvider({ children, live, roomName }: { children: Re
   });
 
   return (
-    <ChatRuntimeContext.Provider value={{ actions, directCalls, live, media, mediaDevices, mediaDeviceState, notificationPreferences, productivity, roomName, view }}>
+    <ChatRuntimeContext.Provider value={{ actions, directCalls, live, media, mediaDevices, mediaDeviceState, notificationPreferences, productivity, social, voiceListeners, roomName, view }}>
       {children}
       {callSwitchPrompt ? (
         <CallSwitchDialog
           currentLabel={callSwitchPrompt.currentLabel}
           targetLabel={callSwitchPrompt.targetLabel}
+          allowHold={callSwitchPrompt.allowHold}
           onCancel={() => {
             callSwitchPrompt.resolve("cancel");
             setCallSwitchPrompt(undefined);

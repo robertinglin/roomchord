@@ -3,6 +3,9 @@ import type { CallMediaSettings, CallMediaTrackInfo, ScreenPreviewSnapshot, SfuC
 import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import type { MediaRoom } from "@entities/chat/model/types";
+import type { ReactNode } from "react";
+
+export type VoiceReportContext = { scopeId: string; references: string[] };
 
 export type VoiceParticipant = {
   avatar: string;
@@ -37,7 +40,20 @@ export type VoiceRoomViewProps = {
   mediaDeviceController?: MediaDeviceController;
   voiceTokens: EphemeralToken[];
   mutedVoiceParticipantIds?: Record<string, boolean>;
+  participantVolumes?: Record<string, number>;
+  memberIdForClientId?: (clientId: string) => string;
+  onParticipantVolumeChange?: (memberId: string, volume: number) => void;
+  disableAudio?: boolean;
+  hideControls?: boolean;
+  focusedCallControls?: ReactNode;
+  quality?: import("@entities/chat/model/callQuality").CallQuality;
+  onRetry?: () => void;
+  onToggleMute?: () => void;
+  onToggleDeafen?: () => void;
   onDirectMessage?: (memberId: string) => void;
+  onReportMember?: (memberId: string, context: VoiceReportContext) => void;
+  reportReference?: string;
+  reportScopeId?: string;
   onStopWatchingScreenShare?: (participantId: string) => void;
   onToggleVoiceParticipantMute?: (participantId: string) => void;
   voiceModeration?: import("@entities/chat/model/voiceModeration").VoiceModerationHandlers;

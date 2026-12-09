@@ -15,11 +15,21 @@ import chordIconSvg from "../../../../icon.svg?raw";
 import { Button, Sidebar } from "@shared/ui/design";
 import { CloseGlyph, GearGlyph } from "@shared/ui/design/icons";
 import { useIsMobile } from "@shared/ui/useIsMobile";
-import { SearchResults } from "@features/search/ui/SearchResults";
+import { SearchResults, type SearchResultTarget } from "@features/search/ui/SearchResults";
 import type { SearchFilters, SearchScope } from "@features/search/model/search";
 import { useRoomSearch } from "@features/search/model/useRoomSearch";
 import { PersonalProductivityPanel } from "@features/personal-productivity/ui/PersonalProductivityPanel";
 import type { MediaRoom } from "@entities/chat/model/types";
+import { CommunityParticipation } from "@features/community/ui/CommunityParticipation";
+import { ConversationCommands } from "@features/community/ui/ConversationCommands";
+import { InviteDialog, type InviteTarget } from "@features/management/ui/InviteDialog";
+import { Modal } from "@features/management/ui/Modal";
+import { ContactsPanel } from "@features/contacts/ui/ContactsPanel";
+import { CallHistoryPanel } from "@features/voice-room/ui/CallHistoryPanel";
+import { ActivityInbox } from "@features/notifications/ui/ActivityInbox";
+import { messageHref } from "@entities/chat/model/messageLinks";
+import { resolveConversationMessage } from "@entities/chat/model/conversationNavigation";
+import { openSearchAsset } from "@features/search/model/openSearchAsset";
 import { markChannelRead as markChannelReadCursor } from "@entities/chat/model/channelRead";
 
 const styles = stylex.create({
@@ -43,12 +53,13 @@ function directCallPresenceByThreadId(
   currentUserId: string,
   memberIds: string[],
   held: boolean,
-  status: ReturnType<typeof useChatRuntime>["directCalls"]["state"]["status"]
+  status: ReturnType<typeof useChatRuntime>["directCalls"]["state"]["status"],
+  activeThreadId?: string
 ) {
   const label = directCallPresenceLabel(status, held);
   if (!label) return {};
   return Object.fromEntries(threads
-    .filter((thread) => directCallMatchesThread(thread, currentUserId, memberIds))
+    .filter((thread) => directCallMatchesThread(thread, currentUserId, memberIds, activeThreadId))
     .map((thread) => [thread.id, { held, label, status } satisfies DirectCallThreadPresence]));
 }
 
@@ -63,16 +74,21 @@ export function ChatSidebar({
   onNavigate?: () => void;
   onOpenLaunchHomeRoom?: ChatProps["onOpenLaunchHomeRoom"];
 }) {
-  const { actions, directCalls, live, media, mediaDevices, notificationPreferences, productivity, roomName, view } = useChatRuntime();
+  const { actions, directCalls, live, media, mediaDevices, notificationPreferences, productivity, social, voiceListeners, roomName, view } = useChatRuntime();
   const ui = useChatUiActions();
   const activeView = useChatUiStore((value) => value.activeView);
   const heldDirectCallRoomId = useChatUiStore((value) => value.heldDirectCallRoomId);
   const localMediaSettings = useChatUiStore((value) => value.localMediaSettings);
-  const mutedVoiceParticipantIds = useChatUiStore((value) => value.mutedVoiceParticipantIds);
+  const { mutedVoiceParticipantIds } = voiceListeners;
   const voicePreferences = useChatUiStore((value) => value.voicePreferences);
   const [searchFilters, setSearchFilters] = useState<SearchFilters>({ query: "", scope: "messages", limit: 25, offset: 0 });
   const [memberDetailsOpen, setMemberDetailsOpen] = useState(false);
-  const searchState = useRoomSearch(live, searchFilters, view.currentChannelId);
+  const [invite, setInvite] = useState<{ target?: InviteTarget }>();
+  const [contactsOpen, setContactsOpen] = useState(live.appContext?.view === "contacts");
+  const [navigationError, setNavigationError] = useState("");
+  const linkedNavigationError = useChatUiStore(value => value.navigationError);
+  const conversation = view.showingDm && view.currentThreadId ? { scopeType: "direct.thread" as const, scopeId: view.currentThreadId } : view.currentChannelId ? { scopeType: "channel" as const, scopeId: view.currentChannelId } : undefined;
+  const searchState = useRoomSearch(live, { ...searchFilters, conversation }, view.currentChannelId);
   const isMobile = useIsMobile();
   const sidebarOpen = useChatUiStore((value) => value.sidebarOpen);
   const directCallPresence = directCallPresenceByThreadId(
@@ -80,7 +96,8 @@ export function ChatSidebar({
     live.actor.memberId,
     directCalls.memberIds,
     Boolean(directCalls.state.directRoomId && heldDirectCallRoomId === directCalls.state.directRoomId),
-    directCalls.state.status
+    directCalls.state.status,
+    directCalls.threadId
   );
   const allCategories = live.state.categories || [];
   const sidebarCategories = allCategories.filter((category) =>
@@ -103,6 +120,38 @@ export function ChatSidebar({
     void markChannelReadCursor(live, Object.values(live.state.messages || {}), channelId);
   }
 
+  function openResult(target: SearchResultTarget) {
+    setNavigationError(""); ui.setNavigationError(undefined);
+    void (async () => {
+      if (target.kind === "file" || target.kind === "attachment" || target.record?.fileId || target.record?.assetId) {
+        if (!target.record) throw new Error("This search result has no file identity.");
+        await openSearchAsset(live, target.record); return;
+      }
+      if (target.kind === "member" || target.record && !target.messageId && live.state.members?.[String(target.record.id)]) {
+        ui.openMemberProfileDialog(String(target.record?.id)); return;
+      }
+      if (target.messageId) {
+        const location = await resolveConversationMessage(live, target);
+        const hash = messageHref(location.messageId, location.view === "channel" ? { channelId: location.channelId, threadId: location.commentThreadId }
+          : { directThreadId: location.threadId, threadId: location.commentThreadId });
+        window.history.pushState(window.history.state, "", hash);
+        ui.openLinkedMessage(location, `result:${Date.now()}:${hash}`); handleNavigate(); return;
+      }
+      const scope = target.scope;
+      if (scope?.scopeType === "direct.thread" && view.threads.some(thread => thread.id === scope.scopeId)) { ui.showDirectThread(scope.scopeId); ui.selectDirectThread(scope.scopeId); }
+      else if (scope?.scopeType === "channel" && view.channels.some(channel => channel.id === scope.scopeId)) ui.selectChannel(scope.scopeId);
+      else if (scope?.scopeType === "thread") {
+        const thread = Object.values(live.state.commentThreads || {}).find(thread => thread.id === scope.scopeId);
+        if (thread?.scopeType === "channel" && view.channels.some(channel => channel.id === thread.scopeId)) ui.selectChannel(thread.scopeId);
+        else if (thread?.scopeType === "direct.thread" && view.threads.some(item => item.id === thread.scopeId)) { ui.showDirectThread(thread.scopeId); ui.selectDirectThread(thread.scopeId); }
+        else throw new Error("This thread is no longer available to you.");
+        ui.setPendingCommentThreadId(scope.scopeId);
+      } else if (target.record && view.channels.some(channel => channel.id === target.record?.id)) ui.selectChannel(String(target.record.id));
+      else throw new Error("This result is no longer available to you. Refresh the search after reconnecting.");
+      handleNavigate();
+    })().catch(reason => setNavigationError(reason instanceof Error ? reason.message : "The search result could not be opened."));
+  }
+
   async function openVoiceChat(room: MediaRoom, categoryId?: string) {
     if (!view.actorCanCreateChannels || !live.can("channelVoiceTextBind")) return;
     const channelId = await actions.createVoiceTextChannel({ roomId: room.id, name: `${room.name} Chat`, categoryId });
@@ -112,6 +161,7 @@ export function ChatSidebar({
 
 
   return (
+    <>
     <Sidebar
       appName="Mosh"
       statusLabel={view.roomLabel}
@@ -165,9 +215,36 @@ export function ChatSidebar({
             state={searchState}
             memberNamesById={view.memberNamesById}
             onScopeChange={(scope: SearchScope) => setSearchFilters((current) => ({ ...current, scope, offset: 0 }))}
-            onFiltersChange={(patch) => setSearchFilters((current) => ({ ...current, ...patch, offset: 0 }))}
+            onFiltersChange={(patch) => setSearchFilters((current) => ({ ...current, ...patch, offset: patch.offset ?? 0 }))}
+            onOpenResult={openResult}
           />
-          <PersonalProductivityPanel productivity={productivity} />
+          {navigationError || linkedNavigationError ? <p role="alert">{navigationError || linkedNavigationError}</p> : null}
+          <div style={{ padding: 8, display: "flex", flexWrap: "wrap", gap: 8 }}><Button onClick={() => setInvite({})}>Invite people</Button><Button onClick={() => setContactsOpen(true)}>Friends and contacts</Button></div>
+          <ActivityInbox onOpen={openResult} />
+          <CallHistoryPanel history={directCalls.history} error={directCalls.historyError} currentUserId={live.actor.memberId} memberName={(id) => view.memberNamesById[id] || id}
+            onRedial={(record) => { void actions.startGroupDirectCall(record.memberIds, record.mode, record.threadId); }}
+            onOpenConversation={(record) => {
+              setNavigationError("");
+              if (record.threadId) {
+                if (!view.threads.some(thread => thread.id === record.threadId && !thread.archivedAt)) { setNavigationError("This call's conversation is no longer available to you."); return; }
+                ui.showDirectThread(record.threadId); ui.selectDirectThread(record.threadId); handleNavigate(); return;
+              }
+              const others = record.memberIds.filter(id => id !== live.actor.memberId);
+              if (others.length !== 1) { setNavigationError("This group call has no saved conversation identity."); return; }
+              void actions.openDirectThreadForMember(others[0]).then(handleNavigate).catch(reason => setNavigationError(reason instanceof Error ? reason.message : "The conversation could not be opened."));
+            }}
+            onRemove={(id) => { void directCalls.removeHistory(id); }} onRefresh={directCalls.refreshHistory} onRetry={directCalls.retryHistory} />
+          <PersonalProductivityPanel productivity={productivity} onOpen={target => {
+            if (!["channel", "direct.thread", "thread"].includes(target.scopeType)) { setNavigationError("This saved item has an unsupported conversation."); return; }
+            if (target.roomId !== social.roomId) {
+              const appContext: Record<string, string> = target.scopeType === "channel" ? { view: "channel", channelId: target.scopeId, messageId: target.messageId }
+                : { view: target.scopeType === "thread" ? "thread" : "dm", threadId: target.scopeId, messageId: target.messageId };
+              void live.social.openRoom(target.roomId, appContext).catch(reason => setNavigationError(reason instanceof Error ? reason.message : "The saved room is unavailable.")); return;
+            }
+            openResult({ messageId: target.messageId, scope: { scopeType: target.scopeType as "channel" | "thread" | "direct.thread", scopeId: target.scopeId } });
+          }} />
+          <CommunityParticipation />
+          <ConversationCommands />
           <ChannelSidebar
             channels={sidebarChannels}
             categories={sidebarCategories}
@@ -190,7 +267,7 @@ export function ChatSidebar({
               currentUserId: live.actor.memberId,
               currentRoleIds: view.actorRoleIds,
               mutedVoiceParticipantIds,
-              onCreate: (input) => actions.createMediaRoom({ name: input.name, categoryId: input.categoryId, position: input.position, allowsVideo: true }),
+              onCreate: async (input) => { await actions.createMediaRoom({ name: input.name, categoryId: input.categoryId, position: input.position, allowsVideo: true }); },
               onArchive: actions.archiveMediaRoom,
               onDirectMessage: view.actorCanDirectMessage ? (memberId) => {
                 actions.openDirectThreadForMember(memberId);
@@ -202,9 +279,12 @@ export function ChatSidebar({
               },
               onOpenSettings: (roomId) => ui.openManageDialog("voice", roomId),
               onReorder: actions.reorderMediaRoom,
-              onToggleVoiceParticipantMute: ui.toggleVoiceParticipantMute
+              onToggleVoiceParticipantMute: voiceListeners.toggleParticipantMute
             }}
-            onCreateCategory={actions.createCategory}
+            onOpenInvites={(target) => setInvite({ target })}
+            onDuplicateChannel={view.actorCanCreateChannels ? actions.duplicateTextChannel : undefined}
+            onDuplicateRoom={view.actorCanManageRooms ? actions.duplicateMediaRoom : undefined}
+            onCreateCategory={async (input) => { await actions.createCategory(input); }}
             onCreateChannel={async (input) => { await actions.createTextChannel(input); }}
             onArchiveChannel={actions.archiveTextChannel}
             onOpenChannelSettings={(channelId) => ui.openManageDialog("channels", channelId)}
@@ -265,6 +345,7 @@ export function ChatSidebar({
           sfu={media.sfu}
           error={media.error}
           voicePreferences={voicePreferences}
+          voicePreferencesManagedByRuntime={true}
           mediaDeviceController={mediaDevices}
           reconnectRoom={view.reconnectRoom}
           screenShares={view.activeScreenShares}
@@ -283,5 +364,16 @@ export function ChatSidebar({
         />
       }
     />
+    {invite ? <InviteDialog target={invite.target} onClose={() => setInvite(undefined)} /> : null}
+    {contactsOpen ? <Modal open title="Friends and contacts" description="Manage account contacts and private conversations." icon={<span aria-hidden="true">@</span>} onClose={() => setContactsOpen(false)} footer={<Button onClick={() => setContactsOpen(false)}>Close</Button>}>
+      <ContactsPanel social={social} onMessage={(memberId) => { void actions.openDirectThreadForMember(memberId); setContactsOpen(false); handleNavigate(); }}
+        onOpenRoom={(id) => { void social.openRoom(id).catch(() => undefined); }}
+        onOpenConversation={(conversation) => {
+          if (conversation.roomId !== roomName) { void social.openConversation(conversation.id).catch(() => undefined); return; }
+          if (conversation.scopeType === "channel") ui.selectChannel(conversation.scopeId || "general"); else ui.selectDirectThread(conversation.threadId);
+          setContactsOpen(false); handleNavigate();
+        }} />
+    </Modal> : null}
+    </>
   );
 }

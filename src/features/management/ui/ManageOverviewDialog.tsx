@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Actor, Channel, ChannelVisibility, ChatState, MediaRoom, RoleDefinition } from "@entities/chat/model/types";
-import type { ManagementInvite, ManagementSnapshot } from "@mtngg/sdk/browser/management";
+import type { ManagementInvite, ManagementSnapshot, RoomAdmissionPolicy } from "@mtngg/sdk/browser/management";
 import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, MemberModerationStatus, ModerationAuditEntry, ModerationReport, RoleRule } from "@mtngg/sdk/browser";
 import type { IntegrationController } from "@mtngg/sdk/browser";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
-import { activeRoles, memberOptions } from "@entities/chat/model/roles";
+import { activeRoles, memberOptions, delegatedAssignableRoleIds } from "@entities/chat/model/roles";
 import { joinRequestsForState } from "@entities/chat/model/state";
 import { Glyph } from "@shared/ui/design";
 import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
@@ -36,6 +36,7 @@ type Props = {
   canManageRoles: boolean;
   canManageMembers: boolean;
   managementSnapshot?: ManagementSnapshot;
+  onUpdateAdmissionPolicy?: (policy: RoomAdmissionPolicy) => Promise<unknown>;
   initialTab?: ManagementTab;
   initialMemberId?: string;
   initialChannelId?: string;
@@ -46,7 +47,7 @@ type Props = {
   mediaDeviceController?: MediaDeviceController;
   onClose: () => void;
   onCreateCategory: (input: { name: string; position?: number }) => void;
-  onUpdateCategory: (id: string, input: { name?: string; position?: number }) => void;
+  onUpdateCategory: (id: string, input: { name?: string; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
   onReorderCategory: (id: string, position: number) => void;
   onArchiveCategory: (id: string) => void;
   onCreateChannel: (input: { name: string; topic?: string; group?: string; categoryId?: string; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
@@ -61,7 +62,8 @@ type Props = {
   onArchiveRole: (roleId: string) => void;
   onAssignMemberRoles: (memberId: string, roleIds: string[], displayName?: string) => Promise<void>;
   onApproveJoinRequest: (requestId: string) => void;
-  onBanMember: (memberId: string) => void;
+  onBanMember: (memberId: string, reason?: string) => void | Promise<void>;
+  onKickMember?: (memberId: string, reason?: string) => void | Promise<void>;
   onDenyJoinRequest: (requestId: string) => void;
   onDisableInvite: (inviteId: string) => void;
   onModerateMember: (memberId: string, input: { chatDisabled?: boolean; nameLocked?: boolean }) => void;
@@ -84,6 +86,7 @@ type Props = {
   onPublishRules?: (text: string, version: number, required?: boolean, reason?: string) => Promise<void>;
   onAcceptRules?: (version?: number) => Promise<void>;
   onReportInbox?: () => Promise<ModerationReport[]>;
+  onOpenReportContext?: (report: ModerationReport, reference?: string) => void;
   onResolveReport?: (reportId: string, status: "resolved" | "dismissed", reason?: string) => Promise<void>;
   onAuditQuery?: () => Promise<ModerationAuditEntry[]>;
   onActiveAutoMod?: () => Promise<AutoModPolicy | undefined>;
@@ -121,9 +124,11 @@ type Props = {
 function allowedTabs(input: {
   canCreateChannels: boolean;
   canManageAnything: boolean;
+  canModerateSafety?: boolean;
   canManageMembers: boolean;
   canManageRoles: boolean;
   canManageRooms: boolean;
+  canAssignRoles?: boolean;
   includeAudio: boolean;
 }) {
   return MANAGEMENT_TABS.filter((item) => {
@@ -131,10 +136,10 @@ function allowedTabs(input: {
     if (item.id === "channels") return input.canCreateChannels;
     if (item.id === "voice") return input.canManageRooms;
     if (item.id === "roles") return input.canManageRoles;
-    if (item.id === "members") return input.canManageRoles;
-    if (item.id === "admin") return input.canManageMembers;
+    if (item.id === "members") return input.canManageRoles || input.canAssignRoles === true;
+    if (item.id === "admin") return input.canManageMembers || input.canModerateSafety === true;
     if (item.id === "bots") return input.canManageMembers;
-    if (item.id === "community") return input.canManageMembers;
+    if (item.id === "community") return true;
     if (item.id === "integrations") return input.canManageMembers;
     if (item.id === "audio") return input.includeAudio;
     return false;
@@ -191,6 +196,7 @@ export function ManageOverviewDialog({
   canManageRoles,
   canManageMembers,
   managementSnapshot,
+  onUpdateAdmissionPolicy,
   initialTab,
   initialMemberId,
   initialChannelId,
@@ -217,6 +223,7 @@ export function ManageOverviewDialog({
   onAssignMemberRoles,
   onApproveJoinRequest,
   onBanMember,
+  onKickMember,
   onDenyJoinRequest,
   onDisableInvite,
   onModerateMember,
@@ -239,6 +246,7 @@ export function ManageOverviewDialog({
   onPublishRules,
   onAcceptRules,
   onReportInbox,
+  onOpenReportContext,
   onResolveReport,
   onAuditQuery,
   onActiveAutoMod,
@@ -287,13 +295,14 @@ export function ManageOverviewDialog({
         description: managed.description || "",
         color: managed.color || projected?.color || "",
         rank: projected?.rank || 0,
+        ...(Number.isSafeInteger(managed.position) ? { position: managed.position } : {}),
         systemRole: managed.systemRole ?? projected?.systemRole ?? false,
         archivedAt: null
       });
     }
     return [...byId.values()]
       .filter((role) => !role.archivedAt)
-      .sort((left, right) => (Number(right.rank) || 0) - (Number(left.rank) || 0) || left.name.localeCompare(right.name));
+      .sort((left, right) => (Number(right.rank) || 0) - (Number(left.rank) || 0) || Number((right as any).position || 0) - Number((left as any).position || 0) || left.name.localeCompare(right.name));
   }, [managementSnapshot?.roles, state]);
   const channels = useMemo(() => activeChannels(state.channels || []), [state.channels]);
   const botChannelAccessByMemberId = useMemo(() => {
@@ -337,15 +346,19 @@ export function ManageOverviewDialog({
     return [...byMemberId.values()].sort((left, right) => left.name.localeCompare(right.name));
   }, [actor, managementSnapshot, memberPreferences, state]);
   const pendingAdminCount = useMemo(() => joinRequestsForState(state).filter((request) => request.status === "pending").length, [state]);
-  const canManageAnything = canCreateChannels || canManageRooms || canManageRoles || canManageMembers;
+  const delegatedRoles = delegatedAssignableRoleIds(actor, state);
+  const canAssignRoles = canManageRoles || delegatedRoles.length > 0;
+  const canManageAnything = canCreateChannels || canManageRooms || canManageRoles || canManageMembers || canModerateSafety || canAssignRoles;
   const tabs = useMemo(() => allowedTabs({
+    canAssignRoles,
     canCreateChannels,
     canManageAnything,
+    canModerateSafety,
     canManageMembers,
     canManageRoles,
     canManageRooms,
     includeAudio: initialTab === "audio"
-  }), [canCreateChannels, canManageAnything, canManageMembers, canManageRoles, canManageRooms, initialTab]);
+  }), [canCreateChannels, canManageAnything, canModerateSafety, canManageMembers, canManageRoles, canManageRooms, canAssignRoles, initialTab]);
   const workspaceTabs = tabs.filter((item) => ["overview", "channels", "voice", "roles", "members"].includes(item.id));
   const governanceTabs = tabs.filter((item) => ["bots", "admin", "community", "integrations"].includes(item.id));
   const deviceTabs = tabs.filter((item) => item.id === "audio");
@@ -616,13 +629,13 @@ export function ManageOverviewDialog({
             ) : null}
             {tab === "members" ? (
               <ManageMembersTab
-                canManageRoles={canManageRoles}
+                canManageRoles={canAssignRoles}
                 initialMemberId={initialMemberId}
                 memberPreferences={memberPreferences}
                 members={members}
                 profileOnly={profileOnly}
                 roleDefinitions={state.roleDefinitions}
-                roles={roles}
+                roles={canManageRoles ? roles : roles.filter(role => delegatedRoles.includes(role.id))}
                 managementRoles={managementSnapshot?.roles}
                 managementScopes={managementSnapshot?.scopes}
                 onAssignMemberRoles={onAssignMemberRoles}
@@ -644,10 +657,12 @@ export function ManageOverviewDialog({
               <ManageAdminTab
                 actor={actor}
                 canManageMembers={canManageMembers}
+                onUpdateAdmissionPolicy={onUpdateAdmissionPolicy}
                 managementSnapshot={managementSnapshot}
                 state={state}
                 onApproveJoinRequest={onApproveJoinRequest}
                 onBanMember={onBanMember}
+                onKickMember={onKickMember}
                 onDenyJoinRequest={onDenyJoinRequest}
                 onDisableInvite={onDisableInvite}
                 onModerateMember={onModerateMember}
@@ -667,6 +682,7 @@ export function ManageOverviewDialog({
                 onPublishRules={onPublishRules}
                 onAcceptRules={onAcceptRules}
                 onReportInbox={onReportInbox}
+                onOpenReportContext={onOpenReportContext}
                 onResolveReport={onResolveReport}
                 onAuditQuery={onAuditQuery}
                 onActiveAutoMod={onActiveAutoMod}

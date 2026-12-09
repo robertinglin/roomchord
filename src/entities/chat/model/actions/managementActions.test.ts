@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { managementActions } from "./managementActions";
 
-function setup(role: string = "admin") {
+function setup(role: string = "admin", canCreateInvites = role === "admin" || role === "owner") {
   const dispatch = vi.fn().mockResolvedValue(undefined);
   const createInvite = vi.fn(async (value) => ({ id: "invite-1", status: "active", createdAt: 1, ...value }));
   const live = {
@@ -18,7 +18,7 @@ function setup(role: string = "admin") {
       }
     },
     management: {
-      getSnapshot: vi.fn(async () => ({ members: [], invites: [] })),
+      getSnapshot: vi.fn(async () => ({ members: [], invites: [], canCreateInvites })),
       invites: { create: createInvite }
     }
   };
@@ -195,12 +195,18 @@ describe("role management actions", () => {
   it("creates invites through the authoritative management client", async () => {
     const { createInvite, handlers } = setup("owner");
     await handlers.createInvite({ name: "Reviewers", roleId: "member", maxUses: 4, expiresAt: 123 });
-    expect(createInvite).toHaveBeenCalledWith({ name: "Reviewers", roleId: "member", maxUses: 4, expiresAt: 123 });
+    expect(createInvite).toHaveBeenCalledWith(expect.objectContaining({ name: "Reviewers", roleId: "member", maxUses: 4, expiresAt: 123 }));
   });
 
-  it("does not create invites for non-administrators", async () => {
+  it("does not create invites when current room authority denies invitation creation", async () => {
     const { createInvite, handlers } = setup("moderator");
-    await expect(handlers.createInvite({ roleId: "member" })).rejects.toThrow("administrator role");
+    await expect(handlers.createInvite({ roleId: "member" })).rejects.toThrow("cannot create invitations");
     expect(createInvite).not.toHaveBeenCalled();
+  });
+
+  it("allows member invitations only when the current signed room policy permits them", async () => {
+    const { createInvite, handlers } = setup("member", true);
+    await handlers.createInvite({ roleId: "guest", maxUses: 1, landingTarget: { channelId: "general" } });
+    expect(createInvite).toHaveBeenCalledWith(expect.objectContaining({ roleId: "guest", maxUses: 1, landingTarget: { channelId: "general" } }));
   });
 });

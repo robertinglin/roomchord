@@ -1,12 +1,11 @@
-import { useEffect } from "react";
-import { markChannelRead, markReadTag } from "./channelRead";
-import { messageAnchorId, messageIdFromHash } from "@entities/chat/model/messageLinks";
+import { useEffect, useRef } from "react";
+import { MESSAGE_NAVIGATION_EVENT, messageIdFromHash } from "@entities/chat/model/messageLinks";
 import { VOICE_RECONNECT_WINDOW_MS, type RecentVoiceJoin } from "@entities/chat/model/localVoiceReconnect";
-import { latestDirectMessageTime } from "@entities/chat/model/state";
 import type { ChatUiActions } from "@entities/chat/model/chatUiStore";
 import type { ChatState, DirectThread, Message } from "@entities/chat/model/types";
 import { currentHash, directThreadForUsers, hasDirectMessages, linkedMessageLocation } from "@entities/chat/model/chatViewModel";
 import type { Room } from "@mtngg/sdk/client";
+import { messageTargetFromHash, resolveConversationMessage } from "@entities/chat/model/conversationNavigation";
 import type { Mosh} from "../../../../types";
 
 export type ChatSyncEffectsInput = {
@@ -66,32 +65,47 @@ export function useChatSyncEffects(input: ChatSyncEffectsInput) {
     if (hasDirectMessages(state, draftDirectThread.id)) ui.clearDraftDirectThread(draftDirectThread.id);
   }, [draftDirectThread, state, ui, currentThreadId]);
 
-  useEffect(() => {
-    function openLinkedMessage(hash = currentHash()) {
-      if (!messageIdFromHash(hash)) {
-        ui.clearRoutedHash();
-        return;
-      }
-      const location = linkedMessageLocation(state, hash, messageIdFromHash);
-      if (!location) return;
-      ui.openLinkedMessage(location, hash);
+  const routed = useRef("");
+  const linkRequest = useRef<AbortController | undefined>(undefined);
+  const currentInput = useRef(input);
+  currentInput.current = input;
+  const routeLink = useRef<(hash?: string, repeat?: boolean) => void>(() => {});
+  routeLink.current = (hash = currentHash(), repeat = false) => {
+    const current = currentInput.current;
+    let target = messageTargetFromHash(hash);
+    const context = current.live?.appContext;
+    if (!target && typeof context?.messageId === "string") {
+      const scope = context.view === "thread" && context.threadId ? { scopeType: "thread" as const, scopeId: context.threadId }
+        : context.view === "dm" && context.threadId ? { scopeType: "direct.thread" as const, scopeId: context.threadId }
+        : context.channelId ? { scopeType: "channel" as const, scopeId: context.channelId } : undefined;
+      target = { messageId: context.messageId, scope };
+      hash = `account:${JSON.stringify(context)}`;
     }
-
-    const onHashChange = () => openLinkedMessage();
-    openLinkedMessage();
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, [state.directMessages, state.messages, ui]);
-
-  useEffect(() => {
-    if (!pendingScrollMessageId || !feedMessages.some((message) => message.id === pendingScrollMessageId)) return;
-    window.requestAnimationFrame(() => {
-      const target = document.getElementById(messageAnchorId(pendingScrollMessageId));
-      target?.scrollIntoView?.({ block: "center" });
-      target?.focus({ preventScroll: true });
-      ui.setPendingScrollMessageId(undefined);
+    if (!target) { routed.current = ""; current.ui.clearRoutedHash(); return; }
+    if (!repeat && routed.current === hash) return;
+    linkRequest.current?.abort();
+    const controller = new AbortController(); linkRequest.current = controller;
+    routed.current = hash;
+    current.ui.setNavigationError?.(undefined);
+    const cached = linkedMessageLocation(current.state, `#message-${encodeURIComponent(target.messageId!)}`, messageIdFromHash);
+    const resolution = current.live ? resolveConversationMessage(current.live, target, controller.signal) : cached ? Promise.resolve(cached) : Promise.reject(new Error("This message is unavailable."));
+    void resolution.then(location => {
+      if (controller.signal.aborted) return;
+      current.ui.openLinkedMessage(location, hash);
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      current.ui.setNavigationError?.(error instanceof Error ? error.message : "The message link could not be opened.");
+      current.ui.setPendingScrollMessageId(undefined);
     });
-  }, [feedMessages, pendingScrollMessageId, ui]);
+  };
+  useEffect(() => {
+    const onHashChange = () => routeLink.current();
+    const onRequest = (event: Event) => routeLink.current((event as CustomEvent<{ hash?: string }>).detail?.hash, true);
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener(MESSAGE_NAVIGATION_EVENT, onRequest);
+    return () => { linkRequest.current?.abort(); window.removeEventListener("hashchange", onHashChange); window.removeEventListener(MESSAGE_NAVIGATION_EVENT, onRequest); };
+  }, [input.live, ui]);
+  useEffect(() => { routeLink.current(); }, [state.directMessages, state.messages, state.comments, state.commentThreads, input.live?.appContext, ui]);
 
   useEffect(() => {
     if (!recentVoiceJoin) return undefined;
@@ -106,35 +120,4 @@ export function useChatSyncEffects(input: ChatSyncEffectsInput) {
     if (joinedMediaRoomId && state.rooms.some((room) => room.id === joinedMediaRoomId && room.archivedAt)) ui.archiveJoinedMediaRoom(joinedMediaRoomId);
   }, [joinedMediaRoomId, state.rooms, ui]);
 
-  useEffect(() => {
-    if (showingDm || !currentChannelId) return;
-    const memberId = input.live?.actor.memberId;
-    const readTag = memberId ? state.members?.[memberId]?.readTags?.["channel:" + currentChannelId] : undefined;
-    void markChannelRead(input.live, feedMessages, currentChannelId, readTag);
-  }, [currentChannelId, feedMessages, showingDm, input.live, state.members]);
-
-  useEffect(() => {
-    if (!showingDm || !currentThreadId) return;
-    const latest = latestDirectMessageTime(state, currentThreadId);
-    ui.markDirectThreadRead(currentThreadId, latest);
-
-    if (input.live) {
-      const latestMessage = Object.values(state.directMessages || {})
-        .filter((message) => message.threadId === currentThreadId && !message.deletedAt)
-        .reduce((current, message) => {
-          if (!current) return message;
-          const currentAt = Number(current.createdAt || 0);
-          const messageAt = Number(message.createdAt || 0);
-          return messageAt > currentAt || messageAt === currentAt && String(message.id) > String(current.id) ? message : current;
-        }, undefined as Message | undefined);
-      if (latestMessage) {
-        const topic = "direct.thread:" + currentThreadId;
-        const readTag = state.members?.[input.live.actor.memberId]?.readTags?.[topic];
-        void markReadTag(input.live, "direct.thread", currentThreadId, {
-          createdAt: Number(latestMessage.createdAt || 0),
-          operationId: String(latestMessage.id)
-        }, readTag);
-      }
-    }
-  }, [currentThreadId, showingDm, state, ui, input.live]);
 }

@@ -40,7 +40,7 @@ export namespace Mosh {
   /** From the comments plugin. */
   export interface CommentThread { id: ThreadId; scopeType: ScopeType; scopeId: string; title: string | null; visibility: "members" | "moderators" | "private" | (string & {}); source?: { kind: "channel" | "direct.thread" | (string & {}); scopeId: string; messageId: MessageId } | null; privateMemberIds: MemberId[]; lifecycle: "open" | "archived" | "locked" | (string & {}); resolved: boolean; createdBy?: MemberId; createdByName?: string; createdAt: number; lastCommentAt?: number; resolvedAt?: number; resolvedBy?: MemberId; archivedAt?: number; lockedAt?: number; }
   /** From the comments plugin. */
-  export interface Comment { id: CommentId; threadId: ThreadId; scopeType?: ScopeType; scopeId?: string; parentId?: CommentId | null; body: string; authorId: MemberId; authorName?: string; createdAt: number; updatedAt?: number; editedAt?: number; deletedAt?: number | null; deleteReason?: string; reactions: Reactions; }
+  export interface Comment { operationId?: string; ledgerId?: string; attachmentIds?: string[]; mentionIds?: MemberId[]; id: CommentId; threadId: ThreadId; scopeType?: ScopeType; scopeId?: string; parentId?: CommentId | null; body: string; authorId: MemberId; authorName?: string; createdAt: number; updatedAt?: number; editedAt?: number; deletedAt?: number | null; deleteReason?: string; reactions: Reactions; }
   /** Comments and threads visible in one scope. */
   export interface ScopedComments { threads: CommentThread[]; comments: Comment[]; }
 
@@ -71,7 +71,9 @@ export namespace Mosh {
   export interface Attachment { id: string; scopeType?: ScopeType; scopeId?: string; url?: string; title?: string; mimeType?: string | null; sizeBytes?: number | null; provider?: string | null; note?: string | null; addedAt?: number; removedAt?: number | null; }
 
   /** From the calendar plugin. */
-  export interface CalendarEvent { id: string; scopeType?: ScopeType; scopeId?: string; title: string; startsAt?: number; endsAt?: number | null; location?: string | null; description?: string | null; cancelledAt?: number | null; }
+  export interface CalendarEvent { id: string; scopeType?: ScopeType; scopeId?: string; title: string; startsAt?: number; endsAt?: number | null; location?: string | null; description?: string | null; createdBy?: string; updatedAt?: number; cancelledAt?: number | null; }
+  export interface CalendarRsvp { id: string; eventId: string; memberId: MemberId; status: "going" | "maybe" | "declined"; updatedAt: number; }
+  export interface CalendarNotification { id: string; eventId: string; recipientId: MemberId; actorId: MemberId; status: "going" | "maybe" | "declined" | "updated" | "cancelled"; readAt: number | null; createdAt: number; cancelledAt?: number | null; }
 
   /** From the polls plugin. */
   export interface PollOption { id: string; label: string; }
@@ -125,7 +127,7 @@ export namespace Mosh {
     scopeId: string;
     scopeType: string;
     updatedAt?: number;
-    visibility: "public" | "private";
+    visibility: "private" | "public";
   }
   /**
    * From primary model collection `channels`.
@@ -201,6 +203,8 @@ export namespace Mosh {
     editedAt: null | number;
     embeds: MessageEmbed[];
     id: MessageId;
+    ledgerId: string;
+    operationId: string;
     pinnedAt: null | number;
     pinnedBy: MemberId | null;
     reactions: Reactions;
@@ -240,6 +244,7 @@ export namespace Mosh {
     color: string;
     description: string;
     id: RoleId;
+    invites?: { defaultRole: string; roles: string[] };
     name: string;
     rank: number;
     systemRole: boolean;
@@ -258,6 +263,8 @@ export namespace Mosh {
     activity: Activity[];
     attachments: Record<string, Attachment>;
     calendarEvents: Record<string, CalendarEvent>;
+    calendarNotifications: Record<string, CalendarNotification>;
+    calendarRsvps: Record<string, CalendarRsvp>;
     callRoutes: Record<string, CallRoute>;
     categories: Category[];
     channels: Channel[];
@@ -271,7 +278,6 @@ export namespace Mosh {
     joinRequests: Record<string, JoinRequest>;
     members: Record<string, Member>;
     messages: Record<MessageId, Message>;
-    notifications: unknown;
     pinnedChannels: PinnedChannel[];
     polls: Record<string, Poll>;
     presence: Record<string, RoomPresence>;
@@ -279,7 +285,6 @@ export namespace Mosh {
     reactions: Record<string, ScopedReaction>;
     roleDefinitions: Record<RoleId, RoleDefinition>;
     rooms: MediaRoom[];
-    rsvps: unknown;
     screenShares: Record<ShareId, ScreenShare>;
     shares: Record<string, FileShare>;
     voiceRoomPlacements: VoiceRoomPlacement[];
@@ -290,7 +295,7 @@ export namespace Mosh {
     /**
      * Requires `member` role.
      * messageId: string, <= 200
-     * body: string, <= 4000
+     * body: text, <= 4000
      * embeds: array
      */
     messageEdit: { messageId: MessageId; body: string; embeds?: MessageEmbed[] };
@@ -304,32 +309,36 @@ export namespace Mosh {
      * Requires one of `guest`, `member` roles.
      * channelId: string, <= 200
      * replyToId: string, <= 200
-     * body: string, <= 4000
-     * mentionIds: array
+     * body: text, <= 4000
+     * notifyReply: boolean
+     * mentionIds: array, <= 100
      * attachmentIds: array
      * tagIds: array, <= 32
      * customMediaRefs: array, <= 64
      */
-    messageReply: { channelId: ChannelId; replyToId: MessageId; body: string; mentionIds?: string[]; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
+    messageReply: { channelId: ChannelId; replyToId: MessageId; body: string; notifyReply?: boolean; mentionIds?: string[]; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
     /**
      * Requires one of `guest`, `member` roles.
      * channelId: string, <= 200
-     * body: string, <= 4000
+     * body: text, <= 4000
      * embeds: array
-     * mentionIds: array
+     * mentionIds: array, <= 100
      * attachmentIds: array
      * tagIds: array, <= 32
      * customMediaRefs: array, <= 64
      */
     messageSend: { channelId: ChannelId; body: string; embeds?: MessageEmbed[]; mentionIds?: string[]; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
     /**
-     * body: string
+     * body: text, <= 4000
      * threadId: string
      * scopeType: string
      * scopeId: string
      * parentId: string
+     * attachmentIds: array
+     * mentionIds: array
+     * notifyReply: boolean
      */
-    commentsAdd: { body: string; threadId?: ThreadId; parentId?: CommentId } & Partial<ScopeRef>;
+    commentsAdd: { body: string; threadId?: ThreadId; parentId?: CommentId; attachmentIds?: string[]; mentionIds?: string[]; notifyReply?: boolean } & Partial<ScopeRef>;
     /**
      * commentId: string
      * reason: string
@@ -337,7 +346,7 @@ export namespace Mosh {
     commentsDelete: { commentId: CommentId; reason?: string };
     /**
      * commentId: string
-     * body: string
+     * body: text, <= 4000
      */
     commentsEdit: { commentId: CommentId; body: string };
     /**
@@ -354,13 +363,13 @@ export namespace Mosh {
      * scopeType: string
      * scopeId: string
      * title: string
-     * visibility: string
-     * source: string
-     * sourceMessage: string
-     * memberIds: string
-     * privateMemberIds: string
+     * visibility: enum
+     * source: object
+     * sourceMessage: object
+     * memberIds: array
+     * privateMemberIds: array
      */
-    commentsThreadCreate: { title?: string; visibility?: string; source?: string; sourceMessage?: string; memberIds?: string; privateMemberIds?: string } & ScopeRef;
+    commentsThreadCreate: { title?: string; visibility?: "members" | "moderators" | "private"; source?: { kind: string; scopeId: string; messageId: string }; sourceMessage?: { kind: string; scopeId: string; messageId: string }; memberIds?: string[]; privateMemberIds?: string[] } & ScopeRef;
     /**
      * Requires `member` role.
      * memberId: string
@@ -557,8 +566,11 @@ export namespace Mosh {
      * categoryId: string, <= 200
      * name: string, <= 80
      * position: number, >= 0
+     * visibility: enum
+     * allowedRoleIds: array, <= 100
+     * allowedMemberIds: array, <= 1000
      */
-    categoryUpdate: { categoryId: string; name?: string; position?: number };
+    categoryUpdate: { categoryId: string; name?: string; position?: number; visibility?: "public" | "private"; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
     /**
      * Requires `admin` role.
      * categoryId: string, <= 200
@@ -644,11 +656,12 @@ export namespace Mosh {
      * name: string, <= 100
      * parentScopeType: string, <= 80
      * parentScopeId: string, <= 180
+     * locked: boolean
      * allowsVideo: boolean
      * group: string, <= 80, nullable, omit to leave unchanged; null to clear
      * kind: string
      */
-    mediaRoomCreateScoped: { roomId: RoomId; name: string; parentScopeType: string; parentScopeId: string; allowsVideo?: boolean; group?: null | string; kind?: string };
+    mediaRoomCreateScoped: { roomId: RoomId; name: string; parentScopeType: string; parentScopeId: string; locked?: boolean; allowsVideo?: boolean; group?: null | string; kind?: string };
     /**
      * Requires `moderator` role.
      * roomId: string, <= 200
@@ -666,10 +679,13 @@ export namespace Mosh {
      * name: string, <= 120
      * description: string, <= 500, nullable, omit to leave unchanged; null to clear
      * color: string, <= 40, nullable, omit to leave unchanged; null to clear
+     * position: number, >= 0, <= 1000000
+     * assignmentManagerRoleIds: array, <= 32
+     * delegationExpiresAt: number, nullable, omit to leave unchanged; null to clear
      * reason: string, <= 500, nullable, omit to leave unchanged; null to clear
      * disabledAt: number, >= 0, nullable, omit to leave unchanged; null to clear
      */
-    roleCreate: { roleId: RoleId; rules: unknown[]; name?: string; description?: null | string; color?: null | string; reason?: null | string; disabledAt?: null | number };
+    roleCreate: { roleId: RoleId; rules: unknown[]; name?: string; description?: null | string; color?: null | string; position?: number; assignmentManagerRoleIds?: unknown[]; delegationExpiresAt?: null | number; reason?: null | string; disabledAt?: null | number };
     /**
      * Requires `admin` role.
      * roleId: string, <= 120
@@ -680,26 +696,35 @@ export namespace Mosh {
      * name: string, <= 120
      * description: string, <= 500, nullable, omit to leave unchanged; null to clear
      * color: string, <= 40, nullable, omit to leave unchanged; null to clear
+     * position: number, >= 0, <= 1000000
+     * assignmentManagerRoleIds: array, <= 32
+     * delegationExpiresAt: number, nullable, omit to leave unchanged; null to clear
      * disabledAt: number, >= 0, nullable, omit to leave unchanged; null to clear
      */
-    roleUpdate: { roleId: RoleId; generation: number; revision: number; previousHash: string; rules: unknown[]; name?: string; description?: null | string; color?: null | string; disabledAt?: null | number };
+    roleUpdate: { roleId: RoleId; generation: number; revision: number; previousHash: string; rules: unknown[]; name?: string; description?: null | string; color?: null | string; position?: number; assignmentManagerRoleIds?: unknown[]; delegationExpiresAt?: null | number; disabledAt?: null | number };
     /**
-     * Requires `admin` role.
+     * Requires `member` role.
      * memberId: string, <= 240
      * roleId: string, <= 120
      * generation: number, >= 1
      * expiresAt: number, >= 0
+     * revision: number, >= 1
+     * definitionHash: string, <= 80
+     * delegationControlId: string, <= 96
      * reason: string, <= 500, nullable, omit to leave unchanged; null to clear
      */
-    memberRoleAssign: { memberId: MemberId; roleId: RoleId; generation: number; expiresAt?: number; reason?: null | string };
+    memberRoleAssign: { memberId: MemberId; roleId: RoleId; generation: number; expiresAt?: number; revision?: number; definitionHash?: string; delegationControlId?: string; reason?: null | string };
     /**
-     * Requires `admin` role.
+     * Requires `member` role.
      * memberId: string, <= 240
      * roleId: string, <= 120
      * generation: number, >= 1
+     * revision: number, >= 1
+     * definitionHash: string, <= 80
+     * delegationControlId: string, <= 96
      * reason: string, <= 500, nullable, omit to leave unchanged; null to clear
      */
-    memberRoleUnassign: { memberId: MemberId; roleId: RoleId; generation: number; reason?: null | string };
+    memberRoleUnassign: { memberId: MemberId; roleId: RoleId; generation: number; revision?: number; definitionHash?: string; delegationControlId?: string; reason?: null | string };
     /**
      * Requires `admin` role.
      * roleId: string, <= 120
@@ -783,7 +808,7 @@ export namespace Mosh {
      */
     channelSlowmode: { [key: string]: unknown };
     /**
-     * Requires `member` role.
+     * Requires `guest` role.
      */
     memberReport: { [key: string]: unknown };
     /**
@@ -902,6 +927,16 @@ export namespace Mosh {
     /**
      * Requires `member` role.
      * eventId: string
+     * title: string
+     * startsAt: number
+     * endsAt: number
+     * location: string
+     * description: string
+     */
+    calendarEventUpdate: { eventId: string; title: string; startsAt: number; endsAt?: number; location?: string; description?: string };
+    /**
+     * Requires `member` role.
+     * eventId: string
      * status: string
      */
     calendarEventRsvp: { eventId: string; status: string };
@@ -912,16 +947,51 @@ export namespace Mosh {
     calendarNotificationRead: { notificationId: string };
     /**
      * Requires `moderator` role.
+     * channelId: string
+     * followId: string
+     * source: object
+     * publishers: array
+     */
+    announcementFollow: { channelId: ChannelId; followId: string; source: { [key: string]: unknown }; publishers: unknown[] };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * followId: string
+     */
+    announcementUnfollow: { channelId: ChannelId; followId: string };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * proof: object
+     */
+    announcementPublish: { channelId: ChannelId; proof: { [key: string]: unknown } };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * followId: string
+     * proof: object
+     */
+    announcementRevise: { channelId: ChannelId; followId: string; proof: { [key: string]: unknown } };
+    /**
+     * Requires `moderator` role.
+     * channelId: string
+     * followId: string
+     * proof: object
+     */
+    announcementDeliver: { channelId: ChannelId; followId: string; proof: { [key: string]: unknown } };
+    /**
+     * Requires `moderator` role.
      * scopeType: string
      * scopeId: string
      * name: string
+     * channelId: string, <= 200
      * kind: string
      * mediaRoomId: string
      * postingPolicy: string
      * threadPolicy: string
      * speakerPolicy: string
      */
-    channelKindCreate: { name: string; kind?: string; mediaRoomId?: string; postingPolicy?: string; threadPolicy?: string; speakerPolicy?: string } & ScopeRef;
+    channelKindCreate: { name: string; channelId?: ChannelId; kind?: string; mediaRoomId?: string; postingPolicy?: string; threadPolicy?: string; speakerPolicy?: string } & ScopeRef;
     /**
      * Requires `moderator` role.
      * channelId: string
@@ -1178,8 +1248,14 @@ export namespace Mosh {
     pollCreate: "poll.create";
     pollVote: "poll.vote";
     pollClose: "poll.close";
+    calendarEventUpdate: "calendar.event.update";
     calendarEventRsvp: "calendar.event.rsvp";
     calendarNotificationRead: "calendar.notification.read";
+    announcementFollow: "channel.announcement.follow";
+    announcementUnfollow: "channel.announcement.unfollow";
+    announcementPublish: "channel.announcement.publish";
+    announcementRevise: "channel.announcement.revise";
+    announcementDeliver: "channel.announcement.deliver";
     channelKindCreate: "channel.create";
     channelPostingPolicy: "channel.posting.policy";
     channelThreadPolicy: "channel.thread.policy";
@@ -1264,8 +1340,8 @@ export namespace Mosh {
     mediaRoomUpdate: { operationType: "media.room.update"; authorize: { scoped: { record: { collection: "rooms"; idField: "roomId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId" }; minimumLevel: "moderator" } } };
     roleCreate: { operationType: "access.role.define"; authorize: { roles: ["admin"] } };
     roleUpdate: { operationType: "access.role.update"; authorize: { roles: ["admin"] } };
-    memberRoleAssign: { operationType: "access.role.assign"; authorize: { roles: ["admin"] } };
-    memberRoleUnassign: { operationType: "access.role.unassign"; authorize: { roles: ["admin"] } };
+    memberRoleAssign: { operationType: "access.role.assign"; authorize: { roles: ["member"] } };
+    memberRoleUnassign: { operationType: "access.role.unassign"; authorize: { roles: ["member"] } };
     roleTombstone: { operationType: "access.role.tombstone"; authorize: { roles: ["admin"] } };
     scopeMemberOverrideSet: { operationType: "scope.member.override.set"; authorize: { roles: ["admin"] } };
     scopeMemberOverrideRemove: { operationType: "scope.member.override.remove"; authorize: { roles: ["admin"] } };
@@ -1295,8 +1371,14 @@ export namespace Mosh {
     pollCreate: { operationType: "poll.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
     pollVote: { operationType: "poll.vote"; authorize: { roles: ["member"] } };
     pollClose: { operationType: "poll.close"; authorize: { roles: ["moderator"] } };
+    calendarEventUpdate: { operationType: "calendar.event.update"; authorize: { scoped: { record: { collection: "events"; idField: "eventId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "createdBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     calendarEventRsvp: { operationType: "calendar.event.rsvp"; authorize: { roles: ["member"] } };
     calendarNotificationRead: { operationType: "calendar.notification.read"; authorize: { roles: ["member"] } };
+    announcementFollow: { operationType: "channel.announcement.follow"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
+    announcementUnfollow: { operationType: "channel.announcement.unfollow"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
+    announcementPublish: { operationType: "channel.announcement.publish"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
+    announcementRevise: { operationType: "channel.announcement.revise"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
+    announcementDeliver: { operationType: "channel.announcement.deliver"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
     channelKindCreate: { operationType: "channel.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "moderator" } } };
     channelPostingPolicy: { operationType: "channel.posting.policy"; authorize: { roles: ["moderator"] } };
     channelThreadPolicy: { operationType: "channel.thread.policy"; authorize: { roles: ["moderator"] } };
@@ -1334,7 +1416,7 @@ export namespace Mosh {
     onlineMembers: PresenceMember[];
     upcomingEvents: CalendarEvent[];
     eventsForScope: CalendarEvent[];
-    calendarNotificationsForMember: unknown;
+    calendarNotificationsForMember: CalendarNotification[];
     pollsForScope: Poll[];
     pollForId: Poll | null;
     channelsForScope: ChannelKind[];

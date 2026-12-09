@@ -18,6 +18,9 @@ export default defineConfig({
     dedupe: ["react", "react-dom"]
   },
   test: {
+    // Vitest suites live next to the frontend source. test/ and services/ use
+    // node:test (`pnpm test`), and e2e/ uses Playwright.
+    include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     setupFiles: ["src/shared/testing/setup.ts"],
     globals: true,

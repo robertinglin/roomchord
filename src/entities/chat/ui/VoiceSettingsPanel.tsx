@@ -13,6 +13,7 @@ import { pttKeyFromKeyboardEvent, voiceProcessingSettingsFromPreferences, type V
 import { Switch } from "@shared/ui/SettingsControls";
 import { range, button, misc } from "@shared/ui/manage.styles";
 import { voiceSettingsStyles as vs } from "@entities/chat/ui/voiceSettings.styles";
+import { CameraDeviceControls } from "./CameraDeviceControls";
 
 const MIN_POSITIVE_INPUT_GAIN = 0.01;
 const MAX_INPUT_GAIN = 3;
@@ -232,6 +233,7 @@ export function VoiceSettingsPanel({
             <label {...stylex.props(vs.device)}><span {...stylex.props(vs.label)}>Input device</span><select aria-label="Input device" value={mediaDeviceState.selectedInputDeviceId || ""} onChange={(event) => { void changeInputDevice(event.target.value); }} {...stylex.props(vs.selectLike)}><option value="">System default</option>{inputDevices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label || "Microphone"}</option>)}</select></label>
             <label {...stylex.props(vs.device)}><span {...stylex.props(vs.label)}>Output device</span><select aria-label="Output device" value={mediaDeviceState.selectedOutputDeviceId || ""} onChange={(event) => { void changeOutputDevice(event.target.value); }} {...stylex.props(vs.selectLike)}><option value="">System default</option>{outputDevices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label || "Speaker"}</option>)}</select></label>
           </div>
+          <CameraDeviceControls controller={mediaDeviceController} state={mediaDeviceState} />
           <p {...stylex.props(vs.notice)}>{mediaDeviceState.outputSelectionSupported ? "Device choices are saved locally for this browser." : "Speaker selection depends on browser output-routing support."}</p>
           {mediaDeviceError ? <p {...stylex.props(vs.error)}>{mediaDeviceError}</p> : null}
         </section>

@@ -4,10 +4,14 @@ import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiSto
 import { PresencePanel } from "@features/presence/ui/PresencePanel";
 
 export function ChatPresenceRail({ compact = false }: { compact?: boolean }) {
-  const { actions, directCalls, live, media, view } = useChatRuntime();
+  const { actions, directCalls, live, media, social, view } = useChatRuntime();
   const ui = useChatUiActions();
-  const memberPreferences = useChatUiStore((value) => value.memberPreferences);
+  const localPreferences = useChatUiStore((value) => value.memberPreferences);
+  const memberPreferences = { ...localPreferences, ...social.memberPreferences };
+  const act = (work: Promise<unknown>) => { void work.catch(() => undefined); };
   return (
+    <>
+    {social.error ? <p role="alert">{social.error}</p> : null}
     <PresencePanel
       compact={compact}
       actor={live.actor}
@@ -35,8 +39,9 @@ export function ChatPresenceRail({ compact = false }: { compact?: boolean }) {
         ui.openMemberProfileDialog(memberId);
         if (compact) ui.closeSidebar();
       }}
-      onSetMemberBlock={ui.setMemberBlock}
-      onSetMemberIgnore={ui.setMemberIgnore}
+      onSetMemberBlock={(id, blocked) => act(social.setContact(id, { blocked }))}
+      onSetMemberIgnore={(id, ignored) => act(social.setContact(id, { ignored }))}
+      onRequestFriend={(id) => act(social.requestFriend(id))}
       onSetMemberRoles={(memberId) => {
         actions.openManageDialog("members", memberId);
         if (compact) ui.closeSidebar();
@@ -46,5 +51,6 @@ export function ChatPresenceRail({ compact = false }: { compact?: boolean }) {
         if (compact) ui.closeSidebar();
       } : undefined}
     />
+    </>
   );
 }

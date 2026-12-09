@@ -97,7 +97,7 @@ describe("MessageFeed scrolling", () => {
     const history = {
       loading: true,
       error: "History unavailable",
-      records: [{ id: "archived-1", body: "archived" }],
+      records: [{ id: "archived-1", body: "archived", authorId: "alice", channelId: "general", createdAt: 1, reactions: {} }],
       loadOlder: vi.fn(),
       jumpToCursor: vi.fn()
     } as any;
@@ -108,7 +108,7 @@ describe("MessageFeed scrolling", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("History unavailable");
     expect(screen.getByText("Loading encrypted history…")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Archived message records" })).toHaveTextContent("archived");
+    expect(screen.getByText("archived")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load older messages" }));
     expect(history.loadOlder).not.toHaveBeenCalled();
 
@@ -230,7 +230,7 @@ describe("MessageFeed scrolling", () => {
     await user.type(screen.getByRole("textbox", { name: "Message # general" }), "hello");
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
-    expect(onSend).toHaveBeenCalledWith("hello");
+    expect(onSend).toHaveBeenCalledWith("hello", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
     expect(list.scrollTop).toBe(1000);
   });
 
@@ -243,7 +243,7 @@ describe("MessageFeed scrolling", () => {
     expect(send).toBeEnabled();
     await user.click(send);
 
-    expect(onSend).toHaveBeenCalledWith("");
+    expect(onSend).toHaveBeenCalledWith("", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("treats an attachment-only record as a message instead of showing the welcome state", () => {
@@ -287,7 +287,7 @@ describe("MessageFeed scrolling", () => {
     expect(send).toBeEnabled();
     await user.click(send);
 
-    expect(onSend).toHaveBeenCalledWith("");
+    expect(onSend).toHaveBeenCalledWith("", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("allows an attachment-only reply when a completed attachment is pending", async () => {
@@ -312,7 +312,7 @@ describe("MessageFeed scrolling", () => {
     await user.click(screen.getByRole("button", { name: "Reply to message from Mina" }));
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
-    expect(onReply).toHaveBeenCalledWith("m1", "");
+    expect(onReply).toHaveBeenCalledWith("m1", "", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("keeps an empty send disabled while an attachment transfer is in progress", async () => {
@@ -377,7 +377,7 @@ describe("MessageFeed scrolling", () => {
     expect(screen.getByText("Replying to Mina")).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Message # general" }), "thread reply");
     await user.click(screen.getByRole("button", { name: "Send message" }));
-    expect(onReply).toHaveBeenCalledWith("m1", "thread reply");
+    expect(onReply).toHaveBeenCalledWith("m1", "thread reply", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
 
     fireEvent.click(screen.getByRole("button", { name: "More actions for message from Mina" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Create Thread/ }));

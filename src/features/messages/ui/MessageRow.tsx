@@ -11,7 +11,7 @@ import { BotBadge } from "@shared/ui/BotBadge";
 import { InlineEmojiPicker } from "@features/messages/ui/InlineEmojiPicker";
 import { authorName, focusMessage, formatMessageTime, messageAvatar, previewText } from "@features/messages/model/messageDisplay";
 import type { MessageForwardTarget } from "@entities/chat/model/messageForwardingTypes";
-import { parseMentionedMemberIds, renderMentionNames } from "@entities/chat/model/mentions";
+import { parseMentionedMemberIds, renderMentionNames, renderRoleMentionNames } from "@entities/chat/model/mentions";
 import { tokens } from "../../../shared/ui/theme.stylex";
 import { AttachmentList } from "@shared/ui/AttachmentList";
 import type { AttachmentPreviewLoader, AttachmentRecord, EncryptedFileRecord } from "@shared/model/attachments";
@@ -124,17 +124,21 @@ const styles = stylex.create({
 
 function ReplyPreview({
   message,
+  messageId,
   memberNamesById,
+  hidden = false,
   onFollow
 }: {
   message?: Message;
+  messageId: string;
   memberNamesById: Record<string, string>;
+  hidden?: boolean;
   onFollow: (messageId: string) => void;
 }) {
   if (!message) {
     return (
       <span className="reply-preview missing">
-        <span>Original message unavailable</span>
+        <span>Original message unavailable</span><button type="button" onClick={() => onFollow(messageId)}>Open original message</button>
       </span>
     );
   }
@@ -146,9 +150,10 @@ function ReplyPreview({
     );
   }
   const name = authorName(message, memberNamesById);
+  if (hidden) return <a className="reply-preview" href={messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onFollow(message.id); }}>Replying to a hidden message from {name}</a>;
   const preview = previewText(renderMentionNames(message.body, memberNamesById)) || (message.attachmentIds?.length ? "File attachment" : "Message");
   return (
-    <a className="reply-preview" href={messageHref(message.id)} aria-label={`Replying to ${name}: ${preview}`} onClick={() => onFollow(message.id)}>
+    <a className="reply-preview" href={messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} aria-label={`Replying to ${name}: ${preview}`} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onFollow(message.id); }}>
       <span>Replying to {name}</span>
       <strong>{preview}</strong>
     </a>
@@ -203,10 +208,16 @@ export function MessageRow({
   instanceKey,
   memberAvatarsById,
   memberNamesById,
+  roleNamesById = {},
+  initiallyCollapsed = false,
+  hiddenAuthorIds = [],
+  channelNamesById = {},
+  onOpenChannel,
   memberKindsById = {},
   message,
   messagesById,
   onDelete,
+  onReport,
   onDirectMessage,
   onCreateThread,
   onEdit,
@@ -240,10 +251,16 @@ export function MessageRow({
   instanceKey: string;
   memberAvatarsById: Record<string, string>;
   memberNamesById: Record<string, string>;
+  roleNamesById?: Record<string, string>;
+  initiallyCollapsed?: boolean;
+  hiddenAuthorIds?: string[];
+  channelNamesById?: Record<string, string>;
+  onOpenChannel?: (channelId: string) => void;
   memberKindsById?: Record<string, "bot" | undefined>;
   message: Message;
   messagesById: Map<string, Message>;
   onDelete?: (messageId: string) => void;
+  onReport?: (message: Message) => void;
   onDirectMessage?: (memberId: string) => void;
   onCreateThread?: (message: Message) => Promise<string | undefined> | string | void;
   onEdit?: (messageId: string, body: string) => void;
@@ -277,6 +294,12 @@ export function MessageRow({
   const messageMenuRef = useRef<HTMLSpanElement>(null);
   const [actionsActive, setActionsActive] = useState(false);
   const [optimisticReactions, setOptimisticReactions] = useState<Record<string, boolean>>({});
+  const [reactionRoster, setReactionRoster] = useState<string>();
+  const [actionError, setActionError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const reactionRequests = useRef(new Set<string>());
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => { setRevealed(false); }, [message.id, initiallyCollapsed]);
   const name = authorName(message, memberNamesById);
   const isDeleted = Boolean(message.deletedAt);
   const displayedReactions = { ...(message.reactions || {}) };
@@ -290,6 +313,7 @@ export function MessageRow({
     }
   }
   const reactions = Object.entries(displayedReactions).filter(([, members]) => members.length > 0);
+  const reactorName = (memberId: string) => memberNamesById[memberId] || (memberId === currentUserId ? "You" : "Unavailable member");
   const canPin = Boolean((message.pinnedAt ? onUnpin : onPin) && !isDeleted);
   const canEdit = Boolean(!pinnedCopy && onEdit && !isDeleted && (!canEditMessage || canEditMessage(message)));
   const canDelete = Boolean(onDelete && !isDeleted && (!canDeleteMessage || canDeleteMessage(message)));
@@ -382,19 +406,23 @@ export function MessageRow({
   }
 
   function messageLink() {
-    if (typeof window === "undefined") return messageHref(message.id);
-    return new URL(messageHref(message.id), window.location.href).toString();
+    if (typeof window === "undefined") return messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId });
+    return new URL(messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId }), window.location.href).toString();
   }
 
-  function submitEdit(event: React.FormEvent<HTMLFormElement>) {
+  async function submitEdit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing || !editing.body.trim() || !onEdit) return;
-    onEdit(editing.id, editing.body.trim());
-    setEditing(undefined);
+    if (!editing || !editing.body.trim() || !onEdit || savingEdit) return;
+    setSavingEdit(true); setActionError("");
+    try { await onEdit(editing.id, editing.body.trim()); setEditing(undefined); }
+    catch (error) { setActionError(error instanceof Error ? error.message : "The edit was not saved. Retry your change."); }
+    finally { setSavingEdit(false); }
   }
 
   function reactWith(messageId: string, emoji: string) {
-    if (!onReact) return;
+    if (!onReact || reactionRequests.current.has(emoji)) return;
+    reactionRequests.current.add(emoji);
+    setActionError("");
     onRememberReaction(emoji);
     if (currentUserId) {
       setOptimisticReactions((current) => {
@@ -402,7 +430,12 @@ export function MessageRow({
         return { ...current, [emoji]: !(current[emoji] ?? authoritative) };
       });
     }
-    onReact(messageId, emoji);
+    let result: unknown;
+    try { result = onReact(messageId, emoji); } catch (error) { result = Promise.reject(error); }
+    void Promise.resolve(result).catch((error: unknown) => {
+      setOptimisticReactions((current) => { const next = { ...current }; delete next[emoji]; return next; });
+      setActionError(error instanceof Error ? error.message : "The reaction was not saved.");
+    }).finally(() => reactionRequests.current.delete(emoji));
   }
 
   function forwardTo(target: MessageForwardTarget) {
@@ -483,6 +516,7 @@ export function MessageRow({
       section: "personal"
     },
     { icon: "🔗", id: "copy-link", label: "Copy Message Link", onSelect: () => copyText(messageLink()), section: "more" },
+    { disabled: !onReport, icon: "⚑", id: "report", label: "Report Message", onSelect: () => onReport?.(message), section: "more" },
     { disabled: true, icon: "◉", id: "speak", label: "Speak Message", section: "more", unavailableReason: "Read-aloud is not available in this room." },
     {
       ariaLabel: canDelete ? "Delete Message" : undefined,
@@ -505,6 +539,8 @@ export function MessageRow({
       setActionsActive(false);
     }
   }
+
+  if (initiallyCollapsed && !revealed) return <article id={messageAnchorId(message.id)} tabIndex={-1} className="message-collapsed"><span>Hidden message from {name}</span><button type="button" onClick={() => setRevealed(true)}>Show message</button></article>;
 
   return (
     <article
@@ -532,6 +568,7 @@ export function MessageRow({
         </MemberContextMenu>
       ) : avatar}
       <div className={`msg-content ${stylex.props(styles.content).className}`} style={stylex.props(styles.content).style}>
+        {actionError ? <small role="alert">{actionError}</small> : null}
         <div className={`msg-head ${stylex.props(styles.head).className}`} style={stylex.props(styles.head).style}>
           <span
             className={`msg-name${authoredByCurrentUser ? " you" : ""} ${stylex.props(styles.name, authoredByCurrentUser && styles.nameYou).className}`}
@@ -550,9 +587,9 @@ export function MessageRow({
               {formatMessageTime(message.createdAt)}
             </time>
           ) : null}
-          <a className="message-permalink" href={messageHref(message.id)} aria-label={`Link to message from ${name}`} title="Message link" onClick={() => focusMessage(message.id)}>#</a>
+          <a className="message-permalink" href={messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} aria-label={`Link to message from ${name}`} title="Message link" onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); focusMessage(message.id, { channelId: "channelId" in message && typeof message.channelId === "string" ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId }); }}>#</a>
         </div>
-        {message.replyToId ? <ReplyPreview message={replyMessage} memberNamesById={memberNamesById} onFollow={focusMessage} /> : null}
+        {message.replyToId ? <ReplyPreview messageId={message.replyToId} message={replyMessage} memberNamesById={memberNamesById} hidden={Boolean(replyMessage && hiddenAuthorIds.includes(replyMessage.authorId))} onFollow={(id) => focusMessage(id, { channelId: "channelId" in message && typeof message.channelId === "string" ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} /> : null}
         {message.forwardedFrom ? (
           <small
             className={stylex.props(styles.provenance).className}
@@ -568,17 +605,19 @@ export function MessageRow({
           <p className="msg-body message-tombstone">Message deleted</p>
         ) : !pinnedCopy && editing?.id === message.id ? (
           <form className="edit-form" onSubmit={submitEdit}>
-            <input
+            <textarea
               aria-label={`Edit message from ${name}`}
               value={editing.body}
               onChange={(event) => setEditing({ id: message.id, body: event.target.value })}
             />
-            <button className="primary-action" type="submit">Save</button>
+            <button className="primary-action" type="submit" disabled={savingEdit}>{savingEdit ? "Saving…" : "Save"}</button>
             <button className="ghost-action" type="button" onClick={() => setEditing(undefined)}>Cancel</button>
           </form>
         ) : (
           <MarkdownMessage
-            body={message.body}
+            channelNamesById={channelNamesById}
+            onOpenChannel={onOpenChannel}
+            body={renderRoleMentionNames(message.body, roleNamesById)}
             currentUserId={currentUserId}
             memberNamesById={memberNamesById}
             memberKindsById={memberKindsById}
@@ -594,10 +633,10 @@ export function MessageRow({
             onPreview={onPreviewFile}
           />
         ) : null}
-        {!isDeleted && canReact && reactions.length > 0 ? (
+        {!isDeleted && reactions.length > 0 ? (
           <div className="reactions">
             {reactions.map(([emoji, members]) => (
-              <button className={`react${currentUserId && members.some((memberId) => String(memberId) === currentUserId) ? " mine" : ""}`} key={emoji} type="button" onClick={() => reactWith(message.id, emoji)}>{emoji} {members.length}</button>
+              <span key={emoji}><button className={`react${currentUserId && members.some((memberId) => String(memberId) === currentUserId) ? " mine" : ""}`} type="button" disabled={!canReact} title={members.map(reactorName).join(", ")} onClick={() => reactWith(message.id, emoji)}>{emoji} {members.length}</button><button type="button" aria-label={`Show members who reacted ${emoji}`} onClick={() => setReactionRoster(emoji)}>Who reacted</button></span>
             ))}
           </div>
         ) : null}
@@ -705,6 +744,7 @@ export function MessageRow({
               />
           </MessageActionDialog>
         ) : null}
+        {reactionRoster ? <MessageActionDialog title={`Reactions ${reactionRoster}`} onClose={() => setReactionRoster(undefined)}><ul>{(displayedReactions[reactionRoster] || []).map((memberId) => <li key={memberId}>{reactorName(memberId)}{memberId === currentUserId ? " (you)" : ""}</li>)}</ul></MessageActionDialog> : null}
         {!isDeleted && forwardMenuOpen ? (
           <MessageActionDialog title="Forward message" onClose={closeMenus}>
               <div className="message-forward-list">

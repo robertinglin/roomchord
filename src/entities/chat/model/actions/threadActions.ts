@@ -1,5 +1,8 @@
 import type { CommentId, CommentThread, ThreadId } from "@entities/chat/model/types";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
+import { dispatchRecoverableMessage, sendRejected } from "@entities/chat/model/recoverableSend";
+import { parseMentionedMemberIds } from "@entities/chat/model/mentions";
+import type { MessageSendOptions } from "@shared/lib/draftStorage";
 
 export type CommentThreadSource = {
   kind: "channel" | "direct.thread" | (string & {});
@@ -17,31 +20,40 @@ export function threadActions(input: ChatActionHandlersInput) {
   const { live } = input;
 
   async function createCommentThread(scopeType: string, scopeId: string, title?: string, options: CommentThreadCreateOptions = {}): Promise<string | undefined> {
-    const before = new Set(Object.keys(live.state.commentThreads || {}));
+    const existing = Object.values(live.state.commentThreads || {}).find((thread) => options.source
+      ? thread.source?.messageId === options.source.messageId && thread.source?.scopeId === options.source.scopeId
+      : !title?.trim() && thread.scopeType === scopeType && thread.scopeId === scopeId && !thread.source);
+    if (existing) return existing.id;
     const privateMemberIds = [...new Set((options.privateMemberIds || []).map((memberId) => memberId.trim()).filter(Boolean))];
     const payload = {
       scopeType,
       scopeId,
       title,
       visibility: options.visibility || (privateMemberIds.length ? "private" : "members"),
-      ...(options.source ? { source: options.source, sourceMessage: options.source.messageId } : {}),
+      ...(options.source ? { source: options.source, sourceMessage: options.source } : {}),
       ...(privateMemberIds.length ? { privateMemberIds } : {})
     };
-    const result = await live.dispatch("commentsThreadCreate", payload as never);
-    const resultState = (result as { state?: typeof live.state } | undefined)?.state;
-    const threads = resultState?.commentThreads || live.state.commentThreads || {};
-    return Object.values(threads).find((thread) => !before.has(String(thread.id)))?.id;
+    const operation = await live.dispatch("commentsThreadCreate", payload as never) as { id?: string } | undefined;
+    if (!operation?.id) throw new Error("Thread creation was not confirmed. Reconnect before trying again.");
+    return `thread_${operation.id}`;
   }
 
-  async function addThreadComment(threadId: string, body: string, parentId?: string) {
-    if (!body.trim()) return;
+  async function addThreadComment(threadId: string, body: string, parentId?: string, attachmentIds: string[] = [], options: MessageSendOptions = {}) {
+    if (!body.trim() && !attachmentIds.length) throw sendRejected("Write a reply or attach a file.");
     const thread = live.state.commentThreads?.[threadId as ThreadId];
-    await live.dispatch("commentsAdd", {
+    if (!thread) throw sendRejected("This thread is unavailable.");
+    const mentionIds = parseMentionedMemberIds(body, input.view.memberNamesById);
+    const parent = parentId ? Object.values(live.state.comments || {}).find((comment) => comment.id === parentId) : undefined;
+    if (parent && options.notifyReply !== false && parent.authorId !== live.actor.memberId && !mentionIds.includes(parent.authorId)) mentionIds.push(parent.authorId);
+    await dispatchRecoverableMessage(live, "commentsAdd", {
       threadId: threadId as ThreadId,
       body: body.trim(),
+      attachmentIds,
+      mentionIds,
+      ...(options.notifyReply === false ? { notifyReply: false } : {}),
       ...(thread?.scopeType ? { scopeType: thread.scopeType, scopeId: thread.scopeId } : {}),
       ...(parentId ? { parentId: parentId as CommentId } : {})
-    });
+    }, options);
   }
 
   async function editThreadComment(commentId: string, body: string) {

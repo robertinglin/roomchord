@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { channelReadTopic, directThreadReadTopic } from "@mtngg/sdk/browser";
-import type { DirectCallState } from "@mtngg/sdk/browser/types";
 import { avatarForActor, canDeleteMessage, isMessageAuthor } from "@entities/chat/model/chatViewModel";
-import { directCallCanRenderRoom, directCallMatchesThread } from "@entities/chat/model/directCallThreads";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
 import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiStore";
 import { MessageFeed, type MessageForwardStatus } from "@features/messages/ui/MessageFeed";
 import { VoiceRoomView } from "@features/voice-room/ui/VoiceRoomView";
+import type { VoiceReportContext } from "@features/voice-room/model/types";
 import { JoinedRoomAudio } from "@features/voice-room/ui/JoinedRoomAudio";
-import type { MediaRoom, RoomId, ScreenShare, ThreadId } from "@entities/chat/model/types";
+import type { Message, ScreenShare, ThreadId } from "@entities/chat/model/types";
 import { useIsMobile } from "@shared/ui/useIsMobile";
 import { useAttachments } from "@features/attachments/model/useAttachments";
 import { useRoomHistory } from "@features/messages/model/useRoomHistory";
@@ -16,37 +15,38 @@ import { usePersonalUnread } from "@entities/chat/model/usePersonalUnread";
 import { bookmarkInput, reminderInput } from "@features/personal-productivity/model/usePersonalProductivity";
 import type { Mosh } from "../../../../types";
 import { activeForumTags } from "@entities/community/model/forum";
+import { DirectCallSession } from "@features/voice-room/ui/DirectCallSession";
+import { RoomRulesGate } from "@features/community/ui/RoomRulesGate";
+import { AnnouncementPanel } from "@features/community/ui/AnnouncementPanel";
+import { ReportMessageDialog } from "@features/management/ui/ReportMessageDialog";
+import { ThreadCreateDialog } from "@features/messages/ui/ThreadCreateDialog";
+import { ChatThreadConversation } from "@widgets/chat-shell/ui/ChatThreadConversation";
+import { useTyping } from "@entities/chat/model/useTyping";
+import { markReadTag } from "@entities/chat/model/channelRead";
+import { draftScopeKey } from "@shared/lib/draftStorage";
+import { openConversationCommands } from "@shared/model/conversationCommands";
 
 function activeScreenShareForRoom(screenShares: ScreenShare[], roomId?: string) {
   if (!roomId) return undefined;
   return screenShares.find((share) => !share.stoppedAt && (share.roomId === roomId || share.scopeId === roomId));
 }
 
-function directCallRoom(call: DirectCallState, title: string): MediaRoom | undefined {
-  if (!call.directRoomId) return undefined;
-  return {
-    archivedAt: null,
-    group: null,
-    id: call.directRoomId as RoomId,
-    name: title,
-    allowsVideo: true,
-    locked: false,
-    participantCount: call.room?.remoteStreams.length || 0,
-    participants: {},
-    roleAccess: {},
-  };
-}
-
 export function ChatContent() {
-  const { actions, directCalls, live, media, mediaDevices, notificationPreferences, productivity, roomName, view } = useChatRuntime();
+  const { actions, directCalls, live, media, mediaDevices, notificationPreferences, productivity, social, voiceListeners, roomName, view } = useChatRuntime();
   const ui = useChatUiActions();
   const composerFocusKey = useChatUiStore((value) => value.composerFocusKey);
   const heldDirectCallRoomId = useChatUiStore((value) => value.heldDirectCallRoomId);
   const heldMediaRoomIds = useChatUiStore((value) => value.heldMediaRoomIds);
   const localMediaSettings = useChatUiStore((value) => value.localMediaSettings);
-  const mutedVoiceParticipantIds = useChatUiStore((value) => value.mutedVoiceParticipantIds);
+  const { mutedVoiceParticipantIds, participantVolumes } = voiceListeners;
+  const voicePreferences = useChatUiStore((value) => value.voicePreferences);
   const pendingComposerText = useChatUiStore((value) => value.pendingComposerText);
   const [forwardStatus, setForwardStatus] = useState<MessageForwardStatus>();
+  const [reportedMessage, setReportedMessage] = useState<Message>();
+  const [reportedVoice, setReportedVoice] = useState<VoiceReportContext & { targetMemberId: string }>();
+  const [threadCreation, setThreadCreation] = useState<{ message: Message; channelId: string; resolve: (id: string | undefined) => void }>();
+  const conversationScope = view.showingDm ? `direct.thread:${view.currentThreadId || ""}` : `channel:${view.currentChannelId || ""}`;
+  const typing = useTyping(live, conversationScope, [...social.blockedMemberIds, ...social.ignoredMemberIds]);
   const [forumChannel, setForumChannel] = useState<Mosh.ChannelKind | undefined>();
   const isMobile = useIsMobile();
   // Keep the joined voice room audible when its view is not on screen (text
@@ -61,6 +61,7 @@ export function ChatContent() {
       localMedia={localMediaSettings}
       mediaDeviceController={mediaDevices}
       mutedVoiceParticipantIds={mutedVoiceParticipantIds}
+      participantVolumes={participantVolumes}
       room={joinedMediaRoom}
       sfu={media.sfu}
       voicePreferences={heldMediaRoomIds[joinedMediaRoom.id] ? { ...view.effectiveVoicePreferences, muted: true, deafened: true } : view.effectiveVoicePreferences}
@@ -103,17 +104,6 @@ export function ChatContent() {
   }, [live, roomName, view.activeChannel?.name, view.currentChannelId, view.showingDm]);
   const latestVisibleMessageId = view.feedMessages[view.feedMessages.length - 1]?.id;
   const justMarkedUnread = useRef<{ messageId: string; feedMessageId: string; topic?: string } | undefined>(undefined);
-  useEffect(() => {
-    if (!latestVisibleMessageId || !personalUnread.marker) return;
-    if (justMarkedUnread.current?.messageId === personalUnread.marker.messageId
-      && justMarkedUnread.current.feedMessageId === latestVisibleMessageId
-      && justMarkedUnread.current.topic === unreadTopic) {
-      return;
-    }
-    justMarkedUnread.current = undefined;
-    personalUnread.clear();
-  }, [latestVisibleMessageId, personalUnread.clear, personalUnread.marker, unreadTopic]);
-  const directCall = directCalls.state;
   const attachments = useAttachments(live, {
     channelId: view.currentChannelId,
     committedDm: !view.showingDm || Boolean(view.currentThreadId && (live.state.directThreads?.[view.currentThreadId as ThreadId] || view.activeThread?.id === view.currentThreadId)),
@@ -121,79 +111,18 @@ export function ChatContent() {
     threadId: view.currentThreadId,
     roomName
   });
-  const directRoom = directCallRoom(directCall, view.showingDm ? view.feedTitle : directCall.remoteName || "Direct call");
-  const showingActiveDirectCall = Boolean(
-    directRoom
-    && view.activeThread
-    && directCallCanRenderRoom(directCall.status)
-    && directCallMatchesThread(view.activeThread, live.actor.memberId, directCalls.memberIds)
-  );
-
-  if (showingActiveDirectCall && directRoom) {
-    const activeDirectRoom = directRoom;
-    const directHeld = heldDirectCallRoomId === activeDirectRoom.id;
-    const directVoicePreferences = directHeld
-      ? { ...view.effectiveVoicePreferences, muted: true, deafened: true }
-      : view.effectiveVoicePreferences;
-    const directMedia = directCall.media || localMediaSettings;
-    const videoOn = Boolean(directMedia.video);
-    const audioOn = !view.effectiveVoicePreferences.muted && !view.effectiveVoicePreferences.deafened;
-    const screenOn = Boolean(directMedia.screen);
-
-    function resumeDirectCall() {
-      if (view.activeThread) {
-        actions.resumeDirectCallThread(view.activeThread.id);
-        return;
-      }
-      ui.clearDirectCallHold(activeDirectRoom.id);
-      directCalls.updateMedia({ audio: audioOn, video: videoOn, screen: screenOn });
-    }
-
-    function toggleScreenShare() {
-      ui.clearDirectCallHold(activeDirectRoom.id);
-      directCalls.updateMedia({ audio: audioOn, video: videoOn, screen: !screenOn });
-    }
-
-    function toggleVideo() {
-      ui.clearDirectCallHold(activeDirectRoom.id);
-      directCalls.updateMedia({ audio: audioOn, video: !videoOn, screen: screenOn });
-    }
-
-    return (
-      <VoiceRoomView
-        actorId={directCalls.clientId}
-        actorName={view.actorName}
-        actorAvatar={avatarForActor(live.actor)}
-        joinedRoomId={activeDirectRoom.id}
-        localMedia={directMedia}
-        mediaDeviceController={mediaDevices}
-        room={activeDirectRoom}
-        sfu={directCall.room || { status: directCall.status === "idle" ? "idle" : "connecting", mediaRoomId: activeDirectRoom.id, remoteStreams: [] }}
-        voicePreferences={directVoicePreferences}
-        voiceTokens={[]}
-        mutedVoiceParticipantIds={mutedVoiceParticipantIds}
-        showSidebarMenu={true}
-        onOpenMenu={() => ui.setSidebarOpen(true)}
-        onLeaveVoiceRoom={directCalls.endCall}
-        onResumeVoiceRoom={directHeld ? resumeDirectCall : undefined}
-        onToggleVoiceScreenShare={toggleScreenShare}
-        voiceControlShowScreenShare={!isMobile}
-        onToggleVoiceVideo={toggleVideo}
-        voiceControlCanUseVideo={true}
-        voiceControlCanSwapCamera={false}
-        voiceControlHoldActive={directHeld}
-        voiceControlSfuActive={directCall.status === "connecting" || directCall.status === "connected"}
-        voiceControlSfuStatus={directCall.status}
-        voiceControlShareActive={screenOn}
-        voiceControlVideoOn={videoOn}
-        voiceControlError={directCalls.error}
-        onDirectMessage={view.actorCanDirectMessage ? actions.openDirectThreadForMember : undefined}
-        onStopWatchingScreenShare={directCalls.stopWatchingScreenShare}
-        onToggleVoiceParticipantMute={ui.toggleVoiceParticipantMute}
-        onWatchScreenShare={directCalls.watchScreenShare}
-      />
-    );
-  }
+  const directSession = <DirectCallSession key="active-direct-call" directCalls={directCalls} actorName={view.actorName} actorAvatar={avatarForActor(live.actor)}
+    voicePreferences={view.effectiveVoicePreferences} mediaDeviceController={mediaDevices} held={heldDirectCallRoomId === directCalls.state.directRoomId} showScreenShare={!isMobile}
+    onToggleMute={() => ui.updateVoicePreferences({ ...voicePreferences, muted: !voicePreferences.muted })}
+    onToggleDeafen={() => ui.updateVoicePreferences({ ...voicePreferences, deafened: !voicePreferences.deafened })}
+    onResume={actions.resumeActiveDirectCall}
+    onOpenChat={directCalls.threadId ? () => ui.selectDirectThread(directCalls.threadId!) : undefined}
+    onDirectMessage={view.actorCanDirectMessage ? actions.openDirectThreadForMember : undefined}
+    onReportMember={live.moderation ? (memberId, context) => setReportedVoice({ targetMemberId: memberId, ...context }) : undefined}
+    mutedVoiceParticipantIds={mutedVoiceParticipantIds} participantVolumes={participantVolumes}
+    onToggleVoiceParticipantMute={voiceListeners.toggleParticipantMute} onParticipantVolumeChange={voiceListeners.setParticipantVolume}
+    invitees={Object.entries(view.memberNamesById).map(([id, name]) => ({ id, name }))} />;
+  let mediaContent: React.ReactNode;
 
   if (view.showingMediaRoom && view.selectedMediaRoom) {
     const room = view.selectedMediaRoom;
@@ -232,7 +161,7 @@ export function ChatContent() {
       void actions.updateMediaRoom(room, { audio: audioOn, video: videoOn, screen: screenOn });
     }
 
-    return (
+    mediaContent = (
       <>
       {joinedMediaRoom && joinedMediaRoom.id !== room.id ? joinedRoomAudio : null}
       <VoiceRoomView
@@ -247,6 +176,13 @@ export function ChatContent() {
         voicePreferences={roomVoicePreferences}
         voiceTokens={media.voiceTokens}
         mutedVoiceParticipantIds={mutedVoiceParticipantIds}
+        participantVolumes={participantVolumes}
+        onParticipantVolumeChange={voiceListeners.setParticipantVolume}
+        onToggleVoiceParticipantMute={voiceListeners.toggleParticipantMute}
+        quality={media.quality}
+        onRetry={media.retry}
+        onToggleMute={() => ui.updateVoicePreferences({ ...voicePreferences, muted: !voicePreferences.muted })}
+        onToggleDeafen={() => ui.updateVoicePreferences({ ...voicePreferences, deafened: !voicePreferences.deafened })}
         showSidebarMenu={true}
         onOpenMenu={() => ui.setSidebarOpen(true)}
         onLeaveVoiceRoom={() => actions.leaveMediaRoom(room.id)}
@@ -264,6 +200,7 @@ export function ChatContent() {
         voiceControlVideoOn={videoOn}
         voiceControlError={media.error}
         onDirectMessage={view.actorCanDirectMessage ? actions.openDirectThreadForMember : undefined}
+        onReportMember={live.moderation ? (memberId, context) => setReportedVoice({ targetMemberId: memberId, ...context }) : undefined}
         voiceTextChannel={voiceTextChannel ? { id: voiceTextChannel.id, name: voiceTextChannel.name } : null}
         onOpenVoiceText={(channelId) => ui.selectChannel(channelId)}
         voiceModeration={actions.voiceModeration}
@@ -275,10 +212,8 @@ export function ChatContent() {
   }
 
   async function attachmentIdsForSend() {
-    if (attachments.pendingAttachmentCount === 0) return [];
-    const published = await attachments.publishPendingAttachments();
-    if (published.length === 0) return undefined;
-    return attachments.consumePendingAttachmentIds();
+    if (attachments.draftsLoading) throw new Error("Attachments are still being restored. Try again in a moment.");
+    return attachments.publishPendingAttachments();
   }
 
   function deleteMessageWithStatus(messageId: string) {
@@ -305,12 +240,22 @@ export function ChatContent() {
   }
 
   return (
-    <div style={{ position: "relative", display: "grid", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
+    <div style={{ position: "relative", display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, overflow: "hidden", height: "100%" }}>
+      {directSession}
+      <RoomRulesGate />
+      {mediaContent || <>
       {joinedRoomAudio}
+      {!view.showingDm && view.activeChannel ? <AnnouncementPanel client={live.announcements} channelId={String(view.activeChannel.id)} messages={view.feedMessages} onOpenSource={(roomId) => live.social.openRoom(roomId)} /> : null}
+      {view.showingDm && view.currentThreadId && view.actorCanDirectMessage ? <div role="group" aria-label="Conversation calls"><button type="button" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "voice"); }}>Start voice call</button><button type="button" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "video"); }}>Start video call</button></div> : null}
+      {attachments.draftStorageError ? <small role="status">{attachments.draftStorageError}</small> : null}
       <MessageFeed
       title={view.feedTitle}
       subtitle={view.feedSubtitle}
       messages={view.feedMessages}
+      channelNamesById={Object.fromEntries(view.channels.map((channel) => [channel.id, channel.name]))}
+      onOpenChannel={(channelId) => { if (view.channels.some((channel) => channel.id === channelId)) ui.selectChannel(channelId); }}
+      mentionRoles={Object.fromEntries(Object.values(live.state.roleDefinitions || {}).filter((role) => !role.archivedAt).map((role) => [role.id, role.name]))}
+      hiddenAuthorIds={[...social.blockedMemberIds, ...social.ignoredMemberIds]}
       commentThreads={view.showingDm ? [] : view.threadsForChannel}
       comments={view.showingDm ? [] : Object.values(live.state.comments || {}).filter((comment) => comment.scopeType === "channel" && comment.scopeId === view.currentChannelId)}
       attachmentRecords={attachments.attachments}
@@ -332,15 +277,31 @@ export function ChatContent() {
       onUpdateForumTag={forumChannel && live.can("channelForumTagUpdate") ? (tagId, name, color) => { void actions.updateForumTag(String(forumChannel.id), tagId, name, color); } : undefined}
       onArchiveForumTag={forumChannel && live.can("channelForumTagArchive") ? (tagId) => { void actions.archiveForumTag(String(forumChannel.id), tagId); } : undefined}
       feedKey={view.showingDm ? `direct.thread:${view.currentThreadId || ""}` : `channel:${view.currentChannelId || ""}`}
-      disabled={view.actorChatDisabled || (view.showingDm
+      disabled={attachments.draftsLoading || view.actorChatDisabled || (view.showingDm
         ? !view.actorCanDirectMessage || !view.currentThreadId
         : !view.actorCanSendMessages || !view.currentChannelId)}
-      onSend={async (body, tagIds) => {
+      draftKey={draftScopeKey(live.actor.memberId, roomName, conversationScope)}
+      draftOwner={live.actor.memberId}
+      onTypingChange={typing.setTyping}
+      onOpenCommands={!view.showingDm && view.currentChannelId ? () => { ui.setSidebarOpen(true); openConversationCommands(); } : undefined}
+      typingNames={typing.names}
+      onVisibleMessage={(message) => {
+        const scopeType = view.showingDm ? "direct.thread" : "channel";
+        const scopeId = view.showingDm ? view.currentThreadId : view.currentChannelId;
+        if (!scopeId) return;
+        if (justMarkedUnread.current?.topic === unreadTopic && justMarkedUnread.current?.feedMessageId === latestVisibleMessageId) return;
+        const cursor = { createdAt: Number(message.createdAt || 0), operationId: String(message.id) };
+        void Promise.resolve(markReadTag(live, scopeType, scopeId, cursor, live.state.members[live.actor.memberId]?.readTags?.[`${scopeType}:${scopeId}`])).then(() => {
+          if (view.showingDm) ui.markDirectThreadRead(scopeId, cursor.createdAt);
+          if (personalUnread.marker && Number(message.createdAt || 0) >= personalUnread.marker.createdAt) { justMarkedUnread.current = undefined; personalUnread.clear(); }
+        }).catch(() => undefined);
+      }}
+      onReport={live.moderation ? setReportedMessage : undefined}
+      renderThread={(thread, onClose, onOpenSource) => <ChatThreadConversation key={thread.id} thread={thread} onClose={onClose} onOpenSource={onOpenSource} onReport={setReportedMessage} />}
+      onSend={async (body, tagIds, options) => {
         const attachmentIds = await attachmentIdsForSend();
-        if (!attachmentIds) return;
-        if (view.showingDm) await actions.sendDirectMessage(body, attachmentIds);
-        else if (tagIds?.length) await actions.sendChannelMessage(body, attachmentIds, tagIds);
-        else await actions.sendChannelMessage(body, attachmentIds);
+        if (view.showingDm) await actions.sendDirectMessage(body, attachmentIds, options);
+        else await actions.sendChannelMessage(body, attachmentIds, tagIds || [], options);
         attachments.clearPendingAttachments();
       }}
       onDownloadFile={attachments.downloadFile}
@@ -386,14 +347,12 @@ export function ChatContent() {
         personalUnread.mark(String(message.id), Number(message.createdAt || Date.now()), view.feedTitle);
       }}
       onClearUnread={personalUnread.clear}
-      onReply={!view.showingDm || live.can("directMessageReply") ? async (messageId, body, tagIds) => {
+      onReply={!view.showingDm || live.can("directMessageReply") ? async (messageId, body, tagIds, options) => {
         const attachmentIds = await attachmentIdsForSend();
-        if (!attachmentIds) return;
-        if (tagIds?.length) await actions.replyToMessage(messageId, body, attachmentIds, tagIds);
-        else await actions.replyToMessage(messageId, body, attachmentIds);
+        await actions.replyToMessage(messageId, body, attachmentIds, tagIds || [], options);
         attachments.clearPendingAttachments();
       } : undefined}
-      onReact={!view.showingDm || live.can("directMessageReact") ? actions.reactToMessage : undefined}
+      onReact={live.can(view.showingDm ? "directMessageReact" : "messageReact") ? actions.reactToMessage : undefined}
       onForward={(message, target) => {
         if (target.type === "dm" && !live.can("directMessageForward")) return;
         setForwardStatus(undefined);
@@ -415,17 +374,12 @@ export function ChatContent() {
         });
       }}
       forwardStatus={forwardStatus}
-      onPin={view.showingDm ? (live.can("directMessagePin") ? actions.pinMessage : undefined) : (live.actor.role === "member" || !live.can("messagePin") ? undefined : actions.pinMessage)}
-      onUnpin={view.showingDm ? (live.can("directMessageUnpin") ? actions.unpinMessage : undefined) : (live.actor.role === "member" || !live.can("messagePin") ? undefined : actions.unpinMessage)}
+      onPin={view.showingDm ? (live.can("directMessagePin") ? actions.pinMessage : undefined) : (!live.can("messagePin") ? undefined : actions.pinMessage)}
+      onUnpin={view.showingDm ? (live.can("directMessageUnpin") ? actions.unpinMessage : undefined) : (!live.can("messageUnpin") ? undefined : actions.unpinMessage)}
       onDelete={view.showingDm ? (live.can("directMessageDelete") ? deleteMessageWithStatus : undefined) : deleteMessageWithStatus}
       onEdit={view.showingDm ? (live.can("directMessageEdit") ? actions.editMessage : undefined) : actions.editMessage}
       onDirectMessage={view.actorCanDirectMessage ? actions.openDirectThreadForMember : undefined}
-      onCreateThread={view.showingDm || !view.currentChannelId || !live.can("commentsThreadCreate") ? undefined : async (message) => {
-        const title = message.body.trim().slice(0, 72) || "Message thread";
-        return actions.createCommentThread("channel", view.currentChannelId!, title, {
-          source: { kind: "channel", scopeId: view.currentChannelId!, messageId: message.id }
-        });
-      }}
+      onCreateThread={view.showingDm || !view.currentChannelId || !live.can("commentsThreadCreate") ? undefined : (message) => new Promise<string | undefined>((resolve) => setThreadCreation({ message, channelId: view.currentChannelId!, resolve }))}
       onAddThreadComment={live.can("commentsAdd") ? (threadId, body) => { void actions.addThreadComment(threadId, body); } : undefined}
       onResolveThread={live.can("commentsResolve") ? (threadId, resolved) => { void actions.resolveCommentThread(threadId, resolved); } : undefined}
       onArchiveThread={live.can("commentsThreadArchive") ? (threadId) => { void actions.archiveCommentThread(threadId); } : undefined}
@@ -442,6 +396,15 @@ export function ChatContent() {
         : canDeleteMessage(live.actor, message, live.can("messagePin"))}
       canEditMessage={(message) => isMessageAuthor(live.actor, message)}
       />
+      </>}
+      {reportedMessage ? <ReportMessageDialog targetMemberId={reportedMessage.authorId} scopeId={reportedMessage.commentThreadId || reportedMessage.threadId || ("channelId" in reportedMessage ? reportedMessage.channelId : view.currentChannelId)} references={[String(reportedMessage.id)]} onClose={() => setReportedMessage(undefined)} /> : null}
+      {reportedVoice ? <ReportMessageDialog {...reportedVoice} onClose={() => setReportedVoice(undefined)} /> : null}
+      {threadCreation ? <ThreadCreateDialog initialTitle={threadCreation.message.body.trim().slice(0, 72) || "Message thread"} members={view.memberNamesById} currentUserId={live.actor.memberId}
+        onClose={() => { threadCreation.resolve(undefined); setThreadCreation(undefined); }}
+        onCreate={async (title, options) => {
+          const id = await actions.createCommentThread("channel", threadCreation.channelId, title, { ...options, source: { kind: "channel", scopeId: threadCreation.channelId, messageId: threadCreation.message.id } });
+          threadCreation.resolve(id); setThreadCreation(undefined);
+        }} /> : null}
     </div>
   );
 }

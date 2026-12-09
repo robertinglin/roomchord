@@ -26,7 +26,8 @@ export function directCallThreadForMembers(currentUserId: string | undefined, me
   } as DirectThread;
 }
 
-export function directCallMatchesThread(thread: DirectThread, currentUserId: string | undefined, memberIds: string[]) {
+export function directCallMatchesThread(thread: DirectThread, currentUserId: string | undefined, memberIds: string[], activeThreadId?: string) {
+  if (activeThreadId) return thread.id === activeThreadId;
   const threadRemotes = remoteMemberIds(thread.userIds || [], currentUserId);
   const callRemotes = remoteMemberIds(memberIds, currentUserId);
   return threadRemotes.length > 0

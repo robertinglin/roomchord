@@ -45,6 +45,10 @@ export type PendingAttachmentPreview = {
   name: string;
   mimeType: string;
   destination: "relay" | "google-drive";
+  status?: "queued" | "uploading" | "uploaded" | "failed";
+  progress?: number;
+  error?: string;
+  canCancel?: boolean;
 };
 
 export type AttachmentPreviewLoader = (file: EncryptedFileRecord) => Promise<Blob>;

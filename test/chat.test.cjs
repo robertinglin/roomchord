@@ -35,7 +35,7 @@ function assertCleanMoshTypes(types) {
   assert.match(types, /comments: Record<CommentId, Comment>;/);
   assert.match(types, /callRoutes: Record<string, CallRoute>;/);
   assert.match(types, /Requires `member` role\./);
-  assert.match(types, /body: string, <= 4000/);
+  assert.match(types, /body: text, <= 4000/);
   assert.match(types, /omit to leave unchanged; null to clear/);
 }
 

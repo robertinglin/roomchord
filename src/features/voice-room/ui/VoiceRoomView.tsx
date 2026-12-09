@@ -8,6 +8,7 @@ import { remoteRoomAudioStreams, roomParticipants, screenOn, screenShareStream }
 import { VoiceControlPanel } from "@shared/ui/VoiceControlPanel";
 import { Button, MenuGlyph, MicGlyph } from "@shared/ui/design";
 import { tokens } from "../../../shared/ui/theme.stylex";
+import { CallQualityStatus } from "./CallQualityStatus";
 
 export type { VoiceRoomViewProps };
 
@@ -133,9 +134,21 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
     setWatchedShares((current) => ({ ...current, [participantId]: false }));
   }
 
+  const callControls = joined ? <VoiceControlPanel
+    variant="bar" canSwapCamera={Boolean(props.voiceControlCanSwapCamera)} canUseVideo={Boolean(props.voiceControlCanUseVideo)}
+    error={props.voiceControlError} label="Voice room controls" holdActive={Boolean(props.voiceControlHoldActive)}
+    onLeave={props.onLeaveVoiceRoom || (() => undefined)} onResumeHold={props.onResumeVoiceRoom}
+    onToggleCameraSwap={props.onToggleVoiceCameraSwap} onToggleScreenShare={props.onToggleVoiceScreenShare || (() => undefined)}
+    onToggleVideo={props.onToggleVoiceVideo || (() => undefined)} roomName={props.room.name}
+    sfuActive={Boolean(props.voiceControlSfuActive)} sfuStatus={props.voiceControlSfuStatus || "idle"}
+    showScreenShare={props.voiceControlShowScreenShare ?? true} shareActive={Boolean(props.voiceControlShareActive)} videoOn={Boolean(props.voiceControlVideoOn)}
+    muted={props.voicePreferences.muted || props.voicePreferences.deafened} deafened={props.voicePreferences.deafened}
+    onToggleMute={props.voiceControlHoldActive ? undefined : props.onToggleMute} onToggleDeafen={props.voiceControlHoldActive ? undefined : props.onToggleDeafen}
+  /> : undefined;
+
   return (
     <section {...stylex.props(styles.stage)} aria-labelledby="active-room-heading">
-      <RemoteAudioSink mediaDeviceController={props.mediaDeviceController} muted={props.voicePreferences.deafened} streams={remoteAudioStreams} />
+      {!props.disableAudio ? <RemoteAudioSink mediaDeviceController={props.mediaDeviceController} muted={props.voicePreferences.deafened} streams={remoteAudioStreams} /> : null}
       <header {...stylex.props(styles.head)}>
         {props.showSidebarMenu ? (
           <span {...stylex.props(styles.mobileToggle)}>
@@ -151,7 +164,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
         <span {...stylex.props(styles.icon)}><MicGlyph size={16} /></span>
         <h2 {...stylex.props(styles.title)} id="active-room-heading">{props.room.name}</h2>
         <span {...stylex.props(styles.subtitle)}>
-          {participants.length} {participants.length === 1 ? "connected" : "connected"} · {props.room.allowsVideo === false ? "audio only" : "camera allowed"}
+          {participants.length} {participants.length === 1 ? "participant" : "participants"} · {props.room.allowsVideo === false ? "audio only" : "camera allowed"}
         </span>
         <span {...stylex.props(styles.roomState)}>{status}</span>
         {props.room.kind === "stage" && props.voiceModeration?.available ? (
@@ -189,6 +202,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
           </span>
         ) : null}
       </header>
+      <CallQualityStatus quality={props.quality} error={props.voiceControlError} onRetry={props.onRetry} onDisableVideo={props.voiceControlVideoOn ? props.onToggleVoiceVideo : undefined} />
 
       <div {...stylex.props(styles.body)}>
         <div {...stylex.props(styles.layout)}>
@@ -196,11 +210,20 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
             activeShares={activeShares}
             voiceDeafened={props.voicePreferences.deafened}
             onStopWatching={stopWatchingShare}
+            mediaDeviceController={props.mediaDeviceController}
+            mutedVoiceParticipantIds={props.mutedVoiceParticipantIds}
+            participantVolumes={props.participantVolumes}
+            focusedCallControls={props.focusedCallControls || callControls}
           />
           <VoiceParticipantGrid
             actorId={props.actorId}
             mutedVoiceParticipantIds={props.mutedVoiceParticipantIds}
+            participantVolumes={props.participantVolumes}
+            onParticipantVolumeChange={props.onParticipantVolumeChange}
             onDirectMessage={props.onDirectMessage}
+            onReportMember={props.onReportMember}
+            reportReference={props.reportReference}
+            reportScopeId={props.reportScopeId}
             onToggleVoiceParticipantMute={props.onToggleVoiceParticipantMute}
             participants={participants}
             roomId={props.room.id}
@@ -213,27 +236,9 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
           />
         </div>
       </div>
-      {props.joinedRoomId === props.room.id ? (
+      {!props.hideControls && props.joinedRoomId === props.room.id ? (
         <div {...stylex.props(styles.controls)}>
-          <VoiceControlPanel
-            variant="bar"
-            canSwapCamera={Boolean(props.voiceControlCanSwapCamera)}
-            canUseVideo={Boolean(props.voiceControlCanUseVideo)}
-            error={props.voiceControlError}
-            label="Voice room controls"
-            holdActive={Boolean(props.voiceControlHoldActive)}
-            onLeave={props.onLeaveVoiceRoom || (() => undefined)}
-            onResumeHold={props.onResumeVoiceRoom}
-            onToggleCameraSwap={props.onToggleVoiceCameraSwap}
-            onToggleScreenShare={props.onToggleVoiceScreenShare || (() => undefined)}
-            onToggleVideo={props.onToggleVoiceVideo || (() => undefined)}
-            roomName={props.room.name}
-            sfuActive={Boolean(props.voiceControlSfuActive)}
-            sfuStatus={props.voiceControlSfuStatus || "idle"}
-            showScreenShare={props.voiceControlShowScreenShare ?? true}
-            shareActive={Boolean(props.voiceControlShareActive)}
-            videoOn={Boolean(props.voiceControlVideoOn)}
-          />
+          {callControls}
         </div>
       ) : null}
     </section>

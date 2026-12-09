@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { AttachmentPreviewLoader, AttachmentRecord, EncryptedFileRecord } from "@shared/model/attachments";
 import { AudioWaveformPlayer } from "@shared/ui/AudioWaveformPlayer";
 
-function useEncryptedPreview(file: EncryptedFileRecord, load: AttachmentPreviewLoader) {
+function useEncryptedPreview(file: EncryptedFileRecord, load: AttachmentPreviewLoader, enabled = true) {
   const [url, setUrl] = useState<string>();
   const [blob, setBlob] = useState<Blob>();
   const [failed, setFailed] = useState(false);
@@ -16,6 +16,7 @@ function useEncryptedPreview(file: EncryptedFileRecord, load: AttachmentPreviewL
     : `manifest:${file.manifestSha256 || "initial"}`;
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     let objectUrl: string | undefined;
     setUrl(undefined);
@@ -37,7 +38,7 @@ function useEncryptedPreview(file: EncryptedFileRecord, load: AttachmentPreviewL
         objectUrlRef.current = undefined;
       }
     };
-  }, [file.fileId, contentVersion]);
+  }, [file.fileId, contentVersion, enabled]);
 
   function fail() {
     setFailed(true);
@@ -64,6 +65,27 @@ function EncryptedAudioPreview({ file, load }: { file: EncryptedFileRecord; load
   return <AudioWaveformPlayer src={url} label={file.title || file.fileName || "audio"} waveformSource={blob} onError={fail} />;
 }
 
+function EncryptedVideoPreview({ file, load }: { file: EncryptedFileRecord; load: AttachmentPreviewLoader }) {
+  const [requested, setRequested] = useState(false);
+  const { failed, fail, url } = useEncryptedPreview(file, load, requested);
+  if (!requested) return <button type="button" onClick={() => setRequested(true)}>Load video {file.title || file.fileName || "attachment"}</button>;
+  if (failed) return <span role="status">Video preview unavailable. Download the file to play it.</span>;
+  if (!url) return <span role="status">Loading video…</span>;
+  return <video controls playsInline preload="metadata" src={url} onError={fail} aria-label={file.title || file.fileName || "Video attachment"} style={{ maxWidth: "100%", maxHeight: 480 }} />;
+}
+
+function VisiblePreview({ children }: { children: React.ReactNode }) {
+  const container = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (visible || !container.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { setVisible(true); observer.disconnect(); } }, { rootMargin: "160px" });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  return <div ref={container} style={{ minHeight: visible ? undefined : 40 }}>{visible ? children : <span>Media preview</span>}</div>;
+}
+
 export function AttachmentList({ attachments, files, onDownload, onOpenAttachment, onPreview }: { attachments: AttachmentRecord[]; files: EncryptedFileRecord[]; onDownload: (file: EncryptedFileRecord) => void; onOpenAttachment: (attachment: AttachmentRecord) => void; onPreview?: AttachmentPreviewLoader }) {
   if (attachments.length === 0 && files.length === 0) return null;
   return (
@@ -71,10 +93,12 @@ export function AttachmentList({ attachments, files, onDownload, onOpenAttachmen
       {files.map((file) => {
         const image = file.mimeType?.startsWith("image/") && onPreview;
         const audio = file.mimeType?.startsWith("audio/") && onPreview;
+        const video = file.mimeType?.startsWith("video/") && onPreview;
         return (
           <div className={`attachment-card${image ? " attachment-card-image" : audio ? " attachment-card-audio" : ""}`} key={file.fileId}>
-            {image ? <EncryptedImagePreview file={file} load={onPreview} /> : null}
-            {audio ? <EncryptedAudioPreview file={file} load={onPreview} /> : null}
+            {image ? <VisiblePreview><EncryptedImagePreview file={file} load={onPreview} /></VisiblePreview> : null}
+            {audio ? <VisiblePreview><EncryptedAudioPreview file={file} load={onPreview} /></VisiblePreview> : null}
+            {video ? <VisiblePreview><EncryptedVideoPreview file={file} load={onPreview} /></VisiblePreview> : null}
             <div className="attachment-card-details">
               <span className="attachment-card-icon" aria-hidden="true">↗</span>
               <span className="attachment-card-copy"><strong>{file.title || file.fileName || "File"}</strong><small>{file.mimeType || "File attachment"}</small></span>

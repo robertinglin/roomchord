@@ -33,7 +33,7 @@ export function useRoomSearch(live: Room<Mosh>, filters: SearchFilters, scopeId?
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [filters.after, filters.authorId, filters.before, filters.concurrency, filters.limit, filters.offset, filters.query, filters.scope, filters.scopes, live, scopeId]);
+  }, [filters.after, filters.authorId, filters.before, filters.concurrency, filters.limit, filters.offset, filters.query, filters.scope, filters.scopes, filters.conversation?.scopeType, filters.conversation?.scopeId, live, scopeId]);
 
   return state;
 }

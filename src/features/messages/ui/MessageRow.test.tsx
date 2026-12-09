@@ -20,6 +20,16 @@ function message(): Message {
 }
 
 describe("MessageRow personal-state actions", () => {
+  it("shows reactions without write permission and keeps unavailable reactor identities private", async () => {
+    const current = { ...message(), reactions: { "👍": ["mina", "hidden-identity"] } } as Message;
+    render(<MessageRow forwardTargets={[]} instanceKey={current.id} memberAvatarsById={{}} memberNamesById={{ mina: "Mina" }} message={current} messagesById={new Map([[current.id, current]])} onRememberReaction={vi.fn()} pinnedCopy={false} recentReactions={[]} />);
+    expect(screen.getByRole("button", { name: "👍 2" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Show members who reacted 👍" }));
+    expect(await screen.findByRole("dialog", { name: "Reactions 👍" })).toHaveTextContent("Mina");
+    expect(screen.getByText("Unavailable member")).toBeInTheDocument();
+    expect(screen.queryByText("hidden-identity")).not.toBeInTheDocument();
+  });
+
   it("shows a bot badge only from the authoritative member kind", () => {
     const current = message();
     const { rerender } = render(<MessageRow

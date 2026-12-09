@@ -10,20 +10,20 @@ const actions: any = {
   forwardMessage: vi.fn(async () => true), leaveMediaRoom: vi.fn(), openDirectThreadForMember: vi.fn(), pinMessage: vi.fn(),
   reactToMessage: vi.fn(), replyToMessage: vi.fn(), resolveCommentThread: vi.fn(), resumeDirectCallThread: vi.fn(),
   sendChannelMessage: vi.fn(), sendDirectMessage: vi.fn(), stopScreenShare: vi.fn(), unpinMessage: vi.fn(), updateMediaRoom: vi.fn(),
-  voiceModeration: undefined
+  startThreadCall: vi.fn(), resumeActiveDirectCall: vi.fn(), voiceModeration: undefined
 };
 const directCalls: any = { clientId: "client-1", endCall: vi.fn(), error: undefined, memberIds: ["alice", "bob"], state: { directRoomId: undefined, remoteName: "Bob", status: "idle", room: undefined }, stopWatchingScreenShare: vi.fn(), updateMedia: vi.fn(), watchScreenShare: vi.fn() };
 const media: any = { canSwapCamera: true, error: undefined, sfu: { mediaRoomId: undefined, status: "idle", media: { audio: true, video: false, screen: false } }, stopWatchingScreenShare: vi.fn(), toggleCameraFacing: vi.fn(), updateRoomMedia: vi.fn(), voiceTokens: [] };
-const live: any = { actor: { memberId: "alice", role: "member" }, can: vi.fn(() => true), driveManagement: {}, state: { comments: {}, directThreads: {}, files: {}, rooms: {} } };
+const live: any = { dispatch: vi.fn(async () => ({})), actor: { memberId: "alice", role: "member" }, can: vi.fn(() => true), driveManagement: {}, state: { members: {}, comments: {}, directThreads: {}, files: {}, rooms: [], roleDefinitions: {} } };
 const history = { loading: false, error: undefined, records: [], loadOlder: vi.fn(), jumpToCursor: vi.fn() };
 const personalUnread = { marker: undefined as any, clear: vi.fn(), mark: vi.fn() };
 const productivity = { bookmarks: [], reminders: [], addBookmark: vi.fn(), removeBookmark: vi.fn(), scheduleReminder: vi.fn(), removeReminder: vi.fn() };
-const attachments: any = { advancedPicker: undefined, attachments: [], clearPendingAttachments: vi.fn(), consumePendingAttachmentIds: vi.fn(() => ["file-1"]), downloadFile: vi.fn(), drivePickerAdapter: undefined, files: [], openAttachment: vi.fn(), pendingAttachmentCount: 0, pendingAttachments: [], publishPendingAttachments: vi.fn(async () => ["file-1"]), removePendingAttachment: vi.fn(), scope: { scopeType: "channel", scopeId: "general" }, shareToGoogleDrive: vi.fn(), transfer: { phase: "idle" }, uploadFile: vi.fn() };
+const attachments: any = { advancedPicker: undefined, attachments: [], clearPendingAttachments: vi.fn(), consumePendingAttachmentIds: vi.fn(() => ["file-1"]), downloadFile: vi.fn(), drivePickerAdapter: undefined, files: [], openAttachment: vi.fn(), pendingAttachmentCount: 0, pendingAttachments: [], publishPendingAttachments: vi.fn(async () => attachments.pendingAttachmentCount ? ["file-1"] : []), removePendingAttachment: vi.fn(), scope: { scopeType: "channel", scopeId: "general" }, shareToGoogleDrive: vi.fn(), transfer: { phase: "idle" }, uploadFile: vi.fn() };
 const view: any = {
   actorCanDirectMessage: true, actorCanSendMessages: true, actorChatDisabled: false, actorName: "Alice", activeScreenShares: [], activeThread: undefined,
   channels: [{ id: "general", name: "general", kind: "text" }], currentChannelId: "general", currentThreadId: "thread-1", effectiveVoicePreferences: { muted: false, deafened: false }, feedMessages: [{ id: "message-1", channelId: "general", body: "hello", authorId: "alice", createdAt: 1 }], feedSubtitle: "Topic", feedTitle: "# general", feedKey: "channel:general", forwardTargets: [], joinedMediaRoomId: undefined, joinedRoomId: undefined, memberAvatarsById: {}, memberNamesById: {}, selectedMediaRoom: undefined, showingDm: false, showingMediaRoom: false, threadsForChannel: []
 };
-const runtime: any = { actions, directCalls, live, media, productivity, roomName: "room-one", view };
+const runtime: any = { social: { blockedMemberIds: [], ignoredMemberIds: [] }, voiceListeners: { mutedVoiceParticipantIds: [], participantVolumes: {}, toggleParticipantMute: ui.toggleVoiceParticipantMute, setParticipantVolume: vi.fn() }, actions, directCalls, live, media, productivity, roomName: "room-one", view };
 
 vi.mock("@entities/chat/model/chatRuntime", () => ({ useChatRuntime: () => runtime }));
 vi.mock("@entities/chat/model/chatUiStore", () => ({ useChatUiActions: () => ui, useChatUiStore: (selector: (value: typeof uiStore) => unknown) => selector(uiStore) }));
@@ -38,6 +38,7 @@ vi.mock("@features/messages/ui/MessageFeed", () => ({
     <button onClick={() => props.onSend("body")}>send</button>
     <button onClick={() => props.onSend("")}>send attachment-only</button>
     <button onClick={() => props.onReply?.("message-1", "reply")}>reply</button>
+    <button onClick={() => props.onVisibleMessage?.(props.messages[0])}>observe message</button>
     <button onClick={() => props.onMarkUnread?.(props.messages[0])}>mark unread</button>
     <button onClick={() => props.onClearUnread?.()}>clear unread</button>
     <button onClick={() => props.onAddBookmark?.(props.messages[0])}>bookmark</button>
@@ -60,6 +61,9 @@ vi.mock("@features/messages/ui/MessageFeed", () => ({
     <span role="status" />
   </section>
 }));
+vi.mock("@features/community/ui/RoomRulesGate", () => ({ RoomRulesGate: () => null }));
+vi.mock("@features/voice-room/ui/DirectCallSession", () => ({ DirectCallSession: (props: any) => props.directCalls.state.status === "idle" ? null : <section><button onClick={() => props.directCalls.updateMedia({ screen: true })}>voice screen</button><button onClick={() => props.directCalls.updateMedia({ video: true })}>voice video</button><button onClick={props.directCalls.endCall}>leave voice</button><button onClick={props.onResume}>resume voice</button></section> }));
+vi.mock("@entities/chat/model/useTyping", () => ({ useTyping: () => ({ names: [], setTyping: vi.fn() }) }));
 vi.mock("@features/voice-room/ui/VoiceRoomView", () => ({
   VoiceRoomView: (props: any) => <section aria-label="mock voice room">
     <button onClick={() => props.onToggleVoiceScreenShare?.()}>voice screen</button><button onClick={() => props.onToggleVoiceVideo?.()}>voice video</button>
@@ -78,7 +82,7 @@ function reset() {
   live.actor.role = "member";
   live.can.mockImplementation(() => true);
   Object.values(actions).forEach((value) => { if (typeof value?.mockClear === "function") value.mockClear(); });
-  ui.clearDirectCallHold.mockClear(); ui.clearMediaRoomHold.mockClear(); history.loadOlder.mockClear(); history.jumpToCursor.mockClear(); personalUnread.clear.mockClear(); personalUnread.mark.mockClear();
+  ui.toggleVoiceParticipantMute.mockClear(); ui.clearDirectCallHold.mockClear(); ui.clearMediaRoomHold.mockClear(); history.loadOlder.mockClear(); history.jumpToCursor.mockClear(); personalUnread.clear.mockClear(); personalUnread.mark.mockClear();
   Object.values(productivity).forEach((value) => { if (typeof value?.mockClear === "function") value.mockClear(); });
   Object.values(attachments).forEach((value) => { if (typeof value?.mockClear === "function") value.mockClear(); });
   directCalls.endCall.mockClear(); directCalls.updateMedia.mockClear(); media.updateRoomMedia.mockClear(); media.stopWatchingScreenShare.mockClear();
@@ -104,8 +108,8 @@ describe("ChatContent composition", () => {
     fireEvent.click(screen.getByRole("button", { name: "open attachment" }));
     fireEvent.click(screen.getByRole("button", { name: "load older" }));
     fireEvent.click(screen.getByRole("button", { name: "jump history" }));
-    await waitFor(() => expect(actions.sendChannelMessage).toHaveBeenCalledWith("body", []));
-    await waitFor(() => expect(actions.replyToMessage).toHaveBeenCalledWith("message-1", "reply", []));
+    await waitFor(() => expect(actions.sendChannelMessage).toHaveBeenCalledWith("body", [], [], undefined));
+    await waitFor(() => expect(actions.replyToMessage).toHaveBeenCalledWith("message-1", "reply", [], [], undefined));
     expect(personalUnread.mark).toHaveBeenCalled();
     expect(productivity.addBookmark).toHaveBeenCalled();
     expect(productivity.removeBookmark).toHaveBeenCalledWith("bookmark-1");
@@ -133,7 +137,7 @@ describe("ChatContent composition", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "send" }));
 
-    await waitFor(() => expect(actions.sendChannelMessage).toHaveBeenCalledWith("body", ["file-1"]));
+    await waitFor(() => expect(actions.sendChannelMessage).toHaveBeenCalledWith("body", ["file-1"], [], undefined));
     expect(attachments.publishPendingAttachments).toHaveBeenCalled();
     expect(attachments.clearPendingAttachments).toHaveBeenCalled();
   });
@@ -144,9 +148,9 @@ describe("ChatContent composition", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "send attachment-only" }));
 
-    await waitFor(() => expect(actions.sendChannelMessage).toHaveBeenCalledWith("", ["file-1"]));
+    await waitFor(() => expect(actions.sendChannelMessage).toHaveBeenCalledWith("", ["file-1"], [], undefined));
     expect(attachments.publishPendingAttachments).toHaveBeenCalled();
-    expect(attachments.consumePendingAttachmentIds).toHaveBeenCalled();
+    expect(attachments.consumePendingAttachmentIds).not.toHaveBeenCalled();
     expect(attachments.clearPendingAttachments).toHaveBeenCalled();
   });
 
@@ -175,8 +179,8 @@ describe("ChatContent composition", () => {
     render(<ChatContent />);
     fireEvent.click(screen.getByRole("button", { name: "send" }));
     fireEvent.click(screen.getByRole("button", { name: "reply" }));
-    await waitFor(() => expect(actions.sendDirectMessage).toHaveBeenCalledWith("body", []));
-    await waitFor(() => expect(actions.replyToMessage).toHaveBeenCalledWith("message-1", "reply", []));
+    await waitFor(() => expect(actions.sendDirectMessage).toHaveBeenCalledWith("body", [], undefined));
+    await waitFor(() => expect(actions.replyToMessage).toHaveBeenCalledWith("message-1", "reply", [], [], undefined));
 
     directCalls.state = { directRoomId: "call-1", remoteName: "Bob", status: "connected", room: { remoteStreams: [] } };
     const { rerender } = render(<ChatContent />);
@@ -189,7 +193,7 @@ describe("ChatContent composition", () => {
     uiStore.heldDirectCallRoomId = "call-1";
     rerender(<ChatContent />);
     fireEvent.click(screen.getByRole("button", { name: "resume voice" }));
-    expect(actions.resumeDirectCallThread).toHaveBeenCalledWith("thread-1");
+    expect(actions.resumeActiveDirectCall).toHaveBeenCalled();
   });
 
   it("renders media rooms and exercises voice text, sharing, resume, and moderation callbacks", () => {
@@ -204,7 +208,7 @@ describe("ChatContent composition", () => {
     fireEvent.click(screen.getByRole("button", { name: "leave voice" }));
     expect(media.updateRoomMedia).toHaveBeenCalled();
     expect(ui.selectChannel).toHaveBeenCalledWith("voice-text");
-    expect(ui.toggleVoiceParticipantMute).not.toHaveBeenCalled();
+    expect(ui.toggleVoiceParticipantMute).toHaveBeenCalledWith("bob");
 
     uiStore.heldMediaRoomIds = { "room-1": true };
     rerender(<ChatContent />);
@@ -233,6 +237,8 @@ describe("ChatContent composition", () => {
   it("clears a personal unread marker when a newer visible feed is read", async () => {
     personalUnread.marker = { messageId: "old-message", createdAt: 1, label: "# general" };
     render(<ChatContent />);
+    expect(personalUnread.clear).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "observe message" }));
     await waitFor(() => expect(personalUnread.clear).toHaveBeenCalled());
   });
 
@@ -259,7 +265,9 @@ describe("ChatContent composition", () => {
     expect(actions.editMessage).toHaveBeenCalledWith(expect.anything(), "edited");
     expect(actions.reactToMessage).toHaveBeenCalledWith("message-1", "👍");
     expect(actions.openDirectThreadForMember).toHaveBeenCalledWith("bob");
-    expect(actions.createCommentThread).toHaveBeenCalledWith("channel", "general", "hello", { source: { kind: "channel", scopeId: "general", messageId: "message-1" } });
+    expect(screen.getByRole("dialog", { name: "Create thread" })).toBeInTheDocument();
+    fireEvent.submit(screen.getByRole("dialog", { name: "Create thread" }));
+    await waitFor(() => expect(actions.createCommentThread).toHaveBeenCalledWith("channel", "general", "hello", expect.objectContaining({ source: { kind: "channel", scopeId: "general", messageId: "message-1" } })));
     expect(actions.addThreadComment).toHaveBeenCalledWith("thread-1", "comment");
     expect(actions.resolveCommentThread).toHaveBeenCalledWith("thread-1", true);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Rejected by policy"));

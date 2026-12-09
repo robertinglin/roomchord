@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { MessageSendOptions } from "@shared/lib/draftStorage";
 import * as stylex from "@stylexjs/stylex";
 import type { Message } from "@entities/chat/model/types";
 import type { CommentThread, ThreadComment } from "@entities/chat/model/types";
@@ -37,6 +38,10 @@ export type MessageFeedProps = {
   subtitle?: string;
   messages: Message[];
   memberNamesById?: Record<string, string>;
+  mentionRoles?: Record<string, string>;
+  hiddenAuthorIds?: string[];
+  channelNamesById?: Record<string, string>;
+  onOpenChannel?: (channelId: string) => void;
   memberKindsById?: Record<string, "bot" | undefined>;
   memberAvatarsById?: Record<string, string>;
   forwardTargets?: MessageForwardTarget[];
@@ -53,8 +58,16 @@ export type MessageFeedProps = {
   onArchiveForumTag?: (tagId: string) => void;
   disabled?: boolean;
   feedKey?: string;
-  onSend: (body: string, forumTagIds?: string[]) => void;
-  onReply?: (messageId: string, body: string, forumTagIds?: string[]) => void;
+  onSend: (body: string, forumTagIds?: string[], options?: MessageSendOptions) => void | Promise<unknown>;
+  onReply?: (messageId: string, body: string, forumTagIds?: string[], options?: MessageSendOptions) => void | Promise<unknown>;
+  draftKey?: string;
+  draftOwner?: string;
+  onVisibleMessage?: (message: Message) => void;
+  onTypingChange?: (typing: boolean) => void;
+  onOpenCommands?: () => void;
+  typingNames?: string[];
+  onReport?: (message: Message) => void;
+  renderThread?: (thread: CommentThread, onClose: () => void, onOpenSource: () => void) => React.ReactNode;
   onReact?: (messageId: string, emoji: string) => void;
   onForward?: (message: Message, target: MessageForwardTarget) => void;
   forwardStatus?: MessageForwardStatus;
@@ -116,6 +129,10 @@ export function MessageFeed({
   subtitle,
   messages,
   memberNamesById = {},
+  mentionRoles = {},
+  hiddenAuthorIds = [],
+  channelNamesById = {},
+  onOpenChannel,
   memberKindsById = {},
   memberAvatarsById = {},
   forwardTargets = [],
@@ -133,6 +150,14 @@ export function MessageFeed({
   disabled,
   feedKey,
   onSend,
+  draftKey,
+  draftOwner,
+  onVisibleMessage,
+  onTypingChange,
+  onOpenCommands,
+  typingNames = [],
+  onReport,
+  renderThread,
   onReply,
   onReact,
   onForward,
@@ -188,6 +213,10 @@ export function MessageFeed({
   const [showNewMessages, setShowNewMessages] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyCursor, setHistoryCursor] = useState("");
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const [pinsPage, setPinsPage] = useState(0);
+  const [windowStart, setWindowStart] = useState<number | undefined>(undefined);
+  const scrollAnchor = useRef<{ id: string; top: number } | undefined>(undefined);
   const listRef = useRef<HTMLDivElement>(null);
   const pendingSourceIdRef = useRef<string | undefined>(undefined);
   const atBottomRef = useRef(true);
@@ -197,25 +226,96 @@ export function MessageFeed({
   const isMobile = useIsMobile();
   const sidebarOpen = useChatUiStore((value) => value.sidebarOpen);
   const ui = useChatUiActions();
-  const messagesById = new Map(messages.map((message) => [message.id, message]));
+  const pendingScrollMessageId = useChatUiStore((value) => value.pendingScrollMessageId);
+  const pendingCommentThreadId = useChatUiStore((value) => value.pendingCommentThreadId);
+  const archivedMessages = (history?.records || []).filter((record) => typeof record.id === "string" && typeof record.body === "string" && typeof record.authorId === "string") as unknown as Message[];
+  const mergedMessages = [...new Map([...archivedMessages, ...messages].map((message) => [message.id, message])).values()]
+    .sort((left, right) => Number(left.createdAt || 0) - Number(right.createdAt || 0) || (String(left.id) < String(right.id) ? -1 : String(left.id) > String(right.id) ? 1 : 0));
+  const messagesById = new Map<string, Message>(mergedMessages.map((message) => [message.id, message]));
   const [forumQuery, setForumQuery] = useState("");
   const [forumTagFilter, setForumTagFilter] = useState("");
   const [composerForumTagIds, setComposerForumTagIds] = useState<string[]>([]);
   const forumMode = mode === "channel" && channelKind === "forum";
-  const visibleMessages = forumMode ? filterForumPosts(messages, forumQuery, forumTagFilter) : messages;
+  const visibleMessages = forumMode ? filterForumPosts(mergedMessages, forumQuery, forumTagFilter) : mergedMessages;
   const attachmentOnlySendEnabled = canSendWithoutText === true && (attachmentTransfer?.phase ?? "idle") === "idle";
   const activeFeedKey = feedKey ?? `${mode}:${title}`;
   const lastMessageId = visibleMessages.length > 0 ? visibleMessages[visibleMessages.length - 1].id : undefined;
-  const displayMessages = [
-    ...visibleMessages.filter((message) => message.pinnedAt && !message.deletedAt).map((message) => ({ message, pinnedCopy: true, instanceKey: `${message.id}:pinned` })),
-    ...visibleMessages.map((message) => ({ message, pinnedCopy: false, instanceKey: message.id }))
-  ];
+  const start = windowStart === undefined ? Math.max(0, visibleMessages.length - 200) : Math.min(windowStart, Math.max(0, visibleMessages.length - 1));
+  const displayMessages = visibleMessages.slice(start, start + 200).map((message) => ({ message, pinnedCopy: false, instanceKey: message.id }));
+  const pins = mergedMessages.filter((message) => message.pinnedAt && !message.deletedAt).sort((left, right) => Number(right.pinnedAt) - Number(left.pinnedAt));
+  const pinsStart = Math.min(pinsPage * 50, Math.max(0, Math.ceil(pins.length / 50) - 1) * 50);
+
+  useEffect(() => {
+    setReplyTo(undefined); setActiveCommentThreadId(undefined); setWindowStart(undefined); setPinsOpen(false); setPinsPage(0);
+  }, [activeFeedKey]);
+
+  useEffect(() => {
+    if (pendingCommentThreadId && commentThreads.some((thread) => thread.id === pendingCommentThreadId)) {
+      setActiveCommentThreadId(pendingCommentThreadId);
+      ui.setPendingCommentThreadId(undefined);
+    }
+  }, [pendingCommentThreadId, commentThreads, ui]);
+
+  useLayoutEffect(() => {
+    if (!pendingScrollMessageId || activeCommentThreadId) return;
+    const index = visibleMessages.findIndex((message) => message.id === pendingScrollMessageId);
+    if (index < 0) return;
+    if (index < start || index >= start + 200) { setWindowStart(Math.max(0, index - 40)); return; }
+    const target = document.getElementById(messageAnchorId(pendingScrollMessageId));
+    if (!target) return;
+    atBottomRef.current = false;
+    target.scrollIntoView?.({ block: "center" });
+    target.focus({ preventScroll: true });
+    ui.setPendingScrollMessageId(undefined);
+  }, [pendingScrollMessageId, start, activeCommentThreadId, visibleMessages.length]);
+
+  function rememberScrollAnchor() {
+    const list = listRef.current;
+    const first = list?.querySelector<HTMLElement>("[data-visible-message-id]");
+    scrollAnchor.current = first ? { id: first.dataset.visibleMessageId!, top: first.getBoundingClientRect().top } : undefined;
+    atBottomRef.current = false;
+  }
+
+  useLayoutEffect(() => {
+    if (!scrollAnchor.current || !listRef.current) return;
+    const anchor = scrollAnchor.current;
+    const element = document.getElementById(messageAnchorId(anchor.id));
+    if (element) listRef.current.scrollTop += element.getBoundingClientRect().top - anchor.top;
+    scrollAnchor.current = undefined;
+  }, [start, history?.records.length]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !onVisibleMessage) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const inspect = () => {
+      if (document.visibilityState !== "visible" || !document.hasFocus() || activeCommentThreadId || document.querySelector('[aria-modal="true"]')) return;
+      const bounds = list.getBoundingClientRect();
+      if (bounds.height <= 0) return;
+      let latest: Message | undefined;
+      for (const element of list.querySelectorAll<HTMLElement>("[data-visible-message-id]")) {
+        const rect = element.getBoundingClientRect();
+        if (rect.top < bounds.bottom && rect.bottom > bounds.top && rect.bottom <= bounds.bottom + 1) {
+          const message = messagesById.get(element.dataset.visibleMessageId!);
+          if (message && !message.deletedAt) latest = message;
+        }
+      }
+      if (latest) onVisibleMessage(latest);
+    };
+    const schedule = () => { if (timer) clearTimeout(timer); timer = setTimeout(inspect, 180); };
+    schedule();
+    list.addEventListener("scroll", schedule);
+    window.addEventListener("focus", schedule);
+    document.addEventListener("visibilitychange", schedule);
+    return () => { if (timer) clearTimeout(timer); list.removeEventListener("scroll", schedule); window.removeEventListener("focus", schedule); document.removeEventListener("visibilitychange", schedule); };
+  }, [activeFeedKey, start, lastMessageId, activeCommentThreadId, onVisibleMessage]);
 
   function isAtBottom(element: HTMLElement) {
     return element.scrollHeight - element.scrollTop - element.clientHeight <= 40;
   }
 
   function scrollToBottom() {
+    setWindowStart(undefined);
     const list = listRef.current;
     if (!list) return;
     list.scrollTop = list.scrollHeight;
@@ -235,7 +335,7 @@ export function MessageFeed({
     const feedChanged = lastFeedKeyRef.current !== activeFeedKey;
     const messageChanged = lastMessageIdRef.current !== lastMessageId;
 
-    if (feedChanged || forceNextBottomRef.current || atBottomRef.current) {
+    if (!pendingScrollMessageId && (feedChanged || forceNextBottomRef.current || atBottomRef.current)) {
       scrollToBottom();
     } else if (messageChanged) {
       setShowNewMessages(true);
@@ -266,18 +366,17 @@ export function MessageFeed({
     source?.focus({ preventScroll: true });
   }, [activeCommentThreadId]);
 
-  function submitMessage(body: string, forumTagIds?: string[]) {
+  async function submitMessage(body: string, forumTagIds?: string[], options?: MessageSendOptions) {
     forceNextBottomRef.current = true;
     scrollToBottom();
     const normalizedForumTagIds = forumMode ? normalizeForumTagIds(forumTagIds || composerForumTagIds, forumTags) : [];
-    if (replyTo && onReply) {
-      if (normalizedForumTagIds.length) onReply(replyTo.id, body, normalizedForumTagIds);
-      else onReply(replyTo.id, body);
+    const replyId = options?.replyToId || replyTo?.id;
+    if (replyId && onReply) {
+      await onReply(replyId, body, normalizedForumTagIds.length ? normalizedForumTagIds : undefined, options);
       setReplyTo(undefined);
       return;
     }
-    if (normalizedForumTagIds.length) onSend(body, normalizedForumTagIds);
-    else onSend(body);
+    await onSend(body, normalizedForumTagIds.length ? normalizedForumTagIds : undefined, options);
     if (forumMode) setComposerForumTagIds([]);
   }
 
@@ -306,6 +405,13 @@ export function MessageFeed({
       {forumMode ? <ForumPostFilter query={forumQuery} postCount={visibleMessages.length} onQueryChange={setForumQuery} tags={forumTags} selectedTagId={forumTagFilter} onTagChange={setForumTagFilter} layout={forumLayout} onLayoutChange={onForumLayoutChange} onCreateTag={onCreateForumTag} onUpdateTag={onUpdateForumTag} onArchiveTag={onArchiveForumTag} /> : null}
 
       <div className="conversation-tools">
+        <button type="button" aria-expanded={pinsOpen} onClick={() => setPinsOpen((open) => !open)}>Pinned messages ({pins.length})</button>
+        {pinsOpen ? <aside aria-label="Pinned messages"><button type="button" onClick={() => setPinsOpen(false)}>Close pins</button>{pins.length ? <>
+          <p>{pinsStart + 1}–{Math.min(pinsStart + 50, pins.length)} of {pins.length} pinned messages</p>
+          {pins.slice(pinsStart, pinsStart + 50).map((message) => <article key={message.id}><strong>{memberNamesById[message.authorId] || "Unavailable member"}</strong><p>{hiddenAuthorIds.includes(message.authorId) ? "Hidden message" : message.body || "File attachment"}</p><button type="button" onClick={() => { setPinsOpen(false); ui.setPendingScrollMessageId(message.id); }}>Jump to message</button>{onUnpin ? <button type="button" onClick={() => onUnpin(message.id)}>Unpin</button> : null}</article>)}
+          <button type="button" disabled={pinsStart === 0} onClick={() => setPinsPage(Math.max(0, pinsStart / 50 - 1))}>Previous pins</button>
+          <button type="button" disabled={pinsStart + 50 >= pins.length} onClick={() => setPinsPage(pinsStart / 50 + 1)}>Next pins</button>
+        </> : <p>No pinned messages in this conversation.</p>}</aside> : null}
         {mode === "channel" && commentThreads.length > 0 ? (
           <details className="channel-threads" aria-label="Channel threads" open={!isMobile}>
             <summary>
@@ -336,7 +442,7 @@ export function MessageFeed({
         <details className="conversation-history" open={!isMobile}>
           <summary>History</summary>
           <div className="message-history" role="group" aria-label="Message history controls">
-            <button type="button" aria-label="Load older messages" disabled={!history || history.loading} onClick={() => history?.loadOlder()} title="Load older encrypted messages">Load older</button>
+            <button type="button" aria-label="Load older messages" disabled={!history || history.loading || history.hasMore === false} onClick={() => { rememberScrollAnchor(); void history?.loadOlder(); }} title="Load older encrypted messages">Load older</button>
             <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} disabled={!history}>History options</button>
             {historyOpen && history ? <div className="message-history-options">
               <label>Open a saved position<input aria-label="History cursor" value={historyCursor} placeholder="Paste a message position" onChange={(event) => setHistoryCursor(event.currentTarget.value)} /></label>
@@ -350,13 +456,9 @@ export function MessageFeed({
         </details>
       </div>
       {forwardStatus ? <div className="message-forward-status" role={forwardStatus.kind === "error" ? "alert" : "status"}>{forwardStatus.message}{forwardStatus.actionLabel && forwardStatus.onAction ? <button type="button" onClick={forwardStatus.onAction}>{forwardStatus.actionLabel}</button> : null}</div> : null}
-      {history?.records.length ? (
-        <ol aria-label="Archived message records" className="message-history-records">
-          {history.records.map((record, index) => <li key={String(record.id || index)}>{historyRecordLabel(record, `Archived message ${index + 1}`)}</li>)}
-        </ol>
-      ) : null}
 
       <MessageList listRef={listRef} onScroll={updateScrollPosition} aria-label={`${title} messages`}>
+        {start > 0 ? <button type="button" onClick={() => { rememberScrollAnchor(); setWindowStart(Math.max(0, start - 100)); }}>Show earlier messages</button> : null}
         {visibleMessages.length === 0 ? (
           <EmptyState
             icon={<HashGlyph size={52} />}
@@ -365,6 +467,7 @@ export function MessageFeed({
           />
         ) : null}
         {displayMessages.map(({ message, pinnedCopy, instanceKey }) => (
+          <div key={instanceKey} data-visible-message-id={message.id}>
           <MessageRow
             canDeleteMessage={canDeleteMessage}
             canEditMessage={canEditMessage}
@@ -374,10 +477,13 @@ export function MessageFeed({
             key={instanceKey}
             memberAvatarsById={memberAvatarsById}
             memberNamesById={memberNamesById}
+            roleNamesById={mentionRoles}
+            initiallyCollapsed={hiddenAuthorIds.includes(message.authorId)}
             memberKindsById={memberKindsById}
             message={message}
             messagesById={messagesById}
             onDelete={onDelete}
+            onReport={onReport}
             onDirectMessage={onDirectMessage}
             onCreateThread={onCreateThread ? (message) => {
               const created = onCreateThread(message);
@@ -388,6 +494,9 @@ export function MessageFeed({
               if (created) setActiveCommentThreadId(created);
             } : undefined}
             onEdit={onEdit}
+            hiddenAuthorIds={hiddenAuthorIds}
+            channelNamesById={channelNamesById}
+            onOpenChannel={onOpenChannel}
             onForward={onForward}
             onPin={onPin}
             onReact={onReact}
@@ -411,12 +520,15 @@ export function MessageFeed({
             onAddReminder={onAddReminder}
             onRemoveReminder={onRemoveReminder}
           />
+          </div>
         ))}
+        {start + 200 < visibleMessages.length ? <><button type="button" onClick={() => setWindowStart(Math.min(visibleMessages.length - 200, start + 100))}>Show later messages</button><button type="button" onClick={scrollToBottom}>Jump to latest</button></> : null}
       </MessageList>
 
       {activeCommentThreadId ? (() => {
         const thread = commentThreads.find((item) => item.id === activeCommentThreadId);
         if (!thread) return null;
+        if (renderThread) return renderThread(thread, () => setActiveCommentThreadId(undefined), () => { setActiveCommentThreadId(undefined); if (thread.source?.messageId) ui.setPendingScrollMessageId(String(thread.source.messageId)); });
         const notificationScope: NotificationScope | undefined = notificationRoomId && thread.scopeType === "channel"
           ? { type: "channel.thread", roomId: notificationRoomId, channelId: thread.scopeId, threadId: thread.id }
           : undefined;
@@ -463,12 +575,21 @@ export function MessageFeed({
       })() : null}
 
       {showNewMessages ? <NewMessagesButton onClick={scrollToBottom} /> : null}
+      {typingNames.length ? <small role="status">{typingNames.slice(0, 3).join(", ")}{typingNames.length > 3 ? ` and ${typingNames.length - 3} others` : ""} {typingNames.length === 1 ? "is" : "are"} typing…</small> : null}
 
       <MessageComposer
+        key={draftKey || activeFeedKey}
+        draftKey={draftKey}
+        draftOwner={draftOwner}
+        onRestoreDraft={(draft) => { if (draft.replyToId) setReplyTo(messagesById.get(draft.replyToId)); setComposerForumTagIds(draft.tagIds); }}
+        onTypingChange={onTypingChange}
+        onOpenCommands={onOpenCommands}
         disabled={disabled}
         focusKey={focusKey}
         memberNamesById={memberNamesById}
         memberKindsById={memberKindsById}
+        mentionRoles={mentionRoles}
+        channelNamesById={channelNamesById}
         mode={mode}
         onCancelReply={() => setReplyTo(undefined)}
         onShareDrive={onShareDrive}

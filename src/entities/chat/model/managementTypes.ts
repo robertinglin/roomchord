@@ -2,9 +2,9 @@ import type { RoomRoleAccess } from "@entities/chat/model/types";
 import type { RoleRule } from "@mtngg/sdk/browser";
 
 export type ManagementTab = "overview" | "channels" | "voice" | "roles" | "members" | "bots" | "admin" | "community" | "integrations" | "audio";
-export type RoleInput = { roleId: string; name: string; description?: string; color?: string; rules?: RoleRule[] };
-export type RoleUpdateInput = { name?: string; description?: string; color?: string; rules?: RoleRule[] };
-export type InviteInput = { name?: string; roleId: string; maxUses?: number | null; expiresAt?: number | null };
+export type RoleInput = { roleId: string; name: string; description?: string; color?: string; position?: number; assignmentManagerRoleIds?: string[]; delegationExpiresAt?: number | null; rules?: RoleRule[] };
+export type RoleUpdateInput = { name?: string; description?: string; color?: string; position?: number; assignmentManagerRoleIds?: string[]; delegationExpiresAt?: number | null; rules?: RoleRule[] };
+export type InviteInput = { name?: string; roleId: string; maxUses?: number | null; expiresAt?: number | null; landingTarget?: { scopeType: "channel" | "media-room"; scopeId: string } };
 export type RoomSettings = { name?: string; group?: string | null; allowsVideo?: boolean; locked?: boolean; roleAccess?: RoomRoleAccess };
 
 export const MANAGEMENT_TABS: Array<{ id: ManagementTab; label: string }> = [

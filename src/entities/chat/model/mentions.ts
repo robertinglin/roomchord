@@ -58,9 +58,8 @@ function mentionedMemberId(token: string, memberNamesById: Record<string, string
   return undefined;
 }
 
-export function mentionToken(memberId: string) {
-  return `@[${encodeURIComponent(memberId)}]`;
-}
+// The platform owns the mention syntax, gates @everyone/@here/role mentions, and routes mention notifications.
+export { mentionToken, roleMentionToken } from "@mtngg/sdk/browser/textMentions";
 
 export function parseMentionedMemberIds(body: string, memberNamesById: Record<string, string>): string[] {
   const results: string[] = [];
@@ -72,12 +71,13 @@ export function parseMentionedMemberIds(body: string, memberNamesById: Record<st
 
   const legacyTokens = [...body.matchAll(LEGACY_MENTION_RE)].map((m) => mentionKey(m[1]));
   for (const token of legacyTokens) {
+    if (["everyone", "here", "role"].includes(token)) continue;
     const memberId = mentionedMemberId(token, memberNamesById);
     if (memberId && !results.includes(memberId)) results.push(memberId);
   }
 
   for (const [memberId, name] of Object.entries(memberNamesById)) {
-    if (!results.includes(memberId) && nameMentioned(body, name)) results.push(memberId);
+    if (!["everyone", "here", "role"].includes(name.toLowerCase()) && !results.includes(memberId) && nameMentioned(body, name)) results.push(memberId);
   }
 
   return results;
@@ -118,4 +118,11 @@ export function mentionSegments(body: string, memberNamesById: Record<string, st
 
 export function renderMentionNames(body: string, memberNamesById: Record<string, string>): string {
   return mentionSegments(body, memberNamesById).map((segment) => segment.text).join("");
+}
+
+export function renderRoleMentionNames(body: string, roleNamesById: Record<string, string> = {}): string {
+  return body.replace(/@role\[([^\]]+)\]/g, (_match, encoded: string) => {
+    const roleId = decodeMentionId(encoded);
+    return `@${roleNamesById[roleId] || roleId}`;
+  });
 }

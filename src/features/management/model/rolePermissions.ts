@@ -10,6 +10,7 @@ export function cloneRoleRules(rules: readonly RoleRule[] | undefined): RoleRule
   return (rules || []).map((rule) => ({
     scopeType: rule.scopeType,
     scopeId: rule.scopeId,
+    ...(rule.level ? { level: rule.level } : {}),
     allowOperations: [...rule.allowOperations],
     denyOperations: [...rule.denyOperations]
   }));

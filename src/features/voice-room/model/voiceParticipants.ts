@@ -70,7 +70,7 @@ function streamFromTracks(tracks: MediaStreamTrack[]) {
   return tracks.length ? new MediaStream(tracks) : undefined;
 }
 
-export function roomParticipants({ actorAvatar, actorId, actorName, joinedRoomId, localMedia, room, sfu, voicePreferences, voiceTokens }: VoiceRoomViewProps): VoiceParticipant[] {
+export function roomParticipants({ actorAvatar, actorId, actorName, joinedRoomId, localMedia, room, sfu, voicePreferences, voiceTokens, memberIdForClientId }: VoiceRoomViewProps): VoiceParticipant[] {
   const participants = new Map<string, VoiceParticipant>();
   const localClientIds = new Set(
     voiceTokens
@@ -196,7 +196,7 @@ export function roomParticipants({ actorAvatar, actorId, actorName, joinedRoomId
       stream: current?.stream
     });
   }
-  return Array.from(participants.values());
+  return Array.from(participants.values()).map((participant) => ({ ...participant, memberId: memberIdForClientId?.(participant.id) || participant.memberId }));
 }
 
 export function streamHasTrack(stream: MediaStream | undefined, kind: "audio" | "video") {
@@ -258,12 +258,13 @@ export function participantGridClass(count: number) {
 /** Remote participants whose audio should be heard for this room (shared by the
  * room view and the background sink that keeps a joined room audible while the
  * user browses text channels). */
-export function remoteRoomAudioStreams(props: VoiceRoomViewProps): Array<{ id: string; label: string; stream: MediaStream }> {
+export function remoteRoomAudioStreams(props: VoiceRoomViewProps): Array<{ id: string; label: string; stream: MediaStream; volume: number }> {
   return roomParticipants(props)
     .filter((participant) => !participant.isLocal && !isVoiceParticipantMuted(participant, props.mutedVoiceParticipantIds) && participant.stream && audioOn(participant) && streamHasTrack(participant.stream, "audio"))
     .map((participant) => ({
       id: participant.id,
       label: `${participant.name} room audio`,
+      volume: props.participantVolumes?.[participant.memberId || participant.id] ?? 1,
       stream: participant.stream!
     }));
 }

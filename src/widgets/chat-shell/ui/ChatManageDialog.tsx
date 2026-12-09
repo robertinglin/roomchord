@@ -1,10 +1,9 @@
 import React from "react";
-import type { CallMediaSettings } from "@mtngg/sdk/browser/types";
 import type { ManagementSnapshot } from "@mtngg/sdk/browser/management";
 import type { Mosh } from "../../../../types";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
 import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiStore";
-import { mediaWithVoicePreferences, type VoicePreferences } from "@entities/chat/model/localVoicePreferences";
+import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import { ManageOverviewDialog } from "@features/management/ui/ManageOverviewDialog";
 import type { CommunityEvent } from "@features/community/model/communityCapabilities";
 import type { CommunityChannel, CommunityChannelKind, CommunityNotification, CommunityPoll } from "@features/community/ui/CommunityCapabilityPanel";
@@ -85,22 +84,17 @@ function projectChannel(channel: Mosh.ChannelKind): CommunityChannel {
 }
 
 export function ChatManageDialog() {
-  const { actions, live, media, mediaDevices, view, roomName } = useChatRuntime();
+  const { actions, live, mediaDevices, social, view, roomName } = useChatRuntime();
   const ui = useChatUiActions();
   const manageDialog = useChatUiStore((value) => value.manageDialog);
-  const memberPreferences = useChatUiStore((value) => value.memberPreferences);
-  const localMediaSettings = useChatUiStore((value) => value.localMediaSettings);
+  const localPreferences = useChatUiStore((value) => value.memberPreferences);
+  const memberPreferences = { ...localPreferences, ...social.memberPreferences };
+  const contactChange = (id: string, patch: Parameters<typeof social.setContact>[1]) => { void social.setContact(id, patch).catch(() => undefined); };
   const voicePreferences = useChatUiStore((value) => value.voicePreferences);
   const [managementSnapshot, setManagementSnapshot] = React.useState<ManagementSnapshot>();
   const [communityProjection, setCommunityProjection] = React.useState<CommunityProjection>({ events: [], polls: [], notifications: [], channels: [] });
   const communityProjectionRequest = React.useRef(0);
-  const mediaBeforeSettings = React.useRef<CallMediaSettings | undefined>(undefined);
-  const latestVoicePreferences = React.useRef(voicePreferences);
   const audioSettingsOpen = manageDialog?.tab === "audio";
-  const activeVoiceRoom = view.visibleRooms.find((room) => room.id === (media.sfu.mediaRoomId || view.joinedRoomId || view.selectedMediaRoom?.id));
-  const activeMedia = media.sfu.mediaRoomId === activeVoiceRoom?.id && (media.sfu.status === "connected" || media.sfu.status === "connecting")
-    ? media.sfu.media
-    : localMediaSettings;
   const integrations = live.integrations;
 
   const loadCommunityProjection = React.useCallback(async () => {
@@ -132,63 +126,21 @@ export function ChatManageDialog() {
     void task().catch(() => undefined).finally(() => { void loadCommunityProjection(); });
   }
 
-  function suspendedVoiceSettingsMedia(preferences: VoicePreferences): CallMediaSettings {
-    const restore = mediaBeforeSettings.current || activeMedia;
-    return mediaWithVoicePreferences({
-      audio: false,
-      video: restore ? Boolean(restore.video) : false,
-      screen: restore ? Boolean(restore.screen) : false
-    }, preferences);
-  }
-
-  function restoredVoiceSettingsMedia(preferences: VoicePreferences): CallMediaSettings {
-    const restore = mediaBeforeSettings.current || activeMedia;
-    return mediaWithVoicePreferences({
-      audio: (restore ? restore.audio !== false : true) && !preferences.muted && !preferences.deafened,
-      video: restore ? Boolean(restore.video) : false,
-      screen: restore ? Boolean(restore.screen) : false
-    }, preferences);
-  }
-
   function updateVoicePreferences(preferences: VoicePreferences) {
-    latestVoicePreferences.current = preferences;
     ui.updateVoicePreferences(preferences);
-    if (!activeVoiceRoom) return;
-    actions.updateMediaRoom(
-      activeVoiceRoom,
-      audioSettingsOpen ? suspendedVoiceSettingsMedia(preferences) : restoredVoiceSettingsMedia(preferences)
-    );
   }
-
-  React.useEffect(() => {
-    latestVoicePreferences.current = voicePreferences;
-  }, [voicePreferences]);
 
   React.useEffect(() => live.management.subscribe(setManagementSnapshot), [live.management]);
 
   React.useEffect(() => {
     ui.setVoiceSettingsOpen(Boolean(audioSettingsOpen));
-    if (!audioSettingsOpen || !activeVoiceRoom) {
-      if (mediaBeforeSettings.current && activeVoiceRoom) {
-        actions.updateMediaRoom(activeVoiceRoom, restoredVoiceSettingsMedia(latestVoicePreferences.current));
-        mediaBeforeSettings.current = undefined;
-      }
-      return () => undefined;
-    }
-    if (!mediaBeforeSettings.current) {
-      mediaBeforeSettings.current = activeMedia ? { ...activeMedia } : restoredVoiceSettingsMedia(latestVoicePreferences.current);
-      actions.updateMediaRoom(activeVoiceRoom, suspendedVoiceSettingsMedia(latestVoicePreferences.current));
-    }
-    return () => {
-      ui.setVoiceSettingsOpen(false);
-      if (!mediaBeforeSettings.current) return;
-      actions.updateMediaRoom(activeVoiceRoom, restoredVoiceSettingsMedia(latestVoicePreferences.current));
-      mediaBeforeSettings.current = undefined;
-    };
-  }, [audioSettingsOpen, activeVoiceRoom?.id]);
+    return () => ui.setVoiceSettingsOpen(false);
+  }, [audioSettingsOpen, ui]);
 
   if (!manageDialog) return null;
   return (
+    <>
+    {social.error ? <p role="alert">{social.error}</p> : null}
     <ManageOverviewDialog
       actor={live.actor}
       state={live.state}
@@ -196,8 +148,9 @@ export function ChatManageDialog() {
       canCreateChannels={view.actorCanCreateChannels}
       canManageMembers={view.actorCanManageMembers}
       canReport={live.can("memberReport")}
-      canModerateSafety={live.can("memberTimeout") && live.can("memberQuarantine") && live.can("channelSlowmode")}
+      canModerateSafety={live.can("memberTimeout") || live.can("memberQuarantine") || live.can("channelSlowmode")}
       managementSnapshot={managementSnapshot}
+      onUpdateAdmissionPolicy={managementSnapshot?.canManageMembers ? async policy => { const next = await live.management.relayPolicy.updateAdmissionControls(policy); setManagementSnapshot(next); return next; } : undefined}
       canManageRooms={view.actorCanManageRooms}
       canManageRoles={view.actorCanManageRoles}
       initialTab={manageDialog.tab}
@@ -226,6 +179,7 @@ export function ChatManageDialog() {
       onAssignMemberRoles={actions.assignMemberRoles}
       onApproveJoinRequest={actions.approveJoinRequest}
       onBanMember={actions.banMember}
+      onKickMember={actions.kickMember}
       onDenyJoinRequest={actions.denyJoinRequest}
       onDisableInvite={actions.disableInvite}
       onModerateMember={actions.moderateMember}
@@ -244,29 +198,33 @@ export function ChatManageDialog() {
         const overrides = botChannelAccessOverrides(memberId, live.state.channels || [], channelIds);
         await Promise.all(overrides.map((payload) => live.dispatch("scopeMemberOverrideSet", payload)));
       }}
-      onSetMemberBlock={ui.setMemberBlock}
-      onSetMemberIgnore={ui.setMemberIgnore}
-      onSetMemberNickname={ui.setMemberNickname}
-      onSetMemberNote={ui.setMemberNote}
+      onSetMemberBlock={(id, blocked) => contactChange(id, { blocked })}
+      onSetMemberIgnore={(id, ignored) => contactChange(id, { ignored })}
+      onSetMemberNickname={(id, nickname) => contactChange(id, { nickname })}
+      onSetMemberNote={(id, note) => contactChange(id, { note })}
       onReportMember={actions.reportMember}
       onGetStatus={actions.getMemberModerationStatus}
-      onClearTimeout={actions.clearMemberTimeout}
-      onClearQuarantine={actions.clearMemberQuarantine}
+      onClearTimeout={live.can("memberTimeout") ? actions.clearMemberTimeout : undefined}
+      onClearQuarantine={live.can("memberQuarantine") ? actions.clearMemberQuarantine : undefined}
       onActiveRules={actions.activeRules}
-      onPublishRules={actions.publishRules}
+      onPublishRules={live.can("memberTimeout") ? actions.publishRules : undefined}
       onAcceptRules={actions.acceptRules}
-      onReportInbox={actions.moderationReportInbox}
-      onResolveReport={actions.resolveMemberReport}
-      onAuditQuery={actions.moderationAudit}
-      onActiveAutoMod={actions.activeAutoMod}
-      onPublishAutoMod={actions.publishAutoMod}
-      onOverrideAutoMod={actions.overrideAutoMod}
-      onRedactAutoMod={actions.redactAutoMod}
-      onQuarantineAutoMod={actions.quarantineAutoMod}
-      onEvaluateAutoMod={actions.evaluateAutoMod}
-      onTimeoutMember={actions.timeoutMember}
-      onQuarantineMember={actions.quarantineMember}
-      onSetSlowmode={actions.setChannelSlowmode}
+      onReportInbox={live.can("memberTimeout") ? actions.moderationReportInbox : undefined}
+      onOpenReportContext={(report, reference) => {
+        if (reference?.startsWith("media-room:")) { ui.closeManageDialog(); ui.selectMediaRoom(reference.slice("media-room:".length)); }
+        else ui.openMemberProfileDialog(report.targetMemberId);
+      }}
+      onResolveReport={live.can("memberTimeout") ? actions.resolveMemberReport : undefined}
+      onAuditQuery={live.can("memberTimeout") ? actions.moderationAudit : undefined}
+      onActiveAutoMod={live.can("memberTimeout") ? actions.activeAutoMod : undefined}
+      onPublishAutoMod={live.can("memberTimeout") ? actions.publishAutoMod : undefined}
+      onOverrideAutoMod={live.can("memberTimeout") ? actions.overrideAutoMod : undefined}
+      onRedactAutoMod={live.can("memberTimeout") ? actions.redactAutoMod : undefined}
+      onQuarantineAutoMod={live.can("memberTimeout") ? actions.quarantineAutoMod : undefined}
+      onEvaluateAutoMod={live.can("memberTimeout") ? actions.evaluateAutoMod : undefined}
+      onTimeoutMember={live.can("memberTimeout") ? actions.timeoutMember : undefined}
+      onQuarantineMember={live.can("memberQuarantine") ? actions.quarantineMember : undefined}
+      onSetSlowmode={live.can("channelSlowmode") ? actions.setChannelSlowmode : undefined}
       onUnbanMember={actions.unbanMember}
       onUpdateVoicePreferences={updateVoicePreferences}
       onScheduleEvent={(input) => refreshAfter(() => actions.scheduleEvent(input))}
@@ -292,5 +250,6 @@ export function ChatManageDialog() {
       onCreateChannelKind={(input) => refreshAfter(() => actions.createChannelKind(input))}
       integrations={integrations}
     />
+    </>
   );
 }

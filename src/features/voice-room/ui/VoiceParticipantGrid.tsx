@@ -152,7 +152,12 @@ export function VoiceParticipantGrid({
   actorId,
   mutedVoiceParticipantIds,
   onDirectMessage,
+  onReportMember,
+  reportReference,
+  reportScopeId,
   onToggleVoiceParticipantMute,
+  participantVolumes,
+  onParticipantVolumeChange,
   roomId,
   voiceModeration,
   participants,
@@ -165,7 +170,12 @@ export function VoiceParticipantGrid({
   actorId: string;
   mutedVoiceParticipantIds?: Record<string, boolean>;
   onDirectMessage?: (memberId: string) => void;
+  onReportMember?: (memberId: string, context: import("../model/types").VoiceReportContext) => void;
+  reportReference?: string;
+  reportScopeId?: string;
   onToggleVoiceParticipantMute?: (participantId: string) => void;
+  participantVolumes?: Record<string, number>;
+  onParticipantVolumeChange?: (memberId: string, volume: number) => void;
   roomId: string;
   voiceModeration?: VoiceModerationHandlers;
   participants: VoiceParticipant[];
@@ -179,7 +189,7 @@ export function VoiceParticipantGrid({
     if (participant.isLocal || !participant.memberId) return [];
     const actions: MemberContextMenuAction[] = [];
     const memberActions: Array<{ action: VoiceMemberModerationAction; id: string; label: string }> = [
-      { action: "mute", id: "voice-moderate-mute", label: isVoiceParticipantMuted(participant, mutedVoiceParticipantIds) ? "Clear mute" : "Mute" },
+      { action: "mute", id: "voice-moderate-mute", label: participant.muted ? "Clear server mute" : "Server mute" },
       { action: "deafen", id: "voice-moderate-deafen", label: participant.deafened ? "Clear deafen" : "Deafen" },
       { action: "suppress", id: "voice-moderate-suppress", label: participant.moderationSuppressed ? "Allow speaker" : "Suppress speaker" },
       { action: "kick", id: "voice-moderate-kick", label: "Kick from voice" }
@@ -187,7 +197,7 @@ export function VoiceParticipantGrid({
     if (voiceModeration?.available) {
       for (const item of memberActions) {
         if (!voiceModeration.canMemberAction(roomId, participant.memberId, item.action)) continue;
-        actions.push({ id: item.id, label: item.label, onSelect: () => { void voiceModeration.memberAction(roomId, participant.memberId!, item.action, item.action === "kick" ? true : !((item.action === "mute" && isVoiceParticipantMuted(participant, mutedVoiceParticipantIds)) || (item.action === "deafen" && participant.deafened) || (item.action === "suppress" && participant.moderationSuppressed))); } });
+        actions.push({ id: item.id, label: item.label, onSelect: () => { void voiceModeration.memberAction(roomId, participant.memberId!, item.action, item.action === "kick" ? true : !((item.action === "mute" && participant.muted) || (item.action === "deafen" && participant.deafened) || (item.action === "suppress" && participant.moderationSuppressed))); } });
       }
       if (voiceModeration.canStageAction(roomId, "approveSpeaker", participant.memberId)) {
         actions.push({ id: "voice-stage-approve", label: "Approve speaker", onSelect: () => { void voiceModeration.stageAction(roomId, "approveSpeaker", participant.memberId); } });
@@ -196,10 +206,14 @@ export function VoiceParticipantGrid({
         actions.push({ id: "voice-stage-remove", label: "Remove speaker", onSelect: () => { void voiceModeration.stageAction(roomId, "removeSpeaker", participant.memberId); } });
       }
     }
-    if ((!voiceModeration || !voiceModeration.available) && onToggleVoiceParticipantMute) {
-      const muted = isVoiceParticipantMuted(participant, mutedVoiceParticipantIds);
-      actions.push({ id: "voice-mute", label: muted ? "Unmute" : "Mute", onSelect: () => onToggleVoiceParticipantMute(participant.id) });
+    if (onToggleVoiceParticipantMute) {
+      const key = participant.memberId || participant.id;
+      const muted = mutedVoiceParticipantIds?.[key] || mutedVoiceParticipantIds?.[participant.id];
+      actions.push({ id: "voice-mute", label: muted ? "Unmute for me" : "Mute for me", onSelect: () => onToggleVoiceParticipantMute(key) });
     }
+    if (onReportMember) actions.push({ id: "voice-report", label: "Report participant", onSelect: () => onReportMember(participant.memberId!, {
+      scopeId: reportScopeId || roomId, references: [reportReference || `media-room:${roomId}`]
+    }) });
     return actions;
   }
 
@@ -286,13 +300,20 @@ export function VoiceParticipantGrid({
               onDirectMessage={onDirectMessage}
             >
               {hasVideo ? (
-                <VideoStream {...stylex.props(styles.video)} label={label} muted={participant.isLocal || voicePreferences.deafened} stream={participantCameraStream} />
+                <VideoStream {...stylex.props(styles.video)} label={label} muted={true} stream={participantCameraStream} />
               ) : (
                 <div {...stylex.props(styles.avatarPlaceholder)}>
                   <Avatar name={participant.name} avatar={participant.avatar} size="xl" />
                 </div>
               )}
             </MemberContextMenu>
+            {!participant.isLocal && onParticipantVolumeChange ? (
+              <label style={{ position: "absolute", left: 10, right: 10, top: 8, display: "flex", alignItems: "center", gap: 8, background: "#000b", borderRadius: 6, padding: 6 }}>
+                <span>Volume</span>
+                <input aria-label={`Volume for ${participant.name}`} type="range" min="0" max="100" value={Math.round((participantVolumes?.[participant.memberId || participant.id] ?? 1) * 100)} onChange={(event) => onParticipantVolumeChange(participant.memberId || participant.id, Number(event.target.value) / 100)} />
+                <output>{Math.round((participantVolumes?.[participant.memberId || participant.id] ?? 1) * 100)}%</output>
+              </label>
+            ) : null}
             <span {...stylex.props(styles.overlay)}>
               <Avatar name={participant.name} avatar={participant.avatar} size="xs" />
               <span {...stylex.props(styles.name)}>{participant.name}</span>

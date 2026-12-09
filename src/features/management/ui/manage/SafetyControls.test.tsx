@@ -46,7 +46,8 @@ describe("SafetyControls", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("quarantined");
     expect(onQuarantineMember).toHaveBeenCalledWith("mina", expect.objectContaining({ scopeId: "general" }));
     rerender(<SafetyControls members={[]} canModerate={false} canReport onReportMember={vi.fn(async () => undefined)} />);
-    expect(screen.queryByRole("region", { name: "Safety controls" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Safety controls" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit private report" })).toBeDisabled();
   });
 
   it("renders the residual capability note when only reporting is available", () => {

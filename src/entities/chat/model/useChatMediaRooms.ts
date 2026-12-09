@@ -6,9 +6,11 @@ import type { CallMediaSettings, PeerJsMediaConnection, SfuCallState, ScreenPrev
 import type { EphemeralToken, EphemeralTokenHandle } from "@mtngg/sdk/browser/liveRoomConnector";
 import { mediaBridgeFromHost } from "@entities/chat/api/callBridge";
 import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
-import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
+import { mediaWithVoicePreferences, type VoicePreferences } from "@entities/chat/model/localVoicePreferences";
 import type { Actor, MediaRoom } from "@entities/chat/model/types";
 import type { Media } from "@mtngg/sdk/client";
+import { useCallQuality } from "./useCallQuality";
+import { canSwapCamera, swapCameraFacing } from "./cameraControls";
 
 type LiveInput = {
   actor: Actor;
@@ -22,6 +24,7 @@ type Input = {
   onVoiceConnected?: (roomId: string, media: CallMediaSettings) => void;
   roomName: string;
   voicePreferences: VoicePreferences;
+  audioSuspended?: boolean;
 };
 
 function removePeerCallListener(peer: unknown, handler: (call: PeerJsMediaConnection) => void) {
@@ -50,6 +53,8 @@ export function useChatMediaRooms(input: Input) {
   const activeRoomRef = useRef<MediaRoom | undefined>(undefined);
   const screenPreviewRef = useRef<ScreenPreviewSnapshot | undefined>(undefined);
   const connectedSessionRef = useRef<string | undefined>(undefined);
+  const latestInput = useRef(input);
+  latestInput.current = input;
 
   function relayHasSfu() {
     const info = bridge?.getRelaySfuInfo?.();
@@ -81,7 +86,16 @@ export function useChatMediaRooms(input: Input) {
     if (state.status !== "connected" || !state.mediaRoomId || !state.media || !state.sessionId) return;
     if (connectedSessionRef.current === state.sessionId) return;
     connectedSessionRef.current = state.sessionId;
-    input.onVoiceConnected?.(state.mediaRoomId, state.media);
+    latestInput.current.onVoiceConnected?.(state.mediaRoomId, state.media);
+  }
+
+  function enforceAudioPolicy(state: SfuCallState) {
+    const latest = latestInput.current;
+    const held = Boolean(state.mediaRoomId && latest.heldMediaRoomIds?.[state.mediaRoomId]);
+    const expected = mediaWithVoicePreferences(state.media || {}, latest.voicePreferences);
+    const audioBlocked = latest.voicePreferences.muted || latest.voicePreferences.deafened || latest.audioSuspended || held;
+    const processingChanged = JSON.stringify(state.media?.voice || {}) !== JSON.stringify(expected.voice || {});
+    if (audioBlocked || processingChanged) for (const track of state.localStream?.getAudioTracks() || []) track.enabled = false;
   }
 
   function activeRoomState() {
@@ -103,28 +117,34 @@ export function useChatMediaRooms(input: Input) {
   }
 
   function isFacingModeSwappable(state: SfuCallState) {
-    const track = localCameraTrack(state);
-    const capabilities = track?.getCapabilities?.();
-    const facingMode = capabilities?.facingMode;
-    if (!Array.isArray(facingMode) || !facingMode.length) return false;
-    return facingMode.includes("user") && facingMode.includes("environment");
-  }
-
-  function nextFacingMode(track: MediaStreamTrack, facingMode?: string) {
-    const capabilities = track.getCapabilities?.();
-    const modes = capabilities?.facingMode;
-    if (!Array.isArray(modes)) return undefined;
-    const normalized = modes.map((mode) => String(mode).toLowerCase());
-    if (normalized.includes("user") && normalized.includes("environment")) {
-      return normalized.includes(facingMode === "environment" ? "user" : "environment") ? (facingMode === "environment" ? "user" : "environment") : undefined;
-    }
-    return normalized.find((mode) => mode !== facingMode);
+    return Boolean(state.media?.video && canSwapCamera(state.localStream, input.mediaDeviceController));
   }
 
   function activeCallState() {
     if (sfuState.mediaRoomId) return sfuState;
     if (meshState.mediaRoomId) return meshState;
     return sfuState.status !== "unavailable" ? sfuState : meshState;
+  }
+  const roomCallState = activeCallState();
+  const currentCallRef = useRef(roomCallState);
+  currentCallRef.current = roomCallState;
+  const diagnosticPeers = useCallback(() => [...(sfuRef.current?.diagnosticsPeers?.() || []), ...(meshRef.current?.diagnosticsPeers?.() || [])], []);
+  const quality = useCallQuality(roomCallState.status === "connected" || roomCallState.status === "connecting", diagnosticPeers, roomCallState.sessionId || roomCallState.mediaRoomId);
+  useEffect(() => {
+    if (roomCallState.status !== "connected" || !roomCallState.mediaRoomId) return;
+    const refresh = () => {
+      const current = currentCallRef.current;
+      if (current.status === "connected" && current.mediaRoomId && current.media && activeRoomRef.current?.id === current.mediaRoomId) latestInput.current.onVoiceConnected?.(current.mediaRoomId, current.media);
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("pagehide", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("pagehide", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [roomCallState.status, roomCallState.mediaRoomId]);
+
+  function captureSettings(room: MediaRoom, media: CallMediaSettings) {
+    const preferences = latestInput.current.voicePreferences;
+    return mediaWithVoicePreferences({ ...media, audio: media.audio !== false && !preferences.muted && !preferences.deafened && !latestInput.current.audioSuspended, video: Boolean(media.video && room.allowsVideo !== false), screen: Boolean(media.screen) }, preferences);
   }
 
   function meshParticipantFromToken(token: EphemeralToken): MeshRoomParticipant | undefined {
@@ -170,6 +190,7 @@ export function useChatMediaRooms(input: Input) {
           return bridge.sendPeerSignal?.(targetClientId, targetPeerId, signal, auth) ?? false;
         },
         onState: (state) => {
+          enforceAudioPolicy(state);
           logVoiceState("sfu", state);
           setSfuState(state);
           notifyVoiceConnected(state);
@@ -188,6 +209,7 @@ export function useChatMediaRooms(input: Input) {
           return bridge.sendPeerSignal?.(targetClientId, targetPeerId, signal, auth) ?? false;
         },
         onState: (state) => {
+          enforceAudioPolicy(state);
           logVoiceState("p2p", state);
           setMeshState(state);
           notifyVoiceConnected(state);
@@ -323,19 +345,22 @@ export function useChatMediaRooms(input: Input) {
 
   const joinRoom = useCallback((room: MediaRoom, media: CallMediaSettings = { audio: true, video: false }) => {
     setError("");
-    const nextMedia = normalizeCallMediaSettings(media);
-    nextMedia.video = Boolean(room.allowsVideo !== false && nextMedia.video);
-    const currentState = activeCallState();
+    const nextMedia = captureSettings(room, media);
+    const currentState = currentCallRef.current;
     if (currentState.mediaRoomId === room.id && (currentState.status === "connecting" || currentState.status === "connected")) {
       activeRoomRef.current = room;
       return true;
     }
     if (currentState.mediaRoomId && currentState.mediaRoomId !== room.id) releaseVoiceToken();
-    activeRoomRef.current = room;
     if (!bridge) {
       logVoiceError("Voice media bridge is unavailable.");
       return false;
     }
+    if (!bridge.getMediaPeer?.()?.id || (relayHasSfu() ? !sfuRef.current : !meshRef.current)) {
+      logVoiceError("Voice is still connecting to signaling. Try joining again when the room is connected.");
+      return false;
+    }
+    activeRoomRef.current = room;
     console.info("[mosh.voice] starting media connection", {
       roomName: input.roomName,
       roomId: room.id,
@@ -356,12 +381,16 @@ export function useChatMediaRooms(input: Input) {
 
   const updateRoomMedia = useCallback((room: MediaRoom, media: CallMediaSettings) => {
     setError("");
-    const nextMedia = normalizeCallMediaSettings(media);
-    nextMedia.video = Boolean(room.allowsVideo !== false && nextMedia.video);
-    activeRoomRef.current = room;
+    const nextMedia = captureSettings(room, media);
+    if (nextMedia.audio === false) for (const track of currentCallRef.current.localStream?.getAudioTracks() || []) track.enabled = false;
     if (!bridge) {
       return false;
     }
+    if (!bridge.getMediaPeer?.()?.id || (relayHasSfu() ? !sfuRef.current : !meshRef.current)) {
+      logVoiceError("Voice is still connecting to signaling. Try again when the room is connected.");
+      return false;
+    }
+    activeRoomRef.current = room;
     if (sfuState.mediaRoomId === room.id) {
       sfuRef.current?.setRelaySfu(bridge.getRelaySfuInfo?.());
       sfuRef.current?.updateMedia(nextMedia);
@@ -380,6 +409,15 @@ export function useChatMediaRooms(input: Input) {
     return true;
   }, [bridge, meshState.mediaRoomId, sfuState.mediaRoomId]);
 
+  useEffect(() => {
+    const room = activeRoomRef.current;
+    const current = currentCallRef.current;
+    if (!room || current.status !== "connected" || current.mediaRoomId !== room.id) return;
+    const held = Boolean(input.heldMediaRoomIds?.[room.id]);
+    const audio = !input.voicePreferences.muted && !input.voicePreferences.deafened && !input.audioSuspended && !held;
+    updateRoomMedia(room, { ...current.media, audio, video: !held && Boolean(current.media?.video), screen: !held && Boolean(current.media?.screen) });
+  }, [input.voicePreferences, input.audioSuspended, input.heldMediaRoomIds, roomCallState.status, roomCallState.sessionId, updateRoomMedia]);
+
   const toggleCameraFacing = useCallback(async () => {
     const room = activeRoomRef.current;
     const state = activeRoomState();
@@ -387,13 +425,9 @@ export function useChatMediaRooms(input: Input) {
     if (!roomId || !state || state.mediaRoomId !== roomId || !state.localStream) return false;
     const track = localCameraTrack(state);
     if (!track) return false;
-    const settings = track.getSettings?.();
-    const nextFacing = nextFacingMode(track, settings?.facingMode);
-    if (!nextFacing) return false;
     setError("");
     try {
-      await track.applyConstraints({ facingMode: nextFacing });
-      return true;
+      return await swapCameraFacing(state.localStream, input.mediaDeviceController);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to switch camera";
       setError(message);
@@ -417,11 +451,21 @@ export function useChatMediaRooms(input: Input) {
     if (meshState.mediaRoomId) meshRef.current?.stopWatchingScreen(clientId);
   }, [meshState.mediaRoomId]);
 
-  const roomCallState = activeCallState();
   const roomState = activeRoomState();
+  const retry = useCallback(() => {
+    const room = activeRoomRef.current;
+    if (!room) return false;
+    const previous = currentCallRef.current.media;
+    meshRef.current?.end();
+    sfuRef.current?.end();
+    currentCallRef.current = { status: "idle", remoteStreams: [] };
+    return joinRoom(room, { audio: true, video: Boolean(previous?.video), screen: false });
+  }, [joinRoom]);
 
   return {
     error,
+    quality,
+    retry,
     sfu: roomCallState,
     voiceTokens,
     joinRoom,

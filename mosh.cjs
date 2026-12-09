@@ -14,7 +14,11 @@ const packageRoot = path.join(__dirname, ".");
 /* ----- model: roles seed roleDefinitions; state shape drives collections ----- */
 
 const chat = defineModel({
-  roles: permissions.DEFAULT_ROOM_ROLES,
+  roles: {
+    ...permissions.DEFAULT_ROOM_ROLES,
+    member: { ...permissions.DEFAULT_ROOM_ROLES.member, invites: { roles: ["member", "guest"], defaultRole: "member" } },
+    moderator: { ...permissions.DEFAULT_ROOM_ROLES.moderator, invites: { roles: ["member", "guest"], defaultRole: "member" } },
+  },
   state: {
     initial: {
       channels: [
@@ -171,6 +175,9 @@ const operations = {
         categoryId: p.string({ max: 200 }),
         name: p.string({ max: 80 }).optional(),
         position: p.number({ min: 0 }).optional(),
+        visibility: p.enum(["public", "private"]).optional(),
+        allowedRoleIds: p.array(p.string({ max: 120 }), { max: 100 }).optional(),
+        allowedMemberIds: p.array(p.string({ max: 200 }), { max: 1000 }).optional(),
       },
     },
     ({ ref, fx }) => ({
@@ -180,6 +187,9 @@ const operations = {
           set: {
             name: ref.payload("name"),
             position: ref.payload("position"),
+            visibility: ref.payload("visibility"),
+            allowedRoleIds: ref.payload("allowedRoleIds"),
+            allowedMemberIds: ref.payload("allowedMemberIds"),
             updatedAt: ref.now(),
           },
           activity: "updated category",
@@ -451,9 +461,9 @@ const operations = {
       },
       payload: {
         channelId: p.string({ max: 200 }),
-        body: p.string({ max: 4000, nonEmpty: false }),
+        body: p.text({ max: 4000 }),
         embeds: p.array().optional(),
-        mentionIds: p.array(p.string({ max: 120 })).optional(),
+        mentionIds: p.array(p.string({ max: 120 }), { max: 100 }).optional(),
         attachmentIds: p.array(p.string({ max: 200 })).optional(),
         tagIds: p.array(p.string({ max: 120 }), { max: 32 }).optional(),
         customMediaRefs: customMediaRefsPayload,
@@ -478,6 +488,8 @@ const operations = {
             scopeType: "channel",
             scopeId: ref.payload("channelId"),
             body: ref.payload("body"),
+            operationId: ref.operation("id"),
+            ledgerId: ref.operation("ledgerId"),
             authorId: ref.actor("memberId"),
             createdAt: ref.now(),
             replyToId: null,
@@ -507,8 +519,9 @@ const operations = {
       payload: {
         channelId: p.string({ max: 200 }),
         replyToId: p.string({ max: 200 }),
-        body: p.string({ max: 4000, nonEmpty: false }),
-        mentionIds: p.array(p.string({ max: 120 })).optional(),
+        notifyReply: p.boolean().optional(),
+        body: p.text({ max: 4000 }),
+        mentionIds: p.array(p.string({ max: 120 }), { max: 100 }).optional(),
         attachmentIds: p.array(p.string({ max: 200 })).optional(),
         tagIds: p.array(p.string({ max: 120 }), { max: 32 }).optional(),
         customMediaRefs: customMediaRefsPayload,
@@ -533,6 +546,8 @@ const operations = {
             scopeType: "channel",
             scopeId: ref.payload("channelId"),
             replyToId: ref.payload("replyToId"),
+            operationId: ref.operation("id"),
+            ledgerId: ref.operation("ledgerId"),
             body: ref.payload("body"),
             authorId: ref.actor("memberId"),
             createdAt: ref.now(),
@@ -566,7 +581,7 @@ const operations = {
       },
       payload: {
         messageId: p.string({ max: 200 }),
-        body: p.string({ max: 4000 }),
+        body: p.text({ max: 4000, nonEmpty: true }),
         embeds: p.array().optional(),
       },
     },
@@ -915,24 +930,42 @@ const operations = {
  * The NotificationRuntime in the SDK matches each accepted operation against
  * `on.action` (the dispatched schemaAction), resolves the audience/scope/
  * presentation expressions, and asks the relay to push to the recipients'
- * subscribed devices. The relay stays zero-knowledge: payloads are encrypted
- * with the room secret and contain no message body. This replaces the old
- * imperative `sendPushNotification` calls in the frontend.
- *
- * Mentions are resolved on the client (member names are only known there) and
- * passed through as `payload.mentionIds`, which the audience expression reads.
+ * subscribed devices. The host authorizes each recipient against the current
+ * scope before it encrypts a delivery for that recipient's device.
+ * These presentations contain no message body. The host resolves mention
+ * membership from the accepted operation and applies each recipient's settings.
  */
 const notifications = {
+  followedAnnouncement: {
+    kind: "mosh.announcement",
+    on: { action: "announcementDeliver" },
+    audience: { scopeMembers: true, excludeActor: true },
+    scope: { type: "channel", id: "$payload.channelId" },
+    presentation: { title: "New announcement", body: "A followed channel published an announcement" },
+    link: { route: "channel", params: { channelId: "$payload.channelId" } },
+    read: { scopeKey: "channel:$payload.channelId", cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" }, defaultPolicy: "route-visible" },
+    delivery: { collapse: "scope" },
+  },
+  threadMessage: {
+    kind: "mosh.thread.message",
+    on: { action: "commentsAdd" },
+    audience: { scopeMembers: true, excludeActor: true },
+    scope: { type: "thread", id: "$payload.threadId" },
+    presentation: { title: { $expr: "$actor.displayName", fallback: "Thread reply" }, body: "replied in a thread" },
+    link: { route: "thread", params: { channelId: "$payload.scopeId", threadId: "$payload.threadId", messageId: "$operation.id" } },
+    read: { scopeKey: "thread:$payload.threadId", cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" }, defaultPolicy: "manual" },
+    delivery: { collapse: "scope" },
+  },
   messageMention: {
     kind: "mosh.message.mention",
     on: { action: "messageSend" },
-    audience: { userIds: "$payload.mentionIds", excludeActor: true },
+    audience: { scopeMembers: true, excludeActor: true },
     scope: { type: "channel", id: "$payload.channelId" },
     presentation: {
       title: { $expr: "$actor.displayName", fallback: "New mention" },
-      body: "mentioned you in a message",
+      body: "sent a message",
     },
-    link: { route: "channel", params: { channelId: "$payload.channelId" } },
+    link: { route: "channel", params: { channelId: "$payload.channelId", messageId: "$operation.id" } },
     read: {
       scopeKey: "channel:$payload.channelId",
       cursor: {
@@ -946,13 +979,13 @@ const notifications = {
   replyMention: {
     kind: "mosh.reply.mention",
     on: { action: "messageReply" },
-    audience: { userIds: "$payload.mentionIds", excludeActor: true },
+    audience: { scopeMembers: true, excludeActor: true },
     scope: { type: "channel", id: "$payload.channelId" },
     presentation: {
       title: { $expr: "$actor.displayName", fallback: "New mention" },
-      body: "mentioned you in a reply",
+      body: "replied to a message",
     },
-    link: { route: "channel", params: { channelId: "$payload.channelId" } },
+    link: { route: "channel", params: { channelId: "$payload.channelId", messageId: "$operation.id" } },
     read: {
       scopeKey: "channel:$payload.channelId",
       cursor: {
@@ -972,7 +1005,7 @@ const notifications = {
       title: { $expr: "$actor.displayName", fallback: "New message" },
       body: "sent you a direct message",
     },
-    link: { route: "dm", params: { memberId: "$actor.memberId" } },
+    link: { route: "dm", params: { directThreadId: "$direct.threadId", messageId: "$operation.id" } },
     read: {
       scopeKey: "direct.thread:$direct.threadId",
       cursor: {
@@ -992,7 +1025,7 @@ const notifications = {
       title: { $expr: "$actor.displayName", fallback: "New reply" },
       body: "replied in a direct message",
     },
-    link: { route: "dm", params: { memberId: "$actor.memberId" } },
+    link: { route: "dm", params: { directThreadId: "$direct.threadId", messageId: "$operation.id" } },
     read: {
       scopeKey: "direct.thread:$direct.threadId",
       cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" },
@@ -1009,7 +1042,7 @@ const notifications = {
       title: { $expr: "$actor.displayName", fallback: "Forwarded message" },
       body: "forwarded a message to you",
     },
-    link: { route: "dm", params: { memberId: "$actor.memberId" } },
+    link: { route: "dm", params: { directThreadId: "$direct.threadId", messageId: "$operation.id" } },
     read: {
       scopeKey: "direct.thread:$direct.threadId",
       cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" },
@@ -1031,6 +1064,7 @@ const app = defineApp({
   packageRoot,
   exportPrefix: "mosh",
   constantPrefix: "MOSH",
+  sharedFrontend: { enabled: true },
   frontend: {
     backgroundColor: "oklch(0.205 0.008 260)",
     icon: "icon.svg",
@@ -1038,6 +1072,8 @@ const app = defineApp({
     devEntry: "src/index.tsx",
     builtEntry: "mtn-mosh.js",
     dist: "dist",
+    // `mtn dev` builds with this instead of build:frontend: no type check, no minify.
+    devBuild: { command: "npx", args: ["vite", "build", "--minify", "false"] },
   },
   mtn: {
     frontendProjection: "chat",
@@ -1139,6 +1175,7 @@ const app = defineApp({
       authorize: { scoped: { record: { collection: "rooms", idField: "roomId", scopeTypeField: "scopeType", scopeIdField: "scopeId" }, minimumLevel: "moderator" } },
     },
     ...permissions.roleManagementActions({
+      assignmentRequiredRole: "member",
       defineName: "roleCreate",
       updateName: "roleUpdate",
       assignName: "memberRoleAssign",
@@ -1183,7 +1220,7 @@ const app = defineApp({
     memberReport: {
       plugin: "core",
       type: "member.report",
-      requiredRole: "member",
+      requiredRole: "guest",
     },
     disableInvite: {
       plugin: "primary",
@@ -1245,7 +1282,7 @@ const app = defineApp({
       type: "message.forward",
       requiredRole: "member",
     },
-    directMessageForward: {
+  directMessageForward: {
       plugin: "core",
       type: "dm.message.forward",
       requiredRole: "member",
@@ -1265,6 +1302,10 @@ const app = defineApp({
       type: "poll.close",
       requiredRole: "moderator",
     },
+    calendarEventUpdate: {
+      plugin: "calendar", type: "calendar.event.update", requiredRole: "member",
+      authorize: { scoped: { record: { collection: "events", idField: "eventId", scopeTypeField: "scopeType", scopeIdField: "scopeId", ownerField: "createdBy" }, minimumLevel: "moderator", ownerAllowed: true } },
+    },
     calendarEventRsvp: {
       plugin: "calendar",
       type: "calendar.event.rsvp",
@@ -1274,6 +1315,26 @@ const app = defineApp({
       plugin: "calendar",
       type: "calendar.notification.read",
       requiredRole: "member",
+    },
+    announcementFollow: {
+      plugin: "channels", type: "channel.announcement.follow", requiredRole: "moderator",
+      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
+    },
+    announcementUnfollow: {
+      plugin: "channels", type: "channel.announcement.unfollow", requiredRole: "moderator",
+      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
+    },
+    announcementPublish: {
+      plugin: "channels", type: "channel.announcement.publish", requiredRole: "moderator",
+      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
+    },
+    announcementRevise: {
+      plugin: "channels", type: "channel.announcement.revise", requiredRole: "moderator",
+      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
+    },
+    announcementDeliver: {
+      plugin: "channels", type: "channel.announcement.deliver", requiredRole: "moderator",
+      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
     },
     channelKindCreate: {
       plugin: "channels",

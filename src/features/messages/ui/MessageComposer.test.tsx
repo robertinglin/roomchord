@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MessageComposer } from "@features/messages/ui/MessageComposer";
@@ -71,7 +71,7 @@ describe("MessageComposer attachment-only send gates", () => {
     const send = screen.getByRole("button", { name: "Send message" });
     expect(send).toBeEnabled();
     await user.click(send);
-    expect(onSend).toHaveBeenCalledWith("");
+    expect(onSend).toHaveBeenCalledWith("", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("allows attachment-only DMs once Matterhorn has committed the thread", async () => {
@@ -81,7 +81,7 @@ describe("MessageComposer attachment-only send gates", () => {
     const send = screen.getByRole("button", { name: "Send DM" });
     expect(send).toBeEnabled();
     await user.click(send);
-    expect(onSend).toHaveBeenCalledWith("");
+    expect(onSend).toHaveBeenCalledWith("", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("serializes typed text and submits with Enter", async () => {
@@ -90,11 +90,61 @@ describe("MessageComposer attachment-only send gates", () => {
     const editor = screen.getByRole("textbox", { name: "Message # general" });
 
     await user.type(editor, "hello Matterhorn");
-    expect(screen.getByText("16 / 2000")).toBeInTheDocument();
+    expect(screen.getByText("16 / 4000")).toBeInTheDocument();
     await user.keyboard("{Enter}");
 
-    expect(onSend).toHaveBeenCalledWith("hello Matterhorn");
+    expect(onSend).toHaveBeenCalledWith("hello Matterhorn", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
     expect(editor).toHaveTextContent("");
+  });
+
+  it("reports typing while text is present and clears it on blur, empty input and send", async () => {
+    const user = userEvent.setup();
+    const onTypingChange = vi.fn();
+    render(<MessageComposer memberNamesById={{}} mode="channel" onCancelReply={vi.fn()} onSend={vi.fn()} onTypingChange={onTypingChange} title="# general" />);
+    const editor = screen.getByRole("textbox", { name: "Message # general" });
+    await user.type(editor, "hi");
+    expect(onTypingChange).toHaveBeenLastCalledWith(true);
+    fireEvent.blur(editor);
+    expect(onTypingChange).toHaveBeenLastCalledWith(false);
+    await user.type(editor, "{Backspace}{Backspace}");
+    expect(onTypingChange).toHaveBeenLastCalledWith(false);
+    await user.type(editor, "again");
+    expect(onTypingChange).toHaveBeenLastCalledWith(true);
+    await user.keyboard("{Enter}");
+    expect(onTypingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("keeps an uncertain send intact and retries the identical operation", async () => {
+    const user = userEvent.setup();
+    let settle!: (value: unknown) => void;
+    const onSend = vi.fn().mockRejectedValueOnce(new Error("Connection closed before acknowledgement"))
+      .mockImplementationOnce(() => new Promise(resolve => { settle = resolve; }));
+    renderComposer("channel", false, onSend);
+    const editor = screen.getByRole("textbox", { name: "Message # general" });
+    await user.type(editor, "Keep this message");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Connection closed before acknowledgement");
+    expect(editor).toHaveTextContent("Keep this message");
+    expect(editor).toHaveAttribute("contenteditable", "false");
+    await user.click(screen.getByRole("button", { name: "Retry send" }));
+    expect(onSend.mock.calls[1]).toEqual(onSend.mock.calls[0]);
+    expect(editor).toHaveTextContent("Keep this message");
+    await act(async () => { settle({ accepted: true }); });
+    await waitFor(() => expect(editor).toHaveTextContent(""));
+    expect(editor).toHaveAttribute("contenteditable", "true");
+  });
+
+  it("allows editing after an authoritative validation rejection", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn().mockRejectedValue(Object.assign(new Error("Message exceeds the room limit"), { code: "validation" }));
+    renderComposer("channel", false, onSend);
+    const editor = screen.getByRole("textbox", { name: "Message # general" });
+    await user.type(editor, "Keep this draft");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Message exceeds the room limit");
+    expect(editor).toHaveTextContent("Keep this draft");
+    expect(editor).toHaveAttribute("contenteditable", "true");
+    expect(screen.queryByRole("button", { name: "Retry send" })).not.toBeInTheDocument();
   });
 
   it("does not submit an empty editor when empty sends are not authorized", () => {
@@ -139,7 +189,7 @@ describe("MessageComposer attachment-only send gates", () => {
     expect(screen.getByRole("listbox", { name: "Mention suggestions" })).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: "Bob" }));
     await user.click(screen.getByRole("button", { name: "Send message" }));
-    expect(onSend).toHaveBeenCalledWith("draft @[bob]");
+    expect(onSend).toHaveBeenCalledWith("draft @[bob]", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
 
     rerender(<MessageComposer memberNamesById={{ bob: "Bob" }} mode="channel" onCancelReply={vi.fn()} onSend={onSend} title="# general" />);
     expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
@@ -159,7 +209,7 @@ describe("MessageComposer attachment-only send gates", () => {
     await user.click(screen.getByRole("textbox", { name: "Message # general" }));
     fireEvent.click(screen.getByRole("button", { name: "Insert link" }));
     await user.click(screen.getByRole("button", { name: "Send message" }));
-    expect(onSend).toHaveBeenCalledWith("[link](https://)");
+    expect(onSend).toHaveBeenCalledWith("[link](https://)", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("inserts a link when the browser has no active selection", async () => {
@@ -170,7 +220,7 @@ describe("MessageComposer attachment-only send gates", () => {
     await user.click(screen.getByRole("button", { name: "Insert link" }));
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
-    expect(onSend).toHaveBeenCalledWith("[link](https://)");
+    expect(onSend).toHaveBeenCalledWith("[link](https://)", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
     getSelection.mockRestore();
   });
 
@@ -331,7 +381,7 @@ describe("MessageComposer attachment-only send gates", () => {
     fireEvent.keyDown(editor, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Message emoji picker" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Send message" }));
-    expect(onSend).toHaveBeenCalledWith("one\ntwo");
+    expect(onSend).toHaveBeenCalledWith("one\ntwo", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("renders the attachment transfer boundary when upload is configured", async () => {
@@ -352,6 +402,19 @@ describe("MessageComposer attachment-only send gates", () => {
     expect(screen.getByRole("menuitem", { name: /Upload file/ })).toBeEnabled();
     expect(screen.getByRole("menuitem", { name: /Upload through Google Drive/ })).toBeEnabled();
     expect(screen.getByText("Uploading notes.txt 50%")).toBeInTheDocument();
+  });
+
+  it("keeps the active file cancellable while sending locks other attachment changes", async () => {
+    const onRemove = vi.fn();
+    render(<MessageComposer memberNamesById={{}} mode="channel" onCancelReply={vi.fn()} onSend={vi.fn()} title="# general" disabled
+      pendingAttachments={[
+        { id: "first", name: "first.txt", mimeType: "text/plain", destination: "relay", status: "uploaded" },
+        { id: "second", name: "second.txt", mimeType: "text/plain", destination: "relay", status: "uploading", progress: 0.5, canCancel: true }
+      ]} onRemovePendingAttachment={onRemove} />);
+    expect(screen.getByRole("button", { name: "Remove first.txt" })).toBeDisabled();
+    expect(screen.getByText("Uploading 50%")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel upload second.txt" }));
+    expect(onRemove).toHaveBeenCalledWith("second");
   });
 
   it("shows and removes a draft attachment without sending it", async () => {
@@ -403,7 +466,7 @@ describe("MessageComposer attachment-only send gates", () => {
 
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
-    expect(onSend).toHaveBeenCalledWith("@Fallback@[bob]\n\ntail text");
+    expect(onSend).toHaveBeenCalledWith("@Fallback@[bob]\n\ntail text", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 
   it("renders the explicit attachment-unavailable transfer state", () => {
@@ -430,6 +493,6 @@ describe("MessageComposer attachment-only send gates", () => {
     await user.type(editor, " @Bo");
     fireEvent.keyDown(editor, { key: "Tab" });
     await user.click(screen.getByRole("button", { name: "Send message" }));
-    expect(onSend).toHaveBeenCalledWith("@Bo");
+    expect(onSend).toHaveBeenCalledWith("@Bo", undefined, expect.objectContaining({ clientOperationId: expect.any(String) }));
   });
 });

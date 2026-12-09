@@ -6,7 +6,8 @@ import { useChatDirectCalls } from "./useChatDirectCalls";
 const call = vi.hoisted(() => ({
   options: undefined as any,
   start: vi.fn(() => "direct-room"), accept: vi.fn(), decline: vi.fn(), end: vi.fn(),
-  updateMedia: vi.fn(), watch: vi.fn(), stopWatching: vi.fn()
+  updateMedia: vi.fn(), watch: vi.fn(), stopWatching: vi.fn(),
+  requestJoin: vi.fn(async () => ""), cancelJoin: vi.fn(), reconcile: vi.fn(), invite: vi.fn(() => true)
 }));
 
 vi.mock("@mtngg/sdk/browser/directCalls", () => ({
@@ -19,6 +20,10 @@ vi.mock("@mtngg/sdk/browser/directCalls", () => ({
     updateMedia = call.updateMedia;
     watchScreen = call.watch;
     stopWatchingScreen = call.stopWatching;
+    requestConversationJoin = call.requestJoin;
+    cancelConversationJoin = call.cancelJoin;
+    reconcileConversationMembers = call.reconcile;
+    inviteToRoom = call.invite;
     callPubkey() { return "call-key"; }
     destroy() {}
   }
@@ -125,7 +130,7 @@ it("preserves incoming and outgoing calls after call-route registration", async 
   act(() => { call.options.onCallState({ status: "incoming", directRoomId: "direct-room", remoteClientId: "bob-client", invitedMemberIds: ["bob"], room: { remoteStreams: [{ clientId: "bob-client" }], peers: [{ clientId: "bob-client" }] } }); });
   expect(hook.result.current.memberIds).toEqual(["alice", "bob"]);
   act(() => { hook.result.current.acceptCall(); hook.result.current.declineCall(); });
-  expect(call.accept).toHaveBeenCalledWith("direct-room", { audio: true, video: false });
+  expect(call.accept).toHaveBeenCalledWith("direct-room", { audio: true, video: false, screen: false });
   expect(call.decline).toHaveBeenCalledWith("direct-room");
   act(() => {
     expect(hook.result.current.callMember("bob")).toBe(true);
@@ -141,4 +146,86 @@ it("preserves incoming and outgoing calls after call-route registration", async 
   expect(call.watch).toHaveBeenCalledWith("bob-client");
   expect(call.stopWatching).toHaveBeenCalledWith("bob-client");
   expect(hook.result.current.error).toBe("Call failed");
+});
+
+it("uses current mute, deafen, PTT and settings suspension before direct capture and during a call", async () => {
+  const { defaultVoicePreferences } = await import("./localVoicePreferences");
+  const f = fixture();
+  f.input.voicePreferences = { ...defaultVoicePreferences(), muted: true, pushToTalk: true, pttKey: "KeyV" };
+  const hook = renderHook(() => useChatDirectCalls(f.input));
+  await tick();
+  expect(call.options.resolveMediaSettings({ audio: true, video: true })).toMatchObject({ audio: false, video: true, voice: { inputMode: "ptt", pttKey: "KeyV" } });
+  act(() => { call.options.onCallState({ status: "connected", directRoomId: "direct-room", media: { audio: false, video: false } }); });
+  f.input = { ...f.input, voicePreferences: { ...f.input.voicePreferences!, muted: false } };
+  hook.rerender();
+  expect(call.updateMedia).toHaveBeenLastCalledWith(expect.objectContaining({ audio: true, voice: expect.objectContaining({ inputMode: "ptt" }) }));
+  f.input = { ...f.input, audioSuspended: true };
+  hook.rerender();
+  expect(call.updateMedia).toHaveBeenLastCalledWith(expect.objectContaining({ audio: false }));
+  expect(call.options.resolveMediaSettings({ audio: true })).toMatchObject({ audio: false });
+  f.input = { ...f.input, audioSuspended: false, voicePreferences: { ...f.input.voicePreferences!, deafened: true } };
+  hook.rerender();
+  expect(call.updateMedia).toHaveBeenLastCalledWith(expect.objectContaining({ audio: false }));
+});
+
+it("starts group calls with all unique members, keeps thread context, and rejects blocked invitations", async () => {
+  const f = fixture();
+  f.input.state.callRoutes = {
+    bob: { memberId: "bob", callClientId: "bob-client", callPubkey: "bob-key", peerId: "bob-peer" },
+    carol: { memberId: "carol", callClientId: "carol-client", callPubkey: "carol-key", peerId: "carol-peer" }
+  };
+  f.input.state.directThreads = { "group-1": { id: "group-1", userIds: ["alice", "bob", "carol"], createdAt: 1, archivedAt: null, topic: null } } as any;
+  const hook = renderHook(() => useChatDirectCalls(f.input));
+  await tick();
+  act(() => { expect(hook.result.current.callMembers(["alice", "bob", "carol", "bob"], "video", "group-1")).toBe(true); });
+  expect(call.start).toHaveBeenCalledWith(["bob", "carol"], "video", "group-1");
+  expect(hook.result.current.threadId).toBe("group-1");
+  f.input = { ...f.input, blockedMemberIds: ["bob"] };
+  hook.rerender();
+  act(() => { expect(hook.result.current.callMembers(["bob", "carol"])).toBe(false); });
+  expect(call.start).toHaveBeenCalledTimes(1);
+  expect(call.options.getParticipant("bob-client")).toBeUndefined();
+  expect(call.options.renderDefaultCallDock.onBeforeAccept({ remoteClientId: "bob-client" })).toBe(false);
+});
+
+it("joins an ongoing group call through its existing session and uses fresh membership for invitations", async () => {
+  const f = fixture();
+  f.input.state.directThreads = { group: { id: "group", userIds: ["alice", "bob", "carol"], createdAt: 1, archivedAt: null, topic: null } } as any;
+  f.input.state.callRoutes = { bob: { memberId: "bob", callClientId: "bob-client", callPubkey: "bob-key", peerId: "bob-peer" } };
+  f.input.onBeforeAccept = vi.fn(() => true);
+  const hook = renderHook(() => useChatDirectCalls(f.input));
+  await tick();
+  call.requestJoin.mockImplementationOnce(async () => {
+    call.options.onCallState({ status: "incoming", directRoomId: "ongoing-room", sessionId: "same-session", conversationId: "group", remoteClientId: "bob-client", mode: "voice" });
+    return "ongoing-room";
+  });
+  await act(async () => { expect(await hook.result.current.callThread(["alice", "bob", "carol"], "voice", "group")).toBe(true); });
+  expect(call.start).not.toHaveBeenCalled();
+  expect(call.accept).toHaveBeenCalledWith("ongoing-room", expect.objectContaining({ audio: true, video: false }));
+  expect(hook.result.current.threadId).toBe("group");
+  expect(call.options.isConversationMember("group", "client-1")).toBe(true);
+  expect(call.options.isConversationMember("group", "bob-client")).toBe(true);
+  f.input = { ...f.input, state: { ...f.input.state, directThreads: { group: { ...f.input.state.directThreads.group, userIds: ["alice", "bob"] } } as any } };
+  hook.rerender();
+  expect(call.reconcile).toHaveBeenCalled();
+  expect(call.options.isConversationMember("group", "carol")).toBe(false);
+  act(() => { expect(hook.result.current.inviteMember("carol")).toBe(false); });
+  expect(call.invite).not.toHaveBeenCalled();
+});
+
+it("stops a scoped local call when the accepted projection removes its conversation", async () => {
+  const f = fixture();
+  f.input.state.directThreads = { group: { id: "group", userIds: ["alice", "bob"], createdAt: 1, archivedAt: null, topic: null } } as any;
+  const hook = renderHook(() => useChatDirectCalls(f.input));
+  await tick();
+  act(() => { call.options.onCallState({ status: "connected", directRoomId: "room", sessionId: "session", conversationId: "group" }); });
+  call.reconcile.mockImplementationOnce(() => {
+    if (!call.options.isConversationMember("group", "client-1")) call.end();
+  });
+  f.input = { ...f.input, state: { ...f.input.state, directThreads: {} } };
+  hook.rerender();
+  expect(call.options.isConversationMember("group", "client-1")).toBe(false);
+  expect(call.end).toHaveBeenCalledTimes(1);
+  await act(async () => { expect(await hook.result.current.callThread(["alice", "bob", "carol"], "voice", "group")).toBe(false); });
+  expect(call.start).not.toHaveBeenCalled();
 });

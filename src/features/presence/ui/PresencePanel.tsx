@@ -176,6 +176,7 @@ export function PresencePanel({
   onSetMemberBlock,
   onSetMemberIgnore,
   onSetMemberRoles,
+  onRequestFriend,
   onStartCall
 }: {
   compact?: boolean;
@@ -198,6 +199,7 @@ export function PresencePanel({
   onSetMemberBlock: (memberId: string, blocked: boolean) => void;
   onSetMemberIgnore: (memberId: string, ignored: boolean) => void;
   onSetMemberRoles: (memberId: string) => void;
+  onRequestFriend?: (memberId: string) => void;
   onStartCall?: (memberId: string) => void;
 }) {
   const [selectedMemberId, setSelectedMemberId] = useState<string | undefined>();
@@ -229,12 +231,10 @@ export function PresencePanel({
   }
 
   function memberActions(member: MemberRow): MemberContextMenuAction[] {
-    if (!canManageRoles) return [];
-    return [{
-      id: "set-roles",
-      label: "Set roles",
-      onSelect: () => onSetMemberRoles(member.id)
-    }];
+    const items: MemberContextMenuAction[] = [];
+    if (canManageRoles) items.push({ id: "set-roles", label: "Set roles", onSelect: () => onSetMemberRoles(member.id) });
+    if (!member.self && !memberPreferences?.[member.id]?.blocked && onRequestFriend) items.push({ id: "request-friend", label: "Add friend", onSelect: () => onRequestFriend(member.id) });
+    return items;
   }
 
   function renderMember(member: MemberRow) {

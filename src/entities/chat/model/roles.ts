@@ -58,7 +58,7 @@ export function roleChipFor(roleId: string | undefined, input?: RoleDefinitionsI
 export function primaryRoleFor(roleIds: string[], baseRole?: string, input?: RoleDefinitionsInput): string | undefined {
   const defs = roleDefinitions(input);
   const knownIds = new Set(Object.keys(defs));
-  for (const id of roleIds) {
+  for (const id of [...roleIds].sort((left, right) => Number((defs[right] as RoleDefinition & { position?: number })?.position || 0) - Number((defs[left] as RoleDefinition & { position?: number })?.position || 0))) {
     if (knownIds.has(id)) return id;
   }
   return baseRole && ROLE_COLOR_IDS.has(baseRole) ? baseRole : roleIds[0] || baseRole;
@@ -95,7 +95,9 @@ function roleDefinitions(input?: RoleDefinitionsInput): Record<string, RoleDefin
 export function activeRoles(input?: RoleDefinitionsInput) {
   return Object.values(roleDefinitions(input))
     .filter((role) => !role.archivedAt)
-    .sort((left, right) => (Number(right.rank) || 0) - (Number(left.rank) || 0) || String(left.name || left.id).localeCompare(String(right.name || right.id)));
+    .sort((left, right) => Number(Boolean(right.systemRole)) - Number(Boolean(left.systemRole)) || (Number(right.rank) || 0) - (Number(left.rank) || 0)
+      || Number((right as RoleDefinition & { position?: number }).position || 0) - Number((left as RoleDefinition & { position?: number }).position || 0)
+      || String(left.name || left.id).localeCompare(String(right.name || right.id)));
 }
 
 export function roleLabel(roleId: string | undefined, input?: RoleDefinitionsInput) {
@@ -115,6 +117,16 @@ function roomMemberDisplayName(member: RoomMember, id: string) {
 
 export function assignedRoleIds(memberId: string, baseRole?: string, state?: Partial<ChatState>) {
   return roleIdsForActor({ memberId, role: baseRole }, state);
+}
+
+export function delegatedAssignableRoleIds(actor: { memberId: string; role?: string }, state: unknown): string[] {
+  const scoped = (state as any)?.scopedRoles || {};
+  const roles = scoped.roles || {};
+  const current = new Set(roleIdsForActor(actor, state));
+  return Object.values(roles).filter((role: any) => role.disabledAt == null
+    && (role.delegationExpiresAt == null || role.delegationExpiresAt > Date.now())
+    && role.assignmentManagerRoleIds?.some((id: string) => current.has(id) && Number(roles[id]?.position || 0) > Number(role.position || 0))
+    && !Object.values(roles).some((value: any) => value.assignmentManagerRoleIds?.includes(role.roleId))).map((role: any) => String(role.roleId));
 }
 
 export function memberOptions(actor: Actor, roomMembers: Record<string, RoomMember>, presence: Record<string, Presence>, state?: Partial<ChatState>, memberPreferences: Record<string, MemberPreference> = {}): MemberOption[] {

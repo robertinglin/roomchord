@@ -47,45 +47,45 @@ describe("authoritative DM operations", () => {
     const { actions, live } = setup();
     live.state.directMessages = {};
     await actions.sendChannelMessage("hello", []);
-    expect(live.dispatch).toHaveBeenCalledWith("messageSend", expect.not.objectContaining({ customMediaRefs: expect.anything() }));
+    expect(live.dispatch).toHaveBeenCalledWith("messageSend", expect.not.objectContaining({ customMediaRefs: expect.anything() }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
     live.state.directMessages = { "dm-message-1": { id: "dm-message-1", threadId: "dm_alice__bob", userIds: ["alice", "bob"], authorId: "bob", body: "hello" } };
     await actions.sendDirectMessage("hello", []);
-    expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.not.objectContaining({ customMediaRefs: expect.anything() }));
+    expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.not.objectContaining({ customMediaRefs: expect.anything() }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
     await actions.replyToMessage("channel-message", "reply", ["reply-file"]);
-    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ attachmentIds: ["reply-file"] }));
+    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ attachmentIds: ["reply-file"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
     live.state.directMessages = { "dm-message-1": { id: "dm-message-1", threadId: "dm_alice__bob", userIds: ["alice", "bob"], authorId: "bob", body: "hello" } };
     await actions.replyToMessage("dm-message-1", "reply", []);
-    expect(live.dispatch).toHaveBeenCalledWith("directMessageReply", expect.not.objectContaining({ customMediaRefs: expect.anything() }));
+    expect(live.dispatch).toHaveBeenCalledWith("directMessageReply", expect.not.objectContaining({ customMediaRefs: expect.anything() }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
   });
 
   it("allows attachment-only sends and rejects truly empty messages", async () => {
     const { actions, live } = setup();
     live.state.directMessages = {};
 
-    await actions.sendChannelMessage("", []);
+    await expect(actions.sendChannelMessage("", [])).rejects.toThrow(/Write/);
     await actions.sendChannelMessage("", ["channel-file"]);
-    expect(live.dispatch).toHaveBeenCalledWith("messageSend", expect.objectContaining({ body: "", attachmentIds: ["channel-file"] }));
+    expect(live.dispatch).toHaveBeenCalledWith("messageSend", expect.objectContaining({ body: "", attachmentIds: ["channel-file"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
 
     live.state.directMessages = { "dm-message-1": { id: "dm-message-1", threadId: "dm_alice__bob", userIds: ["alice", "bob"], authorId: "bob", body: "hello" } };
-    await actions.sendDirectMessage("", []);
+    await expect(actions.sendDirectMessage("", [])).rejects.toThrow(/Write/);
     await actions.sendDirectMessage("", ["direct-file"]);
-    expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.objectContaining({ body: "", attachmentIds: ["direct-file"] }));
+    expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.objectContaining({ body: "", attachmentIds: ["direct-file"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
 
-    await actions.replyToMessage("channel-message", "", []);
+    await expect(actions.replyToMessage("channel-message", "", [])).rejects.toThrow(/Write/);
     await actions.replyToMessage("channel-message", "", ["reply-file"]);
-    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ body: "", attachmentIds: ["reply-file"] }));
+    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ body: "", attachmentIds: ["reply-file"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
 
-    await actions.replyToMessage("dm-message-1", "", []);
+    await expect(actions.replyToMessage("dm-message-1", "", [])).rejects.toThrow(/Write/);
     await actions.replyToMessage("dm-message-1", "", ["dm-reply-file"]);
-    expect(live.dispatch).toHaveBeenCalledWith("directMessageReply", expect.objectContaining({ body: "", attachmentIds: ["dm-reply-file"] }));
+    expect(live.dispatch).toHaveBeenCalledWith("directMessageReply", expect.objectContaining({ body: "", attachmentIds: ["dm-reply-file"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
   });
 
   it("validates and carries forum tag ids through channel sends and replies", async () => {
     const { actions, live } = setup();
     await actions.sendChannelMessage("tagged", [], [" release ", "release", "​"]);
     await actions.replyToMessage("channel-message", "tagged reply", [], ["support"]);
-    expect(live.dispatch).toHaveBeenNthCalledWith(1, "messageSend", expect.objectContaining({ tagIds: ["release", "\u200b"] }));
-    expect(live.dispatch).toHaveBeenNthCalledWith(2, "messageReply", expect.objectContaining({ tagIds: ["support"] }));
+    expect(live.dispatch).toHaveBeenNthCalledWith(1, "messageSend", expect.objectContaining({ tagIds: ["release", "\u200b"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
+    expect(live.dispatch).toHaveBeenNthCalledWith(2, "messageReply", expect.objectContaining({ tagIds: ["support"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
   });
 
   it("carries attachment refs through DM send and reply", async () => {
@@ -99,14 +99,43 @@ describe("authoritative DM operations", () => {
       topicKey: "topic-1",
       body: "hello with file",
       attachmentIds: ["file-2"]
-    });
+    }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
     expect(live.dispatch).toHaveBeenNthCalledWith(2, "directMessageReply", {
       userIds: ["alice", "bob"],
+      threadId: "dm_alice__bob",
       topicKey: "topic-1",
       replyToId: "dm-message-1",
       body: "reply with file",
       attachmentIds: ["file-3"]
-    });
+    }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
+  });
+
+  it("sends to the selected group when another group has the same participants", async () => {
+    const { actions, live, ui, view } = setup();
+    const first = { id: "first-group", userIds: ["alice", "bob"], name: "First group", ownerId: "alice" };
+    const second = { ...first, id: "selected-group", name: "Selected group" };
+    live.state.directThreads = { [first.id]: first, [second.id]: second };
+    view.currentThreadId = second.id;
+    view.activeThread = second;
+    await actions.sendDirectMessage("Keep the selected group");
+    expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.objectContaining({ threadId: second.id, userIds: second.userIds }), expect.any(Object));
+    expect(ui.setActiveThreadId).toHaveBeenCalledWith(second.id);
+    expect(ui.setActiveThreadId).not.toHaveBeenCalledWith(first.id);
+  });
+
+  it("keeps a restored reply in its exact DM when the original is outside the cache", async () => {
+    const { actions, live, view } = setup();
+    view.showingDm = true;
+    live.state.directMessages = {};
+    await actions.replyToMessage("older-dm-message", "A restored reply");
+    expect(live.dispatch).toHaveBeenCalledWith("directMessageReply", expect.objectContaining({ threadId: "dm_alice__bob", replyToId: "older-dm-message", userIds: ["alice", "bob"] }), expect.any(Object));
+    expect(live.dispatch).not.toHaveBeenCalledWith("messageReply", expect.anything(), expect.anything());
+  });
+
+  it("carries reply-author suppression when the original is outside the channel cache", async () => {
+    const { actions, live } = setup();
+    await actions.replyToMessage("older-channel-message", "Quiet reply", [], [], { notifyReply: false });
+    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ notifyReply: false, mentionIds: [] }), expect.any(Object));
   });
 
   it("clears a committed DM draft after a successful send and adds non-link embeds", async () => {
@@ -245,13 +274,13 @@ describe("authoritative DM operations", () => {
   it("does not dispatch incomplete or disabled forwarding/send requests", async () => {
     const { actions, live, view } = setup();
     view.currentChannelId = undefined;
-    await actions.sendChannelMessage("ignored");
+    await expect(actions.sendChannelMessage("ignored")).rejects.toThrow();
     view.currentThreadId = undefined;
-    await actions.sendDirectMessage("ignored");
+    await expect(actions.sendDirectMessage("ignored")).rejects.toThrow();
     await expect(actions.forwardMessage({ id: "orphan", body: "orphan" } as any, { type: "channel", id: "other", label: "Other", channelId: "other" })).resolves.toBe(false);
     view.currentChannelId = "general";
     view.actorChatDisabled = true;
-    await actions.sendChannelMessage("blocked");
+    await expect(actions.sendChannelMessage("blocked")).rejects.toThrow();
     expect(live.dispatch).not.toHaveBeenCalled();
   });
 
@@ -360,18 +389,18 @@ describe("authoritative DM operations", () => {
       userIds: ["alice", "carol"],
       body: "",
       attachmentIds: ["reserved-file"]
-    });
+    }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
   });
 
   it("does not leak failures or disabled sends into DM operations", async () => {
     const { actions, live, view } = setup();
     view.actorChatDisabled = true;
-    await actions.sendDirectMessage("blocked", ["file-1"]);
+    await expect(actions.sendDirectMessage("blocked", ["file-1"])).rejects.toThrow();
     expect(live.dispatch).not.toHaveBeenCalled();
 
     view.actorChatDisabled = false;
     live.dispatch.mockRejectedValueOnce(new Error("rejected"));
-    await actions.sendDirectMessage("rejected", ["file-2"]);
-    expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.objectContaining({ attachmentIds: ["file-2"] }));
+    await expect(actions.sendDirectMessage("rejected", ["file-2"])).rejects.toThrow();
+    expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.objectContaining({ attachmentIds: ["file-2"] }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
   });
 });

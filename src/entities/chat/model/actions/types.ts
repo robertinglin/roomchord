@@ -30,4 +30,5 @@ export type CallSwitchDecision = "hold" | "end" | "cancel";
 export type CallSwitchPromptInput = {
   currentLabel: string;
   targetLabel: string;
+  allowHold?: boolean;
 };

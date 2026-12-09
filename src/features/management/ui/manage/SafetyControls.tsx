@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { MemberOption } from "@entities/chat/model/roles";
-import type { ActiveRules, MemberModerationStatus, ModerationAuditEntry, ModerationReport } from "@mtngg/sdk/browser";
+import type { ActiveRules, MemberModerationStatus, ModerationAuditEntry, ModerationAuditQuery, ModerationReport } from "@mtngg/sdk/browser";
+import { messageHref } from "@entities/chat/model/messageLinks";
 import { panel, button, field, layout, misc, notice, section } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
 
@@ -9,6 +10,7 @@ type Props = {
   channels?: Array<{ id: string; name: string }>;
   canModerate: boolean;
   canReport: boolean;
+  initialMemberId?: string;
   onTimeoutMember?: (memberId: string, input: { durationMs?: number; permanent?: boolean; reason?: string }) => Promise<void>;
   onQuarantineMember?: (memberId: string, input: { durationMs?: number; permanent?: boolean; scopeId?: string; reason?: string }) => Promise<void>;
   onSetSlowmode?: (scopeId: string, intervalMs: number, input?: { reason?: string }) => Promise<void>;
@@ -20,12 +22,13 @@ type Props = {
   onPublishRules?: (text: string, version: number, required?: boolean, reason?: string) => Promise<void>;
   onAcceptRules?: (version?: number) => Promise<void>;
   onReportInbox?: () => Promise<ModerationReport[]>;
+  onOpenReportContext?: (report: ModerationReport, reference?: string) => void;
   onResolveReport?: (reportId: string, status: "resolved" | "dismissed", reason?: string) => Promise<void>;
-  onAuditQuery?: () => Promise<ModerationAuditEntry[]>;
+  onAuditQuery?: (query?: ModerationAuditQuery) => Promise<ModerationAuditEntry[]>;
 };
 
-export function SafetyControls({ members, channels = [], canModerate, canReport, onTimeoutMember, onQuarantineMember, onSetSlowmode, onReportMember, onGetStatus, onClearTimeout, onClearQuarantine, onActiveRules, onPublishRules, onAcceptRules, onReportInbox, onResolveReport, onAuditQuery }: Props) {
-  const [memberId, setMemberId] = useState(members[0]?.id || "");
+export function SafetyControls({ initialMemberId, members, channels = [], canModerate, canReport, onTimeoutMember, onQuarantineMember, onSetSlowmode, onReportMember, onGetStatus, onClearTimeout, onClearQuarantine, onActiveRules, onPublishRules, onAcceptRules, onReportInbox, onOpenReportContext, onResolveReport, onAuditQuery }: Props) {
+  const [memberId, setMemberId] = useState(initialMemberId || members[0]?.id || "");
   const [duration, setDuration] = useState("60");
   const [reason, setReason] = useState("");
   const [scopeId, setScopeId] = useState(channels[0]?.id || "");
@@ -42,6 +45,19 @@ export function SafetyControls({ members, channels = [], canModerate, canReport,
   const [rulesText, setRulesText] = useState("");
   const [rulesVersion, setRulesVersion] = useState("");
   const [rulesRequired, setRulesRequired] = useState(true);
+  const [auditAction, setAuditAction] = useState("");
+  const [auditTarget, setAuditTarget] = useState("");
+  const [auditActor, setAuditActor] = useState("");
+  const [auditAfter, setAuditAfter] = useState("");
+  const [auditBefore, setAuditBefore] = useState("");
+  const [resolutionReason, setResolutionReason] = useState("");
+  function auditQuery(afterSequence?: number): ModerationAuditQuery {
+    return { limit: 50, ...(afterSequence === undefined ? {} : { afterSequence }), ...(auditAction.trim() ? { action: auditAction.trim() } : {}), ...(auditTarget.trim() ? { targetMemberId: auditTarget.trim() } : {}),
+      ...(auditActor.trim() ? { actorMemberId: auditActor.trim() } : {}), ...(auditAfter ? { afterAt: new Date(auditAfter).getTime() } : {}), ...(auditBefore ? { beforeAt: new Date(auditBefore).getTime() } : {}) };
+  }
+  const memberName = (id: string) => members.find((member) => member.id === id)?.name || id;
+  const validReportMember = members.some((member) => member.id === memberId);
+  useEffect(() => { if (initialMemberId) setMemberId(initialMemberId); }, [initialMemberId]);
 
   async function refreshReports() {
     if (!onReportInbox || !reportsLoaded) return;
@@ -50,7 +66,7 @@ export function SafetyControls({ members, channels = [], canModerate, canReport,
 
   async function refreshAudit() {
     if (!onAuditQuery || !auditLoaded) return;
-    try { setAudit(await onAuditQuery()); } catch (value) { setError(value instanceof Error ? value.message : "Unable to load moderation audit."); }
+    try { setAudit(await onAuditQuery(auditQuery())); } catch (value) { setError(value instanceof Error ? value.message : "Unable to load moderation audit."); }
   }
 
   async function refreshProjections() {
@@ -82,14 +98,14 @@ export function SafetyControls({ members, channels = [], canModerate, canReport,
   useEffect(() => { void refreshStatus(); }, [memberId, onGetStatus]);
   useEffect(() => { void refreshRules(); }, [onActiveRules]);
 
-  if (!members.length || (!canModerate && !canReport)) return null;
+  if (!canModerate && !canReport && !onActiveRules) return null;
   const durationMs = Math.max(1, Number(duration || 0)) * 60 * 1000;
 
   return (
     <section {...stylex.props(panel.panel)} aria-label="Safety controls">
       <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Safety controls</h3></header>
       <div {...stylex.props(panel.body)}>
-        {canModerate && onTimeoutMember && onQuarantineMember ? (
+        {canModerate ? (
           <>
             <h4 {...stylex.props(section.heading)}>Member access</h4>
             <p {...stylex.props(notice.warning)}>Timeouts and quarantines limit a member’s participation. Record a reason before applying either action.</p>
@@ -97,8 +113,8 @@ export function SafetyControls({ members, channels = [], canModerate, canReport,
             <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Duration (minutes)</span><input {...stylex.props(field.input)} inputMode="numeric" value={duration} onChange={(event) => setDuration(event.target.value)} /></label>
             <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Reason</span><textarea {...stylex.props(field.input)} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Only authorized moderators can view this reason" /></label>
             <div {...stylex.props(button.actions)}>
-              <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onTimeoutMember(memberId, { durationMs, reason }), "Member timed out.")}>Timeout member</button>
-              <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onQuarantineMember(memberId, { durationMs, scopeId, reason }), "Member quarantined.")}>Quarantine member</button>
+              {onTimeoutMember ? <button type="button" disabled={!memberId} {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onTimeoutMember(memberId, { durationMs, reason }), "Member timed out.")}>Timeout member</button> : null}
+              {onQuarantineMember ? <button type="button" disabled={!memberId} {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onQuarantineMember(memberId, { durationMs, scopeId, reason }), "Member quarantined.")}>Quarantine member</button> : null}
             </div>
             {status?.timeout ? <div><p {...stylex.props(misc.hint)}>Timed out{status.timeout.expiresAt ? ` until ${new Date(status.timeout.expiresAt).toLocaleString()}` : " indefinitely"}.</p>{onClearTimeout ? <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onClearTimeout(memberId, status.timeout!.revision, reason), "Timeout cleared.")}>Clear timeout</button> : null}</div> : null}
             {status?.quarantine ? <div><p {...stylex.props(misc.hint)}>Quarantined{status.quarantine.scopeId ? ` in ${status.quarantine.scopeId}` : ""}{status.quarantine.expiresAt ? ` until ${new Date(status.quarantine.expiresAt).toLocaleString()}` : " indefinitely"}.</p>{onClearQuarantine ? <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onClearQuarantine(memberId, status.quarantine!.revision, reason), "Quarantine cleared.")}>Clear quarantine</button> : null}</div> : null}
@@ -122,14 +138,43 @@ export function SafetyControls({ members, channels = [], canModerate, canReport,
             <button type="submit" {...stylex.props(button.btn, button.secondary)}>Publish rules</button>
           </form> : null}
         </section> : null}
-        {canReport && onReportMember ? <form onSubmit={(event) => { event.preventDefault(); void run(() => onReportMember(memberId, reportReason), "Report submitted privately."); }}>
+        {canReport && onReportMember ? <form onSubmit={(event) => { event.preventDefault(); if (validReportMember && reportReason.trim()) void run(() => onReportMember(memberId, reportReason.trim()), "Report submitted privately."); }}>
           <h4 {...stylex.props(section.heading)}>Private report</h4>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Report a member</span><select {...stylex.props(field.input)} value={memberId} onChange={(event) => setMemberId(event.target.value)}>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
           <textarea {...stylex.props(field.input)} rows={2} value={reportReason} onChange={(event) => setReportReason(event.target.value)} placeholder="Describe the issue" aria-label="Report reason" />
-          <button type="submit" {...stylex.props(button.btn, button.danger)}>Submit private report</button>
+          <button type="submit" disabled={!validReportMember || !reportReason.trim()} {...stylex.props(button.btn, button.danger)}>Submit private report</button>
         </form> : null}
-        {canModerate && onReportInbox ? <section aria-label="Report inbox"><button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(async () => { setReports(await onReportInbox()); setReportsLoaded(true); }, "Reports loaded.")}>Load report inbox</button>{reports.map((report) => <article key={report.id}><p>{report.reason || "Reason unavailable"}</p><span>{report.status}</span>{onResolveReport && report.status === "open" ? <><button type="button" onClick={() => void run(() => onResolveReport(report.id, "resolved"), "Report resolved.")}>Resolve</button><button type="button" onClick={() => void run(() => onResolveReport(report.id, "dismissed"), "Report dismissed.")}>Dismiss</button></> : null}</article>)}</section> : null}
-        {canModerate && onAuditQuery ? <section aria-label="Moderation audit"><button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(async () => { setAudit(await onAuditQuery()); setAuditLoaded(true); }, "Audit loaded.")}>Load moderation audit</button>{audit.map((entry) => <p key={`${entry.sequence}-${entry.operationId}`} {...stylex.props(misc.hint)}>{entry.action}: {entry.reason || "No reason"}</p>)}</section> : null}
+        {canModerate && onReportInbox ? <section aria-label="Report inbox">
+          <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(async () => { setReports(await onReportInbox()); setReportsLoaded(true); }, "Reports loaded.")}>Load report inbox</button>
+          {reportsLoaded && !reports.length ? <p>No reports.</p> : null}
+          <label>Resolution reason<textarea value={resolutionReason} onChange={(event) => setResolutionReason(event.target.value)} /></label>
+          {reports.map((report) => <article key={report.id}>
+            <h4>{memberName(report.targetMemberId)}</h4>{onOpenReportContext ? <button type="button" onClick={() => onOpenReportContext(report)}>Open member profile</button> : null}
+            <p>Reported by {memberName(report.reporterMemberId)} · <time dateTime={new Date(report.createdAt).toISOString()}>{new Date(report.createdAt).toLocaleString()}</time></p>
+            {report.scopeId ? <p>Channel: {report.scopeId}</p> : null}
+            <p>{report.reason || "Reason unavailable"}</p><span>{report.status}</span>
+            {report.resolvedBy ? <p>Reviewed by {memberName(report.resolvedBy)}{report.resolutionReason ? `: ${report.resolutionReason}` : ""}</p> : null}
+            {(report.references || []).map((reference) => <p key={reference}>{reference.startsWith("media-room:") || reference.startsWith("call:") ? <><code>{reference}</code>{onOpenReportContext ? <button type="button" onClick={() => onOpenReportContext(report, reference)}>{reference.startsWith("media-room:") ? "Open reported voice room" : "Open participant context"}</button> : null}</> : <a href={messageHref(reference)}>Open reported message</a>}</p>)}
+            {onResolveReport && report.status === "open" ? <><button type="button" onClick={() => void run(() => onResolveReport(report.id, "resolved", resolutionReason.trim() || undefined), "Report resolved.")}>Resolve</button><button type="button" onClick={() => void run(() => onResolveReport(report.id, "dismissed", resolutionReason.trim() || undefined), "Report dismissed.")}>Dismiss</button></> : null}
+          </article>)}
+        </section> : null}
+        {canModerate && onAuditQuery ? <section aria-label="Moderation audit">
+          <label>Audit action<input value={auditAction} onChange={(event) => setAuditAction(event.target.value)} placeholder="All actions" /></label>
+          <label>Audit target<input value={auditTarget} onChange={(event) => setAuditTarget(event.target.value)} placeholder="All members" /></label>
+          <label>Audit actor<input value={auditActor} onChange={(event) => setAuditActor(event.target.value)} placeholder="Member ID" /></label>
+          <label>Audit from<input type="datetime-local" value={auditAfter} onChange={(event) => setAuditAfter(event.target.value)} /></label>
+          <label>Audit through<input type="datetime-local" value={auditBefore} onChange={(event) => setAuditBefore(event.target.value)} /></label>
+          <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(async () => { setAudit(await onAuditQuery(auditQuery())); setAuditLoaded(true); }, "Audit loaded.")}>Load moderation audit</button>
+          {audit.map((entry) => <article key={`${entry.sequence}-${entry.operationId}`}>
+            <p>{entry.action}: {entry.reason || "No reason"}</p>
+            <p>{memberName(entry.actorMemberId)}{entry.targetMemberId ? ` → ${memberName(entry.targetMemberId)}` : ""} · <time dateTime={new Date(entry.createdAt).toISOString()}>{new Date(entry.createdAt).toLocaleString()}</time>{entry.scopeId ? ` · ${entry.scopeId}` : ""}</p>
+            {entry.changes && Object.keys(entry.changes).length ? <dl>{Object.entries(entry.changes).map(([key, value]) => <React.Fragment key={key}><dt>{key}</dt><dd>{typeof value === "string" ? value : JSON.stringify(value)}</dd></React.Fragment>)}</dl> : null}
+          </article>)}
+          {auditLoaded && audit.length ? <button type="button" onClick={() => void run(async () => {
+            const next = await onAuditQuery(auditQuery(Math.max(...audit.map((entry) => entry.sequence))));
+            setAudit((current) => [...new Map([...current, ...next].map((entry) => [entry.operationId, entry])).values()]);
+          }, "Audit page loaded.")}>Load more audit entries</button> : null}
+        </section> : null}
         {message ? <p role="status" {...stylex.props(misc.hint)}>{message}</p> : null}
         {error ? <p role="alert" {...stylex.props(misc.hint)}>{error}</p> : null}
         <p {...stylex.props(misc.hint)}>Automated moderation follows this room&apos;s notification settings.</p>

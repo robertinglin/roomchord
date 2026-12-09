@@ -38,6 +38,8 @@ export function ChannelSidebar({
   onCreateCategory,
   onCreateChannel,
   onArchiveChannel,
+  onDuplicateChannel,
+  onDuplicateRoom,
   onOpenChannelSettings,
   onOpenInvites,
   onMarkRead,
@@ -63,8 +65,10 @@ export function ChannelSidebar({
   onCreateCategory?: (input: CategoryCreateInput) => void | Promise<void>;
   onCreateChannel: (input: ChannelCreateInput) => void | Promise<void>;
   onArchiveChannel?: (id: string) => void | Promise<void>;
+  onDuplicateChannel?: (id: string) => unknown | Promise<unknown>;
+  onDuplicateRoom?: (id: string) => unknown | Promise<unknown>;
   onOpenChannelSettings?: (channelId: string) => void;
-  onOpenInvites?: () => void;
+  onOpenInvites?: (target: { scopeType: "channel" | "media-room"; scopeId: string }) => void;
   onMarkRead?: (channelId: string) => void;
   onTogglePin?: (kind: "channel" | "voice", id: string, pinned: boolean) => void | Promise<void>;
   onOpenVoiceChat?: (room: MediaRoom, categoryId?: string) => void;
@@ -75,6 +79,11 @@ export function ChannelSidebar({
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [createDialog, setCreateDialog] = useState<{ kind: "category" | "channel" | "voice"; categoryId?: string }>();
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [sidebarError, setSidebarError] = useState("");
+  async function duplicate(action: () => unknown | Promise<unknown>) {
+    setSidebarError("");
+    try { await action(); } catch (error) { setSidebarError(error instanceof Error ? error.message : "The channel could not be duplicated."); }
+  }
   const [dragging, setDragging] = useState<DragItem | undefined>(undefined);
   const [dropTarget, setDropTarget] = useState<DropTarget | undefined>(undefined);
   const draggingRef = useRef<DragItem | undefined>(undefined);
@@ -222,6 +231,7 @@ export function ChannelSidebar({
 
   return (
     <section aria-label="Channels">
+      {sidebarError ? <p role="alert">{sidebarError}</p> : null}
       {canCreateChannels || canManageCategories && onCreateCategory ? (
         <ChannelCreateMenu
           canCreateCategory={canManageCategories && Boolean(onCreateCategory)}
@@ -315,12 +325,12 @@ export function ChannelSidebar({
                           roomId={roomId}
                           categoryId={group.categoryId}
                           onOpenChat={openChat}
-                          onInvite={voice.onOpenInvites}
+                          onInvite={onOpenInvites ? () => onOpenInvites({ scopeType: "media-room", scopeId: item.id }) : voice.onOpenInvites}
                           onOpenSettings={voice.onOpenSettings ? () => voice.onOpenSettings?.(item.id) : undefined}
                           onToggleHideNames={() => setHiddenVoiceNames((current) => ({ ...current, [item.id]: !current[item.id] }))}
                           onTogglePin={canManagePins ? () => togglePin("voice", item.id) : undefined}
                           pinned={pinnedChannels.has(`voice:${item.id}`)}
-                          onDuplicate={voice.onCreate && group.categoryId ? () => { void voice.onCreate?.({ name: `${item.room.name} Copy`, categoryId: group.categoryId!, position: group.items.length }); } : undefined}
+                          onDuplicate={onDuplicateRoom ? () => { void duplicate(() => onDuplicateRoom(item.id)); } : undefined}
                           onCreate={() => setCreateDialog({ kind: "voice", categoryId: group.categoryId })}
                           onArchive={voice.onArchive ? () => { if (window.confirm(`Delete ${item.room.name}?`)) void voice.onArchive?.(item.id); } : undefined}
                         >
@@ -348,9 +358,9 @@ export function ChannelSidebar({
                           notificationPreferences={notificationPreferences}
                           roomId={roomId}
                           onMarkRead={() => onMarkRead?.(channel.id)}
-                          onInvite={onOpenInvites}
+                          onInvite={onOpenInvites ? () => onOpenInvites({ scopeType: "channel", scopeId: channel.id }) : undefined}
                           onOpenSettings={onOpenChannelSettings ? () => onOpenChannelSettings(channel.id) : undefined}
-                          onDuplicate={() => { void onCreateChannel({ name: `${channel.name}-copy`, topic: channel.topic || undefined, categoryId: channel.categoryId || undefined, visibility: channel.visibility, allowedRoleIds: channel.allowedRoleIds, allowedMemberIds: channel.allowedMemberIds }); }}
+                          onDuplicate={onDuplicateChannel ? () => { void duplicate(() => onDuplicateChannel(channel.id)); } : undefined}
                           onCreate={() => setCreateDialog({ kind: "channel", categoryId: channel.categoryId || undefined })}
                           onArchive={onArchiveChannel ? () => { if (window.confirm(`Delete #${channel.name}?`)) void onArchiveChannel(channel.id); } : undefined}
                           onTogglePin={canManagePins ? () => togglePin("channel", channel.id) : undefined}

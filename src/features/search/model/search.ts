@@ -7,6 +7,7 @@ export type SearchFilters = {
   query: string;
   scope?: SearchScope;
   channelId?: string;
+  conversation?: RoomDataScope;
   authorId?: string;
   after?: number;
   before?: number;
@@ -35,8 +36,8 @@ export function matterhornSearchInput(
   const explicitScopes = filters.scopes?.length ? filters.scopes : undefined;
   const scope = explicitScopes
     ? undefined
-    : category === "messages" && scopeId
-      ? { scopeType: "channel" as const, scopeId }
+    : category === "messages" && (filters.conversation || scopeId)
+      ? filters.conversation || { scopeType: "channel" as const, scopeId: scopeId! }
       : "all" as const;
   return {
     ...(scope ? { scope } : {}),

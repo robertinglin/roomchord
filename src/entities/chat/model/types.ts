@@ -50,6 +50,7 @@ export type ForwardedMessageSource = {
 };
 
 export type Message = (Mosh.Message | Mosh.DirectMessage) & {
+  commentThreadId?: string;
   attachmentIds?: string[];
   threadId?: ThreadId;
   userIds?: MemberId[];

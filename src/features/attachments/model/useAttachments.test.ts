@@ -10,6 +10,7 @@ function liveFixture(overrides: Record<string, unknown> = {}) {
     attachments: []
   };
   const live = {
+    actor: { memberId: "alice" },
     state: { files: {}, attachments: {} },
     select: { records: (collection: string) => records[collection] || [] },
     files: {
@@ -37,6 +38,24 @@ describe("useAttachments", () => {
     expect(live.files.inspect).toHaveBeenCalled();
   });
 
+  it("bounds metadata work to 200 files and four concurrent inspections", async () => {
+    let active = 0;
+    let maximum = 0;
+    const inspect = vi.fn(async ({ fileId }: { fileId: string }) => {
+      maximum = Math.max(maximum, ++active);
+      await Promise.resolve();
+      active--;
+      return { title: fileId, fileName: fileId, mimeType: "text/plain" };
+    });
+    const { live, records } = liveFixture({ files: { inspect } });
+    records.files = Array.from({ length: 500 }, (_, index) => ({ fileId: `file-${index}`, scopeType: "channel", scopeId: "long-history" }));
+    const { result } = renderHook(() => useAttachments(live, { showingDm: false, channelId: "long-history" }));
+    await waitFor(() => expect(result.current.files.at(-1)?.title).toBe("file-499"));
+    expect(inspect).toHaveBeenCalledTimes(200);
+    expect(maximum).toBe(4);
+    expect(result.current.files[0].title).toBeUndefined();
+  });
+
   it("queues a relay draft and uploads it only when the message is submitted", async () => {
     const { live } = liveFixture();
     const { result } = renderHook(() => useAttachments(live, { showingDm: false, channelId: "general" }));
@@ -62,7 +81,7 @@ describe("useAttachments", () => {
     const { result } = renderHook(() => useAttachments(live, { showingDm: false, channelId: "general" }));
 
     await act(async () => result.current.uploadFile(file()));
-    await act(async () => { await result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toBeDefined(); });
 
     expect(result.current.transfer).toEqual({ phase: "idle", error: "relay unavailable" });
     expect(result.current.pendingAttachmentCount).toBe(1);
@@ -78,10 +97,32 @@ describe("useAttachments", () => {
     const { result } = renderHook(() => useAttachments(live, { showingDm: false, channelId: "general" }));
 
     await act(async () => result.current.uploadFile(file()));
-    await act(async () => { await result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toBeDefined(); });
 
     expect(result.current.transfer).toEqual({ phase: "idle", error: "relay closed" });
     expect(result.current.pendingAttachmentCount).toBe(1);
+  });
+
+  it("reuses the first uploaded file after a later upload fails", async () => {
+    const upload = vi.fn()
+      .mockResolvedValueOnce({ record: { fileId: "partial-first" } })
+      .mockRejectedValueOnce(new Error("relay disconnected"))
+      .mockResolvedValueOnce({ record: { fileId: "partial-second" } });
+    const { live } = liveFixture({ files: { upload, download: vi.fn() } });
+    const { result } = renderHook(() => useAttachments(live, { showingDm: false, channelId: "partial-retry" }));
+    await act(async () => {
+      result.current.uploadFile(new File(["one"], "first.txt", { type: "text/plain" }));
+      result.current.uploadFile(new File(["two"], "second.txt", { type: "text/plain" }));
+    });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toThrow("relay disconnected"); });
+    expect(result.current.pendingAttachmentCount).toBe(2);
+    expect(result.current.pendingAttachments).toEqual([
+      expect.objectContaining({ name: "first.txt", status: "uploaded", progress: 1 }),
+      expect.objectContaining({ name: "second.txt", status: "failed", error: "relay disconnected" })
+    ]);
+    await act(async () => { await expect(result.current.publishPendingAttachments()).resolves.toEqual(["partial-first", "partial-second"]); });
+    expect(upload.mock.calls.map(([input]) => input.title)).toEqual(["first.txt", "second.txt", "second.txt"]);
+    act(() => result.current.clearPendingAttachments());
   });
 
   it("abandons an unresponsive upload and leaves the draft retryable", async () => {
@@ -93,11 +134,11 @@ describe("useAttachments", () => {
     try {
       await act(async () => result.current.uploadFile(file()));
       let publishing!: Promise<string[]>;
-      act(() => { publishing = result.current.publishPendingAttachments(); });
+      await act(async () => { publishing = result.current.publishPendingAttachments(); void publishing.catch(() => undefined); await Promise.resolve(); });
       expect(result.current.transfer).toEqual({ phase: "uploading", name: "hello.txt", progress: 0 });
 
       await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
-      await act(async () => { await publishing; });
+      await act(async () => { await expect(publishing).rejects.toBeDefined(); });
 
       expect(result.current.transfer).toEqual({ phase: "idle", error: "Upload stopped because the connection is no longer responding. Try again." });
       expect(result.current.pendingAttachments).toEqual([expect.objectContaining({ name: "hello.txt" })]);
@@ -117,9 +158,10 @@ describe("useAttachments", () => {
     await act(async () => result.current.uploadFile(file()));
     const draftId = result.current.pendingAttachments[0].id;
     let publishing!: Promise<string[]>;
-    act(() => { publishing = result.current.publishPendingAttachments(); });
+    await act(async () => { publishing = result.current.publishPendingAttachments(); void publishing.catch(() => undefined); await Promise.resolve(); });
+    expect(result.current.pendingAttachments[0]).toMatchObject({ status: "uploading", progress: 0, canCancel: true });
     act(() => result.current.removePendingAttachment(draftId));
-    await act(async () => { await publishing; });
+    await act(async () => { await expect(publishing).rejects.toMatchObject({ code: "attachment" }); });
 
     expect(result.current.transfer).toEqual({ phase: "idle" });
     expect(result.current.pendingAttachments).toEqual([]);
@@ -175,7 +217,7 @@ describe("useAttachments", () => {
     await act(async () => result.current.advancedPicker?.onLocalDriveUpload?.(file(), "gdrive-2"));
     expect(live.files.upload).not.toHaveBeenCalled();
     expect(upload).not.toHaveBeenCalled();
-    await act(async () => { await result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toBeDefined(); });
     expect(live.files.upload).toHaveBeenCalled();
     expect(upload).toHaveBeenCalledWith(expect.objectContaining({ connectionId: "gdrive-2" }));
     expect(remove).toHaveBeenCalledWith({ connectionId: "gdrive-2", fileId: "uploaded" });
@@ -195,7 +237,7 @@ describe("useAttachments", () => {
     };
     const { result } = renderHook(() => useAttachments(liveFixture({ driveManagement }).live, { showingDm: false, channelId: "general", roomName: "general" }));
     await act(async () => result.current.shareToGoogleDrive(file()));
-    await act(async () => { await result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toBeDefined(); });
     expect(result.current.transfer.recovery).toEqual({ fileId: "orphan", cleanupFailed: true });
   });
 
@@ -213,7 +255,7 @@ describe("useAttachments", () => {
     const { result } = renderHook(() => useAttachments(live, { showingDm: false, channelId: "general", roomName: "general" }));
 
     await act(async () => result.current.shareToGoogleDrive(file()));
-    await act(async () => { await result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toBeDefined(); });
 
     expect(result.current.transfer.error).toBe("No eligible Google Drive account is connected.");
     expect(result.current.consumePendingAttachmentIds()).toEqual([]);
@@ -233,13 +275,13 @@ describe("useAttachments", () => {
     const { result } = renderHook(() => useAttachments(live, { showingDm: false, channelId: "general", roomName: "general" }));
 
     await act(async () => result.current.shareToGoogleDrive(file()));
-    await act(async () => { await result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toBeDefined(); });
     expect(result.current.transfer.error).toBe("No eligible Google Drive account is connected.");
 
     const capabilityFailure = { ...missingProvider, listConnections: vi.fn(async () => { throw new Error("Matterhorn app did not declare optional capability"); }) };
     const second = renderHook(() => useAttachments(liveFixture({ driveManagement: capabilityFailure }).live, { showingDm: false, channelId: "general", roomName: "general" }));
     await act(async () => second.result.current.shareToGoogleDrive(file()));
-    await act(async () => { await second.result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(second.result.current.publishPendingAttachments()).rejects.toThrow("optional capability"); });
     expect(second.result.current.transfer.error).toContain("optional capability");
   });
 
@@ -288,7 +330,7 @@ describe("useAttachments", () => {
     const { result } = renderHook(() => useAttachments(liveFixture({ driveManagement }).live, { showingDm: false, channelId: "general", roomName: "general" }));
 
     await act(async () => result.current.advancedPicker?.onLocalDriveUpload?.(file(), "missing-account"));
-    await act(async () => { await result.current.publishPendingAttachments(); });
+    await act(async () => { await expect(result.current.publishPendingAttachments()).rejects.toBeDefined(); });
     expect(result.current.transfer.error).toBe("No eligible Google Drive account is connected.");
     expect(driveManagement.request).not.toHaveBeenCalled();
   });

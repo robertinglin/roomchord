@@ -52,8 +52,22 @@ describe("chat read cursors", () => {
     pendingDispatches.forEach((resolve) => resolve());
     await Promise.all([first, otherScope]);
     const retry = markReadTag(dispatcher, "channel", "general", cursor);
-    expect(dispatch).toHaveBeenCalledTimes(3);
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(retry).toBeUndefined();
     pendingDispatches.at(-1)?.();
     await retry;
   });
+});
+
+
+it("keeps read cursors monotonic across scrolling, concurrent requests and restored tags", async () => {
+  let finish!: () => void;
+  const dispatch = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  const live = { dispatch, state: { messages: { latest: { id: "latest", createdAt: 30 } } } };
+  const current = markReadTag(live, "channel", "general", { createdAt: 20, operationId: "new" });
+  expect(markReadTag(live, "channel", "general", { createdAt: 10, operationId: "old" })).toBeUndefined();
+  finish(); await current;
+  expect(markReadTag(live, "channel", "general", { createdAt: 15, operationId: "between" })).toBeUndefined();
+  expect(markReadTag(live, "channel", "other", { createdAt: 25, operationId: "older-than-restored" }, { messageId: "latest" })).toBeUndefined();
+  expect(dispatch).toHaveBeenCalledTimes(1);
 });

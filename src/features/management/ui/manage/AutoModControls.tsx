@@ -10,6 +10,7 @@ import * as stylex from "@stylexjs/stylex";
 
 type Props = {
   canModerate: boolean;
+  heldMessages?: Array<{ id: string; memberId: string; scopeId?: string; body: string; createdAt: number; revision: number }>;
   onActive?: () => Promise<AutoModPolicy | undefined>;
   onPublish?: (input: AutoModPolicy & { reason?: string }) => Promise<void>;
   onOverride?: (input: AutoModOverrideInput) => Promise<void>;
@@ -26,7 +27,7 @@ function policyRuleFromForm(id: string, action: AutoModRule["action"], match: No
   return rule;
 }
 
-export function AutoModControls({ canModerate, onActive, onPublish, onOverride, onRedact, onQuarantine, onEvaluate }: Props) {
+export function AutoModControls({ canModerate, heldMessages = [], onActive, onPublish, onOverride, onRedact, onQuarantine, onEvaluate }: Props) {
   const [policy, setPolicy] = useState<AutoModPolicy>();
   const [ruleId, setRuleId] = useState("mosh-rule");
   const [ruleAction, setRuleAction] = useState<AutoModRule["action"]>("block");
@@ -34,6 +35,9 @@ export function AutoModControls({ canModerate, onActive, onPublish, onOverride, 
   const [ruleTerms, setRuleTerms] = useState("");
   const [ruleScope, setRuleScope] = useState("");
   const [ruleDuration, setRuleDuration] = useState("");
+  const [threshold, setThreshold] = useState("5");
+  const [windowSeconds, setWindowSeconds] = useState("10");
+  const [exemptRoles, setExemptRoles] = useState("");
   const [policyVersion, setPolicyVersion] = useState("1");
   const [policyEnabled, setPolicyEnabled] = useState(true);
   const [messageId, setMessageId] = useState("");
@@ -63,6 +67,9 @@ export function AutoModControls({ canModerate, onActive, onPublish, onOverride, 
           setRuleTerms(first.terms.join("\n"));
           setRuleScope(first.scopeId || "");
           setRuleDuration(first.durationMs ? String(first.durationMs / 1000) : "");
+          setThreshold(String(first.threshold || 5));
+          setWindowSeconds(String((first.windowMs || 10000) / 1000));
+          setExemptRoles((first.exemptRoleIds || []).join(", "));
         }
       }
     } catch (value) {
@@ -99,16 +106,22 @@ export function AutoModControls({ canModerate, onActive, onPublish, onOverride, 
     <section {...stylex.props(panel.panel)} aria-label="Automated moderation">
       <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Automated moderation</h3></header>
       <div {...stylex.props(panel.body)}>
-        <p {...stylex.props(notice.info)}>Start in monitor mode with a narrow rule. Policy changes affect every matching message in this room.</p>
+        <p {...stylex.props(notice.info)}>Use the message check to test a rule before publishing it. Content rules cover room messages and threads. Direct messages use rate controls while their content stays private to the participants.</p>
+        {heldMessages.length ? <section aria-label="Messages awaiting review"><h4 role="status">{heldMessages.length} message{heldMessages.length === 1 ? "" : "s"} awaiting review</h4>{heldMessages.map(item => <article key={item.id}>
+          <p>{item.memberId}{item.scopeId ? ` · ${item.scopeId}` : ""} · {new Date(item.createdAt).toLocaleString()}</p><blockquote>{item.body || "Message content unavailable"}</blockquote>
+          <button type="button" onClick={() => { setMessageId(item.id); setOverrideScope(item.scopeId || ""); setOverrideRevision(String(item.revision)); setOverridePolicyVersion(String(policy?.version || 1)); }}>Review message</button>
+        </article>)}</section> : null}
         {policy ? <div aria-label="Active AutoMod policy"><p {...stylex.props(misc.hint)}>Version {policy.version} · {policy.enabled ? "Enabled" : "Disabled"} · {policy.rules.length} rule{policy.rules.length === 1 ? "" : "s"}</p>{policy.rules.map((rule) => <p key={rule.id} {...stylex.props(misc.hint)}>{rule.action} when {rule.match || "contains"}: {rule.terms.join(", ")}</p>)}</div> : <p {...stylex.props(misc.hint)}>No AutoMod policy is active.</p>}
-        {onPublish ? <form onSubmit={(event) => { event.preventDefault(); const rule = policyRuleFromForm(ruleId, ruleAction, ruleMatch, ruleTerms, ruleScope, ruleDuration); if (!rule.terms.length) { setError("Add at least one term to publish this rule."); return; } void run(async () => { const rules = (policy?.rules || []).filter((value) => value.id !== rule.id); await onPublish({ version: Math.max(1, Number(policyVersion || 0)), enabled: policyEnabled, rules: [...rules, rule] }); await refresh(); }, "AutoMod policy published."); }}>
+        {onPublish ? <form onSubmit={(event) => { event.preventDefault(); const rule = policyRuleFromForm(ruleId, ruleAction, ruleMatch, ruleTerms, ruleScope, ruleDuration); if (["contains", "exact"].includes(rule.match || "contains") && !rule.terms.length) { setError("Add at least one term to publish this rule."); return; } rule.threshold = Number(threshold); rule.windowMs = Number(windowSeconds) * 1000; rule.exemptRoleIds = exemptRoles.split(",").map(value => value.trim()).filter(Boolean); void run(async () => { const rules = (policy?.rules || []).filter((value) => value.id !== rule.id); await onPublish({ version: Math.max(1, Number(policyVersion || 0)), enabled: policyEnabled, rules: [...rules, rule] }); await refresh(); }, "AutoMod policy published."); }}>
           <h4 {...stylex.props(section.heading)}>Policy</h4>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Version</span><input {...stylex.props(field.input)} inputMode="numeric" value={policyVersion} onChange={(event) => setPolicyVersion(event.target.value)} /></label>
           <label {...stylex.props(layout.checkbox)}><input type="checkbox" checked={policyEnabled} onChange={(event) => setPolicyEnabled(event.target.checked)} /> Enable automated moderation</label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Rule name</span><input {...stylex.props(field.input)} value={ruleId} onChange={(event) => setRuleId(event.target.value)} /></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Action</span><select {...stylex.props(field.input)} value={ruleAction} onChange={(event) => setRuleAction(event.target.value as AutoModRule["action"])}><option value="block">Block</option><option value="redact">Redact</option><option value="quarantine">Quarantine</option></select></label>
-          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Match</span><select {...stylex.props(field.input)} value={ruleMatch} onChange={(event) => setRuleMatch(event.target.value as NonNullable<AutoModRule["match"]>)}><option value="contains">Contains</option><option value="exact">Exactly matches</option></select></label>
+          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Match</span><select {...stylex.props(field.input)} value={ruleMatch} onChange={(event) => setRuleMatch(event.target.value as NonNullable<AutoModRule["match"]>)}><option value="contains">Contains</option><option value="exact">Exactly matches</option><option value="mention-count">Mention count</option><option value="links">Links or blocked domains</option><option value="message-rate">Message rate</option><option value="duplicate">Repeated messages</option></select></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Terms (one per line)</span><textarea {...stylex.props(field.input)} rows={3} value={ruleTerms} onChange={(event) => setRuleTerms(event.target.value)} /></label>
+          {["mention-count", "message-rate", "duplicate"].includes(ruleMatch) ? <><label>Trigger count <input type="number" min={1} max={1000} value={threshold} onChange={event => setThreshold(event.target.value)} /></label><label>Window (seconds) <input type="number" min={1} max={3600} value={windowSeconds} onChange={event => setWindowSeconds(event.target.value)} /></label></> : null}
+          <label>Exempt role IDs (comma separated) <input value={exemptRoles} onChange={event => setExemptRoles(event.target.value)} /></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Channel scope (optional)</span><input {...stylex.props(field.input)} value={ruleScope} onChange={(event) => setRuleScope(event.target.value)} /></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Quarantine duration (seconds, optional)</span><input {...stylex.props(field.input)} inputMode="numeric" value={ruleDuration} onChange={(event) => setRuleDuration(event.target.value)} /></label>
           <button type="submit" {...stylex.props(button.btn, button.secondary)}>Publish AutoMod policy</button>

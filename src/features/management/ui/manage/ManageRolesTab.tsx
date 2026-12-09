@@ -43,22 +43,32 @@ export function ManageRolesTab({
   const [roleDescription, setRoleDescription] = useState("");
   const [roleColor, setRoleColor] = useState("#38bdf8");
   const [roleRules, setRoleRules] = useState<RoleRule[]>([]);
+  const [rolePosition, setRolePosition] = useState(0);
+  const [roleManagers, setRoleManagers] = useState<string[]>([]);
   const [editingRoleId, setEditingRoleId] = useState<string | undefined>();
   const [editRoleName, setEditRoleName] = useState("");
   const [editRoleDescription, setEditRoleDescription] = useState("");
   const [editRoleColor, setEditRoleColor] = useState("");
   const [editRoleRules, setEditRoleRules] = useState<RoleRule[]>([]);
+  const [editRolePosition, setEditRolePosition] = useState(0);
+  const [editRoleManagers, setEditRoleManagers] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const editingRole = editingRoleId ? roles.find((role) => role.id === editingRoleId) : undefined;
 
-  function createRole(event: React.FormEvent<HTMLFormElement>) {
+  async function createRole(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanName = roleName.trim();
     if (!cleanName) return;
-    onCreateRole({ roleId: roleIdForNewRole(cleanName, roles), name: cleanName, description: roleDescription.trim() || undefined, color: roleColor.trim() || undefined, rules: cloneRoleRules(roleRules) });
+    setBusy(true); setError("");
+    try {
+    await onCreateRole({ roleId: roleIdForNewRole(cleanName, roles), name: cleanName, description: roleDescription.trim() || undefined, color: roleColor.trim() || undefined, position: rolePosition, assignmentManagerRoleIds: roleManagers, rules: cloneRoleRules(roleRules) });
     setRoleName("");
     setRoleDescription("");
     setRoleColor("#38bdf8");
     setRoleRules([]);
+    setRoleManagers([]);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The role could not be created."); } finally { setBusy(false); }
   }
 
   function openRoleEditor(role: RoleDefinition) {
@@ -67,17 +77,31 @@ export function ManageRolesTab({
     setEditRoleDescription(role.description || "");
     setEditRoleColor(role.color || "");
     setEditRoleRules(roleScopeRules(roleRecord(role, managementRoles)));
+    const managed = roleRecord(role, managementRoles) as ManagementRole & { assignmentManagerRoleIds?: string[] };
+    setEditRolePosition(managed.position || 0);
+    setEditRoleManagers(managed.assignmentManagerRoleIds || []);
   }
 
-  function saveRole(event: React.FormEvent<HTMLFormElement>) {
+  async function saveRole(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingRoleId || !editRoleName.trim()) return;
-    onUpdateRole(editingRoleId, { name: editRoleName.trim(), description: editRoleDescription.trim(), color: editRoleColor.trim(), rules: cloneRoleRules(editRoleRules) });
+    setBusy(true); setError("");
+    try {
+    await onUpdateRole(editingRoleId, { name: editRoleName.trim(), description: editRoleDescription.trim(), color: editRoleColor.trim(), position: editRolePosition, assignmentManagerRoleIds: editRoleManagers, rules: cloneRoleRules(editRoleRules) });
     setEditingRoleId(undefined);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The role could not be saved."); } finally { setBusy(false); }
+  }
+
+  function orderingFields(position: number, changePosition: (value: number) => void, managers: string[], changeManagers: (value: string[]) => void, roleId?: string) {
+    const eligible = roles.filter(role => !role.systemRole && role.id !== roleId && Number(roleRecord(role, managementRoles).position || 0) > position);
+    return <><label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Role order</span><input aria-label={roleId ? "Manage role order" : "Role order"} type="number" min={0} max={1000000} value={position} onChange={event => changePosition(Number(event.target.value))} {...stylex.props(field.input)} /></label>
+      <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Roles that may assign this role</span><select aria-label={roleId ? "Manage assignment delegates" : "Assignment delegates"} multiple value={managers} onChange={event => changeManagers([...event.currentTarget.selectedOptions].map(option => option.value))} {...stylex.props(field.select)}>{eligible.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}</select></label>
+      <p {...stylex.props(misc.hint)}>Only members with a selected higher role can assign this role to lower members. Delegates cannot edit permissions, assign manager roles, or change room roles. Clear the selection to revoke delegation.</p></>;
   }
 
   return (
     <div {...stylex.props(layout.section)}>
+      {error ? <p role="alert" {...stylex.props(misc.hint)}>{error}</p> : null}
       {canManageRoles ? (
         <form {...stylex.props(panel.panel)} onSubmit={createRole}>
           <header {...stylex.props(panel.head)}>
@@ -105,9 +129,10 @@ export function ManageRolesTab({
                 <input aria-label="Role color" value={roleColor} onChange={(event) => setRoleColor(event.target.value)} placeholder="#38bdf8" {...stylex.props(field.input, field.colorHex)} />
               </span>
             </label>
+            {orderingFields(rolePosition, setRolePosition, roleManagers, setRoleManagers)}
             {permissionActions.length && permissionScopes.length ? <RolePermissionEditor actions={permissionActions} scopes={permissionScopes} value={roleRules} onChange={setRoleRules} /> : null}
             <div {...stylex.props(button.actions, button.actionsEnd)}>
-              <button type="submit" disabled={!roleName.trim()} {...stylex.props(button.btn, button.primary)}>
+              <button type="submit" disabled={busy || !roleName.trim()} {...stylex.props(button.btn, button.primary)}>
                 <Glyph size={15}><><path d="M12 5v14M5 12h14" /></></Glyph>
                 Create role
               </button>
@@ -165,9 +190,10 @@ export function ManageRolesTab({
               <span {...stylex.props(field.label)}>Colour</span>
               <input aria-label="Manage role color" value={editRoleColor} onChange={(event) => setEditRoleColor(event.target.value)} {...stylex.props(field.input)} />
             </label>
+            {orderingFields(editRolePosition, setEditRolePosition, editRoleManagers, setEditRoleManagers, editingRoleId)}
             {permissionActions.length && permissionScopes.length ? <RolePermissionEditor actions={permissionActions} scopes={permissionScopes} value={editRoleRules} onChange={setEditRoleRules} /> : null}
             <div {...stylex.props(button.actions)}>
-              <button type="submit" disabled={!editRoleName.trim()} {...stylex.props(button.btn, button.primary)}>Save role</button>
+              <button type="submit" disabled={busy || !editRoleName.trim()} {...stylex.props(button.btn, button.primary)}>Save role</button>
               <button type="button" onClick={() => setEditingRoleId(undefined)} {...stylex.props(button.btn, button.ghost)}>Cancel</button>
             </div>
             {!editingRole.systemRole ? (

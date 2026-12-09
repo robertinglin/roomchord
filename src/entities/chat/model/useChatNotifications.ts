@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { ChatActionHandlers } from "@entities/chat/model/chatActions";
 import type { ChatUiActions } from "@entities/chat/model/chatUiStore";
-import { currentHash } from "@entities/chat/model/chatViewModel";
-import { notificationHref, NotificationTarget, notificationTargetFromHash } from "@entities/chat/model/messageLinks";
+import { currentHash, linkedMessageLocation } from "@entities/chat/model/chatViewModel";
+import { consumeNotificationTarget, messageIdFromHash, notificationHref, notificationTargetFromHash } from "@entities/chat/model/messageLinks";
 import type { Room } from "@mtngg/sdk/client";
 import type { Mosh} from "../../../../types";
 
@@ -49,7 +49,7 @@ function linkResult(url: string | undefined) {
 export function useChatNotifications(input: ChatNotificationsInput) {
   const { actions, live, ui } = input;
   const notifications = live.notifications;
-  const lastTargetRef = useRef<NotificationTarget | undefined>(undefined);
+  const routing = useRef<string | undefined>(undefined);
 
   // resolveLink runs on the sender when the push payload is built. We translate
   // the intent's scope into a room deep link the recipient's app understands.
@@ -58,18 +58,21 @@ export function useChatNotifications(input: ChatNotificationsInput) {
     const channelLink = {
       resolveLink: (intent: unknown) => {
         const channelId = notificationLinkParam(intent, "channelId");
-        return linkResult(channelId ? notificationHref({ channelId }) : undefined);
+        return linkResult(channelId ? notificationHref({ channelId, threadId: notificationLinkParam(intent, "threadId"), messageId: notificationLinkParam(intent, "messageId") }) : undefined);
       }
     };
     const directLink = {
       resolveLink: (intent: unknown) => {
         const memberId = notificationLinkParam(intent, "memberId");
-        return linkResult(memberId ? notificationHref({ dmMemberId: memberId }) : undefined);
+        const directThreadId = notificationLinkParam(intent, "directThreadId");
+        const messageId = notificationLinkParam(intent, "messageId");
+        return linkResult(directThreadId ? notificationHref({ directThreadId, messageId }) : memberId ? notificationHref({ dmMemberId: memberId, messageId }) : undefined);
       }
     };
     const unsubscribes = [
       notifications.subscribe("messageMention", channelLink),
       notifications.subscribe("replyMention", channelLink),
+      notifications.subscribe("threadMessage", channelLink),
       notifications.subscribe("directMessage", directLink),
       notifications.subscribe("directMessageReply", directLink),
       notifications.subscribe("directMessageForward", directLink)
@@ -81,19 +84,30 @@ export function useChatNotifications(input: ChatNotificationsInput) {
   // When a notification deep link is opened (service worker navigates the client
   // to the URL above), route to the referenced channel or DM thread.
   useEffect(() => {
-    function routeToTarget(hash = currentHash()) {
+    async function routeToTarget(hash = currentHash()) {
       const target = notificationTargetFromHash(hash);
-      if (!target) return;
-      if (JSON.stringify(target) === JSON.stringify(lastTargetRef.current)) return;
-      lastTargetRef.current = target;
-      if ("channelId" in target) ui.selectChannel(target.channelId);
-      else actions.openDirectThreadForMember(target.dmMemberId);
-      window.location.hash = window.location.hash.split('?')[0]; // Clear the hash so that the same notification can be clicked again to route
+      if (!target || target.messageId) return; // Scoped message links recover through useChatSyncEffects.
+      if (routing.current === hash) return;
+      routing.current = hash;
+      try {
+        if ("channelId" in target) {
+          if (!live.state.channels.some((channel) => channel.id === target.channelId && !channel.archivedAt)) return;
+          ui.selectChannel(target.channelId);
+          if (target.threadId && Object.values(live.state.commentThreads || {}).some((thread) => thread.id === target.threadId && thread.scopeId === target.channelId)) ui.setPendingCommentThreadId(target.threadId);
+        } else if ("directThreadId" in target) {
+          if (!Object.values(live.state.directThreads || {}).some((thread) => thread.id === target.directThreadId && thread.userIds.includes(live.actor.memberId))) return;
+          ui.showDirectThread(target.directThreadId); ui.selectDirectThread(target.directThreadId);
+        } else await actions.openDirectThreadForMember(target.dmMemberId);
+        const location = linkedMessageLocation(live.state, hash, messageIdFromHash);
+        if (location) ui.openLinkedMessage(location, hash);
+        else if (target.messageId) ui.setPendingScrollMessageId(target.messageId);
+        consumeNotificationTarget();
+      } finally { routing.current = undefined; }
     }
 
-    routeToTarget();
-    const onHashChange = () => routeToTarget();
+    void routeToTarget().catch(() => undefined);
+    const onHashChange = () => { void routeToTarget().catch(() => undefined); };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, [actions, ui]);
+  }, [actions, live, ui]);
 }

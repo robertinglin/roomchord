@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { Message } from "@entities/chat/model/types";
 import { InlineEmojiPicker } from "@features/messages/ui/InlineEmojiPicker";
 import { authorName, previewText } from "@features/messages/model/messageDisplay";
-import { mentionToken } from "@entities/chat/model/mentions";
+import { mentionToken, roleMentionToken } from "@entities/chat/model/mentions";
 import type { PendingComposerText } from "@entities/chat/model/chatUiStore";
 import { Button, ExternalLinkGlyph, SendGlyph, SmileGlyph } from "@shared/ui/design";
 import { tokens } from "../../../shared/ui/theme.stylex";
@@ -12,6 +12,10 @@ import type { AttachmentTransferState, PendingAttachmentPreview } from "@shared/
 import type { AttachmentPickerConfig } from "@shared/model/attachmentPicker";
 import type { ForumTag } from "@entities/community/model/forum";
 import { BotBadge } from "@shared/ui/BotBadge";
+import { discardRecoverableMessage, isTerminalSendRejection } from "@entities/chat/model/recoverableSend";
+import { messageOperationId, readPrivateDraft, writePrivateDraft, type MessageSendOptions } from "@shared/lib/draftStorage";
+
+type SavedComposerDraft = { body: string; tagIds: string[]; replyToId?: string; notifyReply: boolean; pending?: MessageSendOptions & { body: string; tagIds: string[] } };
 
 const ZWSP = "\u200B"; // zero-width space used as a caret anchor around pills
 const MENTION_QUERY_RE = /(?:^|[\s\u200B])@([^\n@]*)$/u;
@@ -237,7 +241,14 @@ export function MessageComposer({
   transfer,
   forumTags = [],
   forumTagIds = [],
-  onForumTagIdsChange
+  onForumTagIdsChange,
+  draftKey,
+  draftOwner,
+  onRestoreDraft,
+  onTypingChange,
+  onOpenCommands,
+  mentionRoles = {},
+  channelNamesById = {}
 }: {
   disabled?: boolean;
   focusKey?: number;
@@ -253,13 +264,20 @@ export function MessageComposer({
   attachmentUnavailableReason?: string;
   canSendWithoutText?: boolean;
   pendingText?: PendingComposerText;
-  onSend: (body: string, forumTagIds?: string[]) => void;
+  onSend: (body: string, forumTagIds?: string[], options?: MessageSendOptions) => void | Promise<unknown>;
   replyTo?: Message;
   title: string;
   transfer?: AttachmentTransferState;
   forumTags?: ForumTag[];
   forumTagIds?: string[];
   onForumTagIdsChange?: (tagIds: string[]) => void;
+  draftKey?: string;
+  draftOwner?: string;
+  onRestoreDraft?: (draft: { replyToId?: string; tagIds: string[] }) => void;
+  onTypingChange?: (typing: boolean) => void;
+  onOpenCommands?: () => void;
+  mentionRoles?: Record<string, string>;
+  channelNamesById?: Record<string, string>;
 }) {
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [hasContent, setHasContent] = useState(false);
@@ -268,6 +286,56 @@ export function MessageComposer({
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
   const editorRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [storageError, setStorageError] = useState("");
+  const [draftReady, setDraftReady] = useState(!draftKey);
+  const [notifyReply, setNotifyReply] = useState(true);
+  const [restoredReplyToId, setRestoredReplyToId] = useState<string>();
+  const pendingRef = useRef<SavedComposerDraft["pending"]>(undefined);
+  const sendingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const draftRef = useRef<SavedComposerDraft>({ body: "", tagIds: [], notifyReply: true });
+  const editorDisabled = disabled || sending || !draftReady || Boolean(pendingRef.current);
+
+  async function saveDraft(value: SavedComposerDraft | undefined) {
+    if (!draftKey || !draftOwner) return;
+    try {
+      await writePrivateDraft(draftOwner, draftKey, value);
+      if (mountedRef.current) setStorageError("");
+    } catch (error) {
+      if (mountedRef.current) setStorageError(error instanceof Error ? error.message : "Could not save the draft on this device.");
+    }
+  }
+
+  useEffect(() => {
+    mountedRef.current = true;
+    let cancelled = false;
+    if (draftKey && draftOwner) {
+      void readPrivateDraft<SavedComposerDraft>(draftOwner, draftKey).then((saved) => {
+        if (cancelled || !saved) return;
+        draftRef.current = saved;
+        pendingRef.current = saved.pending;
+        if (editorRef.current) editorRef.current.textContent = saved.body;
+        setHasContent(Boolean(saved.body.trim()));
+        setContentLength(saved.body.length);
+        setNotifyReply(saved.notifyReply !== false);
+        setRestoredReplyToId(saved.replyToId);
+        onRestoreDraft?.(saved);
+        if (saved.pending) setSendError("Delivery was not confirmed. Retry sends the same message without creating a second operation.");
+      }).catch((error: unknown) => {
+        if (!cancelled) setStorageError(error instanceof Error ? error.message : "Could not restore the draft.");
+      }).finally(() => { if (!cancelled) setDraftReady(true); });
+    } else setDraftReady(true);
+    return () => { cancelled = true; mountedRef.current = false; onTypingChange?.(false); };
+  }, [draftKey, draftOwner]);
+
+  useEffect(() => {
+    if (!draftReady || pendingRef.current) return;
+    const next = { ...draftRef.current, tagIds: forumTagIds, replyToId: replyTo?.id || restoredReplyToId, notifyReply };
+    draftRef.current = next;
+    if (next.body || next.replyToId || next.tagIds.length) void saveDraft(next);
+  }, [draftReady, forumTagIds, replyTo?.id, restoredReplyToId, notifyReply]);
 
   const mentionOptions = mentionQuery === null ? [] : mentionCandidates(memberNamesById, mentionQuery);
   const mentionMenuOpen = mentionOptions.length > 0;
@@ -330,18 +398,23 @@ export function MessageComposer({
     }
     setHasContent(hasMentions || text.trim().length > 0);
     setContentLength(Array.from(editor.childNodes).map(serialize).join("").trim().length);
+    draftRef.current = { ...draftRef.current, body: Array.from(editor.childNodes).map(serialize).join("") };
+    void saveDraft(draftRef.current);
+    onTypingChange?.(hasMentions || text.trim().length > 0);
     const hit = queryAtCaret(editor);
     setMentionQuery(hit ? hit.query : null);
   }
 
   /** execCommand keeps the browser's native undo stack intact, which manual DOM edits would destroy. */
   function insertText(text: string) {
+    if (editorDisabled) return;
     editorRef.current?.focus();
     document.execCommand("insertText", false, text);
     refreshContentState();
   }
 
   function insertLink() {
+    if (editorDisabled) return;
     const editor = editorRef.current;
     if (!editor) return;
     editor.focus();
@@ -354,6 +427,7 @@ export function MessageComposer({
   }
 
   function insertMention(member: MentionCandidate) {
+    if (editorDisabled) return;
     const editor = editorRef.current;
     if (!editor) return;
     editor.focus();
@@ -374,17 +448,45 @@ export function MessageComposer({
     refreshContentState();
   }
 
-  function submitMessage() {
+  async function submitMessage() {
     const editor = editorRef.current;
-    if (!editor || disabled) return;
-    const body = Array.from(editor.childNodes).map(serialize).join("").trim();
+    if (!editor || disabled || sendingRef.current || !draftReady) return;
+    const body = pendingRef.current?.body ?? Array.from(editor.childNodes).map(serialize).join("").trim();
     if (!body && !canSendEmpty) return;
-    if (forumTagIds.length) onSend(body, forumTagIds);
-    else onSend(body);
-    editor.innerHTML = "";
-    setHasContent(false);
-    setContentLength(0);
-    setMentionQuery(null);
+    if (body.length > 4000) { setSendError("Messages can contain at most 4,000 characters."); return; }
+    const pending = pendingRef.current || { body, tagIds: [...forumTagIds], clientOperationId: messageOperationId(), replyToId: replyTo?.id || restoredReplyToId, notifyReply };
+    pendingRef.current = pending;
+    sendingRef.current = true;
+    setSending(true);
+    setSendError("");
+    onTypingChange?.(false);
+    draftRef.current = { body, tagIds: pending.tagIds, replyToId: pending.replyToId, notifyReply: pending.notifyReply !== false, pending };
+    await saveDraft(draftRef.current);
+    try {
+      await onSend(body, pending.tagIds.length ? pending.tagIds : undefined, pending);
+      pendingRef.current = undefined;
+      draftRef.current = { body: "", tagIds: [], notifyReply: true };
+      await saveDraft(undefined);
+      if (mountedRef.current) {
+        setRestoredReplyToId(undefined);
+        editor.textContent = "";
+        setHasContent(false);
+        setContentLength(0);
+        setMentionQuery(null);
+      }
+    } catch (error) {
+      if (mountedRef.current) setSendError(error instanceof Error ? error.message : "Delivery was not confirmed. Retry this message.");
+      if (isTerminalSendRejection(error)) {
+        // This exact operation will never be retried: drop its outbox record as well as the pending marker.
+        pendingRef.current = undefined;
+        draftRef.current = { ...draftRef.current, pending: undefined };
+        await saveDraft(draftRef.current);
+        if (draftOwner && pending.clientOperationId) await discardRecoverableMessage(draftOwner, pending.clientOperationId);
+      }
+    } finally {
+      sendingRef.current = false;
+      if (mountedRef.current) setSending(false);
+    }
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -426,19 +528,27 @@ export function MessageComposer({
 
   function onPaste(event: React.ClipboardEvent<HTMLDivElement>) {
     event.preventDefault();
+    if (editorDisabled) return;
+    for (const file of Array.from(event.clipboardData.files || [])) onUploadFile?.(file);
     document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
     refreshContentState();
   }
 
   return (
-    <footer ref={footerRef} {...stylex.props(styles.wrap)} className={`composer ${stylex.props(styles.wrap).className}`}>
-      {replyTo ? (
+    <footer ref={footerRef} {...stylex.props(styles.wrap)} className={`composer ${stylex.props(styles.wrap).className}`}
+      onDragOver={(event) => { if (onUploadFile && !editorDisabled && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+      onDrop={(event) => { if (!onUploadFile || editorDisabled) return; event.preventDefault(); for (const file of Array.from(event.dataTransfer.files)) onUploadFile(file); }}>
+      {storageError ? <small role="status">{storageError}</small> : null}
+      {sendError ? <div role="alert">{sendError}{pendingRef.current ? <><button type="button" disabled={sending || disabled} onClick={() => { void submitMessage(); }}>Retry send</button><button type="button" disabled={sending} onClick={() => { pendingRef.current = undefined; draftRef.current = { ...draftRef.current, pending: undefined }; void saveDraft(draftRef.current); setSendError("The retry was cancelled. A message whose delivery was uncertain may still arrive."); }}>Cancel retry</button></> : null}</div> : null}
+      {sending ? <small role="status">Sending… Your draft stays here until delivery is confirmed.</small> : null}
+      {replyTo || restoredReplyToId ? (
         <div {...stylex.props(styles.reply)}>
           <span {...stylex.props(styles.replyCopy)}>
-            <strong {...stylex.props(styles.replyTitle)}>Replying to {authorName(replyTo, memberNamesById)}</strong>
-            <small {...stylex.props(styles.replyText)}>{previewText(replyTo.body)}</small>
+            <strong {...stylex.props(styles.replyTitle)}>{replyTo ? `Replying to ${authorName(replyTo, memberNamesById)}` : "Replying to an earlier message"}</strong>
+            <small {...stylex.props(styles.replyText)}>{replyTo ? previewText(replyTo.body) : "The original message has not loaded. Its reply reference is preserved."}</small>
+            <label><input type="checkbox" checked={notifyReply} disabled={editorDisabled} onChange={(event) => setNotifyReply(event.currentTarget.checked)} />Notify the author</label>
           </span>
-          <Button variant="etched" tone="muted" onClick={onCancelReply}>Cancel</Button>
+          <Button variant="etched" tone="muted" disabled={editorDisabled} onClick={() => { setRestoredReplyToId(undefined); draftRef.current = { ...draftRef.current, replyToId: undefined }; onCancelReply(); }}>Cancel</Button>
         </div>
       ) : null}
       <div {...stylex.props(styles.box)}>
@@ -446,12 +556,14 @@ export function MessageComposer({
           ref={editorRef}
           {...stylex.props(styles.input)}
           className={`composer-input ${stylex.props(styles.input).className}`}
-          contentEditable={!disabled}
+          contentEditable={!editorDisabled}
+          aria-busy={sending}
           role="textbox"
           aria-multiline="true"
           aria-label={`Message ${title}`}
           data-placeholder={`Message ${title}`}
           onInput={refreshContentState}
+          onBlur={() => onTypingChange?.(false)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
         />
@@ -459,8 +571,12 @@ export function MessageComposer({
           <div className="composer-attachments" role="group" aria-label="Attached files">
             {pendingAttachments.map((attachment) => (
               <span className="composer-attachment" key={attachment.id}>
-                <span><strong>{attachment.name}</strong><small>{attachment.destination === "relay" ? "Relay" : "Google Drive"} · {attachment.mimeType}</small></span>
-                <button type="button" aria-label={`Remove ${attachment.name}`} onClick={() => onRemovePendingAttachment?.(attachment.id)}>×</button>
+                <span><strong>{attachment.name}</strong><small>{attachment.destination === "relay" ? "Relay" : "Google Drive"} · {attachment.mimeType}</small>
+                  {attachment.status === "uploading" ? <small role="status">Uploading{attachment.destination === "relay" && attachment.progress !== undefined ? ` ${Math.round(attachment.progress * 100)}%` : "…"}</small> : null}
+                  {attachment.status === "uploaded" ? <small>Uploaded · ready to attach</small> : null}
+                  {attachment.error ? <small role="alert">{attachment.error}</small> : null}
+                </span>
+                <button type="button" disabled={editorDisabled && !attachment.canCancel} aria-label={attachment.canCancel ? `Cancel upload ${attachment.name}` : `Remove ${attachment.name}`} onClick={() => onRemovePendingAttachment?.(attachment.id)}>×</button>
               </span>
             ))}
           </div>
@@ -487,27 +603,32 @@ export function MessageComposer({
             <legend style={{ fontSize: 12, opacity: .7 }}>Tags</legend>
             {forumTags.map((tag) => {
               const selected = forumTagIds.includes(tag.id);
-              return <label key={tag.id} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><input type="checkbox" disabled={disabled} checked={selected} onChange={() => onForumTagIdsChange(selected ? forumTagIds.filter((id) => id !== tag.id) : [...forumTagIds, tag.id])} />{tag.name}</label>;
+              return <label key={tag.id} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><input type="checkbox" disabled={editorDisabled} checked={selected} onChange={() => onForumTagIdsChange(selected ? forumTagIds.filter((id) => id !== tag.id) : [...forumTagIds, tag.id])} />{tag.name}</label>;
             })}
           </fieldset>
         ) : null}
         <div {...stylex.props(styles.bottom)} className={`composer-bottom ${stylex.props(styles.bottom).className}`}>
           <span {...stylex.props(styles.left)}>
-            <Button aria-label="Insert link" title="Insert link" disabled={disabled} onClick={insertLink}>
+            {onOpenCommands ? <Button aria-label="Open app commands" title="App commands" onClick={onOpenCommands}>Apps</Button> : null}
+            {Object.keys(channelNamesById).length > 0 ? <label>Channel <select aria-label="Insert channel reference" value="" disabled={editorDisabled} onChange={(event) => { if (channelNamesById[event.target.value]) insertText(`#[${event.target.value}] `); }}><option value="">Choose channel</option>{Object.entries(channelNamesById).map(([id, name]) => <option key={id} value={id}>#{name}</option>)}</select></label> : null}
+            {mode === "channel" ? <label>Mention <select aria-label="Mention a role or group" value="" disabled={editorDisabled} onChange={(event) => { if (event.target.value) insertText(`${event.target.value.startsWith("role:") ? roleMentionToken(event.target.value.slice(5)) : event.target.value} `); }}>
+              <option value="">Choose audience</option><option value="@everyone">Everyone</option><option value="@here">Online members</option>{Object.entries(mentionRoles).map(([id, name]) => <option key={id} value={`role:${id}`}>{name}</option>)}
+            </select></label> : null}
+            <Button aria-label="Insert link" title="Insert link" disabled={editorDisabled} onClick={insertLink}>
               <ExternalLinkGlyph size={16} />
             </Button>
-            <Button aria-label="Add emoji" title="Add emoji" disabled={disabled} onClick={() => setComposerEmojiOpen((open) => !open)}>
+            <Button aria-label="Add emoji" title="Add emoji" disabled={editorDisabled} onClick={() => setComposerEmojiOpen((open) => !open)}>
               <SmileGlyph size={16} />
             </Button>
-            {(onUploadFile || attachmentUnavailableReason || advancedPicker) && transfer ? <AttachmentPicker advancedPicker={advancedPicker} disabled={disabled} onShareDrive={onShareDrive} onUpload={onUploadFile} transfer={transfer} unavailableReason={attachmentUnavailableReason} /> : null}
+            {(onUploadFile || attachmentUnavailableReason || advancedPicker) && transfer ? <AttachmentPicker advancedPicker={advancedPicker} disabled={editorDisabled} onShareDrive={onShareDrive} onUpload={onUploadFile} transfer={transfer} unavailableReason={attachmentUnavailableReason} /> : null}
           </span>
-          <span {...stylex.props(styles.length)} aria-live="polite">{contentLength} / 2000</span>
+          <span {...stylex.props(styles.length)} aria-live="polite">{contentLength} / 4000</span>
           <Button
             variant="solid"
             tone="accent"
             aria-label={mode === "dm" ? "Send DM" : "Send message"}
             title={mode === "dm" ? "Send DM" : "Send message"}
-            disabled={disabled || (!hasContent && !canSendEmpty)}
+            disabled={disabled || sending || !draftReady || contentLength > 4000 || (!hasContent && !canSendEmpty)}
             onClick={submitMessage}
           >
             <SendGlyph size={15} />

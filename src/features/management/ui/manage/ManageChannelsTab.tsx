@@ -46,7 +46,7 @@ export function ManageChannelsTab({
   onCreateCategory?: (input: { name: string; position?: number }) => void;
   onCreateChannel: (input: { name: string; topic?: string; group?: string; categoryId?: string; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
   onReorderCategory?: (id: string, position: number) => void;
-  onUpdateCategory?: (id: string, input: { name?: string; position?: number }) => void;
+  onUpdateCategory?: (id: string, input: { name?: string; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
   onUpdateChannel: (id: string, input: { name?: string; topic?: string | null; group?: string | null; categoryId?: string | null; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
 }) {
   const [channelName, setChannelName] = useState("");
@@ -67,6 +67,9 @@ export function ManageChannelsTab({
   const [categoryName, setCategoryName] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState<string | undefined>();
   const [editCategoryName, setEditCategoryName] = useState("");
+  const [categoryVisibility, setCategoryVisibility] = useState<ChannelVisibility>("public");
+  const [categoryRoleIds, setCategoryRoleIds] = useState("");
+  const [categoryMemberIds, setCategoryMemberIds] = useState("");
   const [modalMode, setModalMode] = useState<ChannelModalMode | undefined>();
   const editingChannel = editingChannelId ? channels.find((channel) => channel.id === editingChannelId) : undefined;
   const isCreating = modalMode === "create";
@@ -151,12 +154,15 @@ export function ManageChannelsTab({
   function openCategoryEditor(category: ChannelCategory) {
     setEditingCategoryId(category.id);
     setEditCategoryName(category.name);
+    setCategoryVisibility(category.visibility || "public");
+    setCategoryRoleIds((category.allowedRoleIds || []).join(", "));
+    setCategoryMemberIds((category.allowedMemberIds || []).join(", "));
   }
 
   function saveCategory(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingCategoryId || !editCategoryName.trim() || !onUpdateCategory) return;
-    onUpdateCategory(editingCategoryId, { name: editCategoryName.trim() });
+    onUpdateCategory(editingCategoryId, { name: editCategoryName.trim(), visibility: categoryVisibility, ...accessIds(categoryVisibility, categoryRoleIds, categoryMemberIds) });
     setEditingCategoryId(undefined);
   }
 
@@ -208,6 +214,8 @@ export function ManageChannelsTab({
           {editingCategoryId && onUpdateCategory ? (
             <form onSubmit={saveCategory} {...stylex.props(panel.body)}>
               <input aria-label="Manage category name" value={editCategoryName} onChange={(event) => setEditCategoryName(event.target.value)} {...stylex.props(field.input)} />
+              <label>Category visibility <select aria-label="Category visibility" value={categoryVisibility} onChange={event => setCategoryVisibility(event.target.value as ChannelVisibility)} {...stylex.props(field.select)}><option value="public">Public</option><option value="private">Private</option></select></label>
+              {categoryVisibility === "private" ? <><label>Allowed role IDs <input value={categoryRoleIds} onChange={event => setCategoryRoleIds(event.target.value)} {...stylex.props(field.input)} /></label><label>Allowed member IDs <input value={categoryMemberIds} onChange={event => setCategoryMemberIds(event.target.value)} {...stylex.props(field.input)} /></label></> : null}
               <button type="submit" disabled={!editCategoryName.trim()} {...stylex.props(button.btn, button.primary, button.sm)}>Save category</button>
               <button type="button" onClick={() => setEditingCategoryId(undefined)} {...stylex.props(button.btn, button.ghost, button.sm)}>Cancel</button>
             </form>

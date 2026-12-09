@@ -1,6 +1,7 @@
 import type { AttachmentScope } from "@features/attachments/model/types";
 
-export function attachmentScope(input: { showingDm: boolean; channelId?: string; threadId?: string; committedDm?: boolean }): AttachmentScope | undefined {
+export function attachmentScope(input: { showingDm: boolean; channelId?: string; threadId?: string; commentThreadId?: string; committedDm?: boolean }): AttachmentScope | undefined {
+  if (input.commentThreadId) return { scopeType: "thread", scopeId: input.commentThreadId };
   if (input.showingDm) {
     if (input.committedDm === false) return undefined;
     return input.threadId ? { scopeType: "direct.thread", scopeId: input.threadId } : undefined;

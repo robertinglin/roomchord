@@ -14,38 +14,38 @@ function liveState() {
 
 function setup() {
   const state = liveState();
-  const live = { state, dispatch: vi.fn() } as any;
-  return { live, actions: threadActions({ live } as any) };
+  const live = { actor: { memberId: "alice" }, state, dispatch: vi.fn().mockResolvedValue({ id: "create-1" }) } as any;
+  return { live, actions: threadActions({ live, view: { memberNamesById: {} } } as any) };
 }
 
 describe("Matterhorn comments action composition", () => {
-  it("creates a thread and returns the newly projected Matterhorn id", async () => {
+  it("creates a thread and derives its id from the confirmed canonical operation", async () => {
     const { live, actions } = setup();
-    live.dispatch.mockResolvedValue({ state: { commentThreads: { ...live.state.commentThreads, next: { id: "next", scopeType: "channel", scopeId: "general", createdAt: 30, archivedAt: null } } } });
+    live.dispatch.mockResolvedValue({ id: "create-1" });
     await expect(actions.createCommentThread("channel", "general", "Launch", {
       source: { kind: "channel", scopeId: "general", messageId: "message-1" },
       privateMemberIds: [" member-1 ", "member-1"]
-    })).resolves.toBe("next");
+    })).resolves.toBe("thread_create-1");
     expect(live.dispatch).toHaveBeenCalledWith("commentsThreadCreate", {
       scopeType: "channel",
       scopeId: "general",
       title: "Launch",
       visibility: "private",
       source: { kind: "channel", scopeId: "general", messageId: "message-1" },
-      sourceMessage: "message-1",
+      sourceMessage: { kind: "channel", scopeId: "general", messageId: "message-1" },
       privateMemberIds: ["member-1"]
     });
   });
 
-  it("returns no id when the host accepts without a new projected thread", async () => {
+  it("returns the existing scope thread without dispatching a duplicate", async () => {
     const { actions } = setup();
-    await expect(actions.createCommentThread("channel", "general")).resolves.toBeUndefined();
+    await expect(actions.createCommentThread("channel", "general")).resolves.toBe("old");
   });
 
   it("handles an empty host projection without inventing a thread id", async () => {
     const live = { state: {}, dispatch: vi.fn() } as any;
-    const actions = threadActions({ live } as any);
-    await expect(actions.createCommentThread("channel", "general")).resolves.toBeUndefined();
+    const actions = threadActions({ live, view: { memberNamesById: {} } } as any);
+    await expect(actions.createCommentThread("channel", "general")).rejects.toThrow("not confirmed");
   });
 
   it("filters archived scopes and sorts newest activity first", () => {
@@ -56,14 +56,14 @@ describe("Matterhorn comments action composition", () => {
 
   it("does not dispatch empty comments and composes parent ids", async () => {
     const { live, actions } = setup();
-    await actions.addThreadComment("old", "   ");
+    await expect(actions.addThreadComment("old", "   ")).rejects.toThrow("Write a reply");
     await actions.editThreadComment("comment", " ");
     expect(live.dispatch).not.toHaveBeenCalled();
     await actions.addThreadComment("old", " Reply ", "parent");
     await actions.addThreadComment("old", " Without parent ");
     await actions.editThreadComment("comment", " Edited ");
-    expect(live.dispatch).toHaveBeenNthCalledWith(1, "commentsAdd", { threadId: "old", body: "Reply", scopeType: "channel", scopeId: "general", parentId: "parent" });
-    expect(live.dispatch).toHaveBeenNthCalledWith(2, "commentsAdd", { threadId: "old", body: "Without parent", scopeType: "channel", scopeId: "general" });
+    expect(live.dispatch).toHaveBeenNthCalledWith(1, "commentsAdd", { threadId: "old", body: "Reply", scopeType: "channel", scopeId: "general", parentId: "parent", attachmentIds: [], mentionIds: [] }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false }));
+    expect(live.dispatch).toHaveBeenNthCalledWith(2, "commentsAdd", { threadId: "old", body: "Without parent", scopeType: "channel", scopeId: "general", attachmentIds: [], mentionIds: [] }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false }));
     expect(live.dispatch).toHaveBeenNthCalledWith(3, "commentsEdit", { commentId: "comment", body: "Edited" });
   });
 
@@ -94,4 +94,10 @@ describe("Matterhorn comments action composition", () => {
     expect(live.dispatch).toHaveBeenNthCalledWith(5, "commentsThreadMemberAdd", { threadId: "old", memberId: "member-1" });
     expect(live.dispatch).toHaveBeenNthCalledWith(6, "commentsThreadMemberRemove", { threadId: "old", memberId: "member-1" });
   });
+  it("preserves the no-notification reply choice when the parent is outside the current projection", async () => {
+    const { live, actions } = setup();
+    await actions.addThreadComment("old", "Quiet reply", "archived-parent", [], { notifyReply: false });
+    expect(live.dispatch).toHaveBeenCalledWith("commentsAdd", expect.objectContaining({ parentId: "archived-parent", notifyReply: false, mentionIds: [] }), expect.any(Object));
+  });
+
 });

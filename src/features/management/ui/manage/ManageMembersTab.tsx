@@ -230,7 +230,7 @@ export function ManageMembersTab({
               </form>
             ) : null}
             {managementRoles && managementScopes ? <MemberAccessInspector memberName={selectedMember.name} roleIds={selectedMember.roleIds} roles={managementRoles} scopes={managementScopes} /> : null}
-            {profileOnly && (canReport || onGetStatus || onActiveRules) ? <SafetyControls members={members} canModerate={false} canReport={Boolean(canReport)} onReportMember={onReportMember} onGetStatus={onGetStatus} onClearTimeout={onClearTimeout} onClearQuarantine={onClearQuarantine} onActiveRules={onActiveRules} onAcceptRules={onAcceptRules} onAuditQuery={onAuditQuery} /> : null}
+            {profileOnly && (canReport || onGetStatus || onActiveRules) ? <SafetyControls initialMemberId={selectedMember.id} members={members} canModerate={false} canReport={Boolean(canReport)} onReportMember={onReportMember} onGetStatus={onGetStatus} onClearTimeout={onClearTimeout} onClearQuarantine={onClearQuarantine} onActiveRules={onActiveRules} onAcceptRules={onAcceptRules} onAuditQuery={onAuditQuery} /> : null}
           </div>
         ) : null}
       </div>

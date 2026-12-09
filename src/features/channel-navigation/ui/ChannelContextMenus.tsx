@@ -58,7 +58,7 @@ export function TextChannelContextMenu({
   notificationPreferences: NotificationPreferencesController;
   onArchive?: () => void;
   onCreate: () => void;
-  onDuplicate: () => void;
+  onDuplicate?: () => void;
   onInvite?: () => void;
   onMarkRead: () => void;
   onOpenSettings?: () => void;

@@ -10,14 +10,37 @@ import { createPendingAttachmentIds } from "@features/attachments/model/pendingA
 import type { AttachmentRecord, AttachmentTransferState, EncryptedFileRecord } from "@features/attachments/model/types";
 import type { AdvancedPickerSelection, AttachmentPickerConfig } from "@shared/model/attachmentPicker";
 import type { PendingAttachmentPreview } from "@shared/model/attachments";
+import { draftScopeKey, readPrivateDraft, writePrivateDraft } from "@shared/lib/draftStorage";
+import { downloadBlob } from "@shared/lib/downloadBlob";
 
 type PendingAttachmentDraft = PendingAttachmentPreview & {
   scopeKey: string;
+  uploadedId?: string;
   source:
     | { kind: "relay"; file: File }
     | { kind: "drive-upload"; file: File; connectionId?: string }
     | { kind: "drive-existing"; selection: Extract<AdvancedPickerSelection, { kind: "drive" }> };
 };
+
+type StoredAttachmentDraft = Omit<PendingAttachmentDraft, "source"> & {
+  source: PendingAttachmentDraft["source"] | { kind: "relay" | "drive-upload"; bytes: string; name: string; type: string; lastModified: number; connectionId?: string };
+};
+
+async function storedDraft(draft: PendingAttachmentDraft): Promise<StoredAttachmentDraft> {
+  if (draft.source.kind === "drive-existing") return draft;
+  const file = draft.source.file;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 8192) binary += String.fromCharCode(...bytes.subarray(start, start + 8192));
+  return { ...draft, source: { kind: draft.source.kind, bytes: btoa(binary), name: file.name, type: file.type, lastModified: file.lastModified, ...(draft.source.kind === "drive-upload" ? { connectionId: draft.source.connectionId } : {}) } };
+}
+
+function restoredDraft(draft: StoredAttachmentDraft): PendingAttachmentDraft {
+  if (!("bytes" in draft.source)) return draft as PendingAttachmentDraft;
+  const { bytes, name, type, lastModified, kind, connectionId } = draft.source;
+  const file = new File([Uint8Array.from(atob(bytes), (character) => character.charCodeAt(0))], name, { type, lastModified });
+  return { ...draft, source: kind === "relay" ? { kind, file } : { kind, file, connectionId } };
+}
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -46,8 +69,8 @@ async function withUploadInactivityTimeout<T>(controller: AbortController, uploa
   }
 }
 
-export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; channelId?: string; threadId?: string; committedDm?: boolean; roomName?: string }) {
-  const scope = useMemo(() => attachmentScope(input), [input.channelId, input.showingDm, input.threadId, input.committedDm]);
+export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; channelId?: string; threadId?: string; commentThreadId?: string; committedDm?: boolean; roomName?: string }) {
+  const scope = useMemo(() => attachmentScope(input), [input.channelId, input.showingDm, input.threadId, input.commentThreadId, input.committedDm]);
   const rawFiles = useMemo(() => scopedRecords(live.select.records("files") as unknown as EncryptedFileRecord[], scope), [live.select, live.state.files, scope]);
   const [fileMetadata, setFileMetadata] = useState<Record<string, { title: string; fileName: string; mimeType: string }>>({});
   const attachments = useMemo(() => scopedRecords(live.select.records("attachments") as unknown as AttachmentRecord[], scope), [live.select, live.state.attachments, scope]);
@@ -56,7 +79,61 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
   const pendingAttachmentIds = useRef(createPendingAttachmentIds());
   const activeUploadRef = useRef<{ controller: AbortController; draftId: string } | undefined>(undefined);
   const [pendingDrafts, setPendingDrafts] = useState<PendingAttachmentDraft[]>([]);
-  const currentScopeKey = scope ? `${scope.scopeType}:${scope.scopeId}` : "";
+  const [fileTransfers, setFileTransfers] = useState<Record<string, Pick<PendingAttachmentPreview, "status" | "progress" | "error" | "canCancel">>>({});
+  const currentScopeKey = scope ? JSON.stringify([live.actor.memberId, input.roomName || "", scope.scopeType, scope.scopeId]) : "";
+  const draftsRef = useRef<PendingAttachmentDraft[]>([]);
+  const restorations = useRef(new Map<string, Promise<void>>());
+  const persistence = useRef(new Map<string, Promise<void>>());
+  const uploads = useRef(new Map<string, Promise<string[]>>());
+  const uploadedIds = useRef(new Map<string, string>());
+  const [draftsLoading, setDraftsLoading] = useState(false);
+  const [draftStorageError, setDraftStorageError] = useState<string>();
+  const storageKey = (key: string) => draftScopeKey(live.actor.memberId, input.roomName || "", `attachments:${key}`);
+
+  function persistDrafts(key: string, values = draftsRef.current) {
+    const captured = values.filter((draft) => draft.scopeKey === key);
+    const ownerId = live.actor.memberId;
+    const destination = storageKey(key);
+    const work = (persistence.current.get(key) || Promise.resolve()).catch(() => undefined).then(async () => {
+      try {
+        const stored = await Promise.all(captured.map(storedDraft));
+        await writePrivateDraft(ownerId, destination, stored.length ? stored : undefined);
+        setDraftStorageError(undefined);
+      } catch (cause) {
+        setDraftStorageError(cause instanceof Error ? cause.message : "Attachments could not be saved on this device.");
+      }
+    });
+    persistence.current.set(key, work);
+    void work.finally(() => { if (persistence.current.get(key) === work) persistence.current.delete(key); });
+    return work;
+  }
+
+  function updateDrafts(update: (current: PendingAttachmentDraft[]) => PendingAttachmentDraft[], key: string) {
+    draftsRef.current = update(draftsRef.current);
+    setPendingDrafts(draftsRef.current);
+    void persistDrafts(key);
+  }
+
+  useEffect(() => {
+    if (!currentScopeKey) { setDraftsLoading(false); return; }
+    let active = true;
+    setDraftsLoading(true);
+    let restore = restorations.current.get(currentScopeKey);
+    if (!restore) {
+      restore = readPrivateDraft<StoredAttachmentDraft[]>(live.actor.memberId, storageKey(currentScopeKey)).then((stored) => {
+        const restored = (stored || []).map(restoredDraft);
+        for (const draft of restored) if (draft.uploadedId) uploadedIds.current.set(draft.id, draft.uploadedId);
+        const existing = new Set(draftsRef.current.map((draft) => draft.id));
+        draftsRef.current = [...draftsRef.current, ...restored.filter((draft) => draft.scopeKey === currentScopeKey && !existing.has(draft.id))];
+        setPendingDrafts(draftsRef.current);
+      }).catch((cause: unknown) => { setDraftStorageError(cause instanceof Error ? cause.message : "Could not restore attachments."); });
+      restorations.current.set(currentScopeKey, restore);
+    }
+    void restore.finally(() => { if (active) setDraftsLoading(false); });
+    return () => { active = false; };
+  }, [currentScopeKey, input.roomName, live.actor.memberId]);
+
+  useEffect(() => () => { activeUploadRef.current?.controller.abort(new DOMException("Upload interrupted. Retry when the conversation opens.", "AbortError")); }, []);
   const drivePickerAdapter = useMemo<DrivePickerAdapter | undefined>(
     () => live.driveManagement ? createDrivePickerAdapter(live.driveManagement) : undefined,
     [live.driveManagement]
@@ -65,14 +142,19 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
   useEffect(() => {
     if (typeof live.files.inspect !== "function" || rawFiles.length === 0) return;
     let active = true;
-    void Promise.all(rawFiles.filter((file) => !file.removedAt).map(async (file) => {
+    const pending = rawFiles.filter((file) => !file.removedAt && !fileMetadata[file.fileId]).slice(-200);
+    const entries: Array<readonly [string, { title: string; fileName: string; mimeType: string }] | undefined> = [];
+    void Promise.all(Array.from({ length: Math.min(4, pending.length) }, async () => {
+      while (active && pending.length) {
+        const file = pending.shift()!;
       try {
         const metadata = await live.files.inspect(file as unknown as FilesPublicRecord);
-        return [file.fileId, { title: metadata.title, fileName: metadata.fileName, mimeType: metadata.mimeType }] as const;
+        entries.push([file.fileId, { title: metadata.title, fileName: metadata.fileName, mimeType: metadata.mimeType }]);
       } catch {
-        return undefined;
+        // The download action remains available when metadata is temporarily unavailable.
       }
-    })).then((entries) => {
+      }
+    })).then(() => {
       if (!active) return;
       const next = Object.fromEntries(entries.filter((entry) => entry !== undefined));
       setFileMetadata((current) => {
@@ -82,7 +164,7 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
           && current[key]?.fileName === next[key].fileName
           && current[key]?.mimeType === next[key].mimeType
         ))) return current;
-        return next;
+        return { ...current, ...next };
       });
     });
     return () => { active = false; };
@@ -92,7 +174,7 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
 
   const queueDraft = useCallback((draft: Omit<PendingAttachmentDraft, "id" | "scopeKey">) => {
     if (!scope) return;
-    setPendingDrafts((current) => [...current, { ...draft, id: crypto.randomUUID(), scopeKey: currentScopeKey }]);
+    updateDrafts((current) => [...current, { ...draft, id: crypto.randomUUID(), scopeKey: currentScopeKey }], currentScopeKey);
     setTransfer({ phase: "idle" });
   }, [currentScopeKey, scope]);
 
@@ -176,8 +258,8 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
   }, [attachAdvancedLocalFile, drivePickerAdapter, input.roomName, scope?.scopeId, scope?.scopeType, shareAdvancedSelection, uploadAdvancedLocalToDrive]);
 
   const pendingAttachments = useMemo<PendingAttachmentPreview[]>(
-    () => pendingDrafts.filter((draft) => draft.scopeKey === currentScopeKey).map(({ id, name, mimeType, destination }) => ({ id, name, mimeType, destination })),
-    [currentScopeKey, pendingDrafts]
+    () => pendingDrafts.filter((draft) => draft.scopeKey === currentScopeKey).map(({ id, name, mimeType, destination, uploadedId }) => ({ id, name, mimeType, destination, status: uploadedId ? "uploaded" : "queued", ...fileTransfers[id] })),
+    [currentScopeKey, pendingDrafts, fileTransfers]
   );
 
   const removePendingAttachment = useCallback((id: string) => {
@@ -185,20 +267,44 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
       activeUploadRef.current.controller.abort(new DOMException("Upload cancelled.", "AbortError"));
       setTransfer({ phase: "idle" });
     }
-    setPendingDrafts((current) => current.filter((draft) => draft.id !== id || draft.scopeKey !== currentScopeKey));
+    updateDrafts((current) => current.filter((draft) => draft.id !== id || draft.scopeKey !== currentScopeKey), currentScopeKey);
+    uploadedIds.current.delete(id);
+    setFileTransfers((current) => { const next = { ...current }; delete next[id]; return next; });
   }, [currentScopeKey]);
 
   const clearPendingAttachments = useCallback(() => {
-    setPendingDrafts((current) => current.filter((draft) => draft.scopeKey !== currentScopeKey));
+    const cleared = draftsRef.current.filter((draft) => draft.scopeKey === currentScopeKey).map((draft) => draft.id);
+    for (const id of cleared) uploadedIds.current.delete(id);
+    setFileTransfers((current) => { const next = { ...current }; cleared.forEach((id) => { delete next[id]; }); return next; });
+    updateDrafts((current) => current.filter((draft) => draft.scopeKey !== currentScopeKey), currentScopeKey);
+    pendingAttachmentIds.current.take(currentScopeKey);
   }, [currentScopeKey]);
 
   const publishPendingAttachments = useCallback(async () => {
     if (!scope) return [];
-    const drafts = pendingDrafts.filter((draft) => draft.scopeKey === currentScopeKey);
+    const existing = uploads.current.get(currentScopeKey);
+    if (existing) return existing;
+    const operation = (async () => {
+    await restorations.current.get(currentScopeKey);
+    const drafts = draftsRef.current.filter((draft) => draft.scopeKey === currentScopeKey);
     const attachmentIds: string[] = [];
+    let activeDraft: PendingAttachmentDraft | undefined;
+    const progress = (draft: PendingAttachmentDraft, value: Pick<PendingAttachmentPreview, "status" | "progress" | "error" | "canCancel">) => setFileTransfers((current) => ({ ...current, [draft.id]: value }));
+    const remember = async (draft: PendingAttachmentDraft, id: string) => {
+      uploadedIds.current.set(draft.id, id);
+      draftsRef.current = draftsRef.current.map((item) => item.id === draft.id ? { ...item, uploadedId: id } : item);
+      setPendingDrafts(draftsRef.current);
+      attachmentIds.push(id);
+      progress(draft, { status: "uploaded", progress: 1, canCancel: false });
+      await persistDrafts(currentScopeKey);
+    };
     try {
       for (const draft of drafts) {
+        activeDraft = draft;
+        const uploadedId = uploadedIds.current.get(draft.id) || draft.uploadedId;
+        if (uploadedId) { attachmentIds.push(uploadedId); progress(draft, { status: "uploaded", progress: 1, canCancel: false }); continue; }
         const source = draft.source;
+        progress(draft, { status: "uploading", progress: 0, canCancel: source.kind === "relay" });
         if (source.kind === "relay") {
           setTransfer({ phase: "uploading", name: draft.name, progress: 0 });
           const controller = new AbortController();
@@ -211,24 +317,26 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
               signal,
               onProgress: (progress) => {
                 keepAlive();
-                setTransfer((current) => ({ ...current, progress: progress.totalBytes ? progress.completedBytes / progress.totalBytes : 0 }));
+                const fraction = progress.totalBytes ? Math.max(0, Math.min(1, progress.completedBytes / progress.totalBytes)) : 0;
+                setTransfer((current) => ({ ...current, progress: fraction }));
+                setFileTransfers((current) => ({ ...current, [draft.id]: { status: "uploading", progress: fraction, canCancel: true } }));
               }
             })).finally(() => {
               if (activeUploadRef.current?.controller === controller) activeUploadRef.current = undefined;
             });
-          attachmentIds.push(result.record.fileId);
+          await remember(draft, result.record.fileId);
           continue;
         }
         setTransfer({ phase: "sharing", name: draft.name, progress: 0 });
         if (source.kind === "drive-upload") {
           const asset = await uploadLocalToDrive(source.file, source.connectionId);
-          attachmentIds.push(asset.assetId);
+          await remember(draft, asset.assetId);
           continue;
         }
         if (!drivePickerAdapter) throw new Error("Google Drive room sharing is unavailable for this scope.");
         const selection = source.selection;
         const asset = await drivePickerAdapter.shareToRoom(selection.connectionId, selection.file, scope);
-        attachmentIds.push(asset.assetId);
+        await remember(draft, asset.assetId);
       }
       for (const attachmentId of attachmentIds) pendingAttachmentIds.current.add(currentScopeKey, attachmentId);
       setPendingRevision((revision) => revision + 1);
@@ -237,23 +345,25 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         setTransfer({ phase: "idle" });
-        return [];
+        if (activeDraft) progress(activeDraft, { status: "failed", error: "Upload cancelled. The message has not been sent.", canCancel: false });
+        throw Object.assign(new Error("Upload cancelled. The message has not been sent."), { code: "attachment", cause: error });
       }
+      if (activeDraft) progress(activeDraft, { status: "failed", error: errorMessage(error), canCancel: false });
       setTransfer({ phase: "idle", error: errorMessage(error), ...(error instanceof DriveRoomUploadPartialError ? { recovery: { fileId: error.fileId, cleanupFailed: error.cleanupFailed } } : {}) });
-      return [];
+      // The message operation has not started. The user can edit the draft or
+      // remove the failed file while completed uploads remain reusable.
+      throw Object.assign(new Error(errorMessage(error)), { code: "attachment", cause: error });
     }
+    })();
+    uploads.current.set(currentScopeKey, operation);
+    try { return await operation; } finally { uploads.current.delete(currentScopeKey); }
   }, [currentScopeKey, drivePickerAdapter, live, pendingDrafts, scope, uploadLocalToDrive]);
 
   const downloadFile = useCallback(async (record: EncryptedFileRecord) => {
     setTransfer({ phase: "downloading", name: record.fileId });
     try {
       const result = await live.files.download(record as unknown as FilesPublicRecord);
-      const url = URL.createObjectURL(result.blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = result.fileName || result.title || record.fileId;
-      anchor.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(result.blob, result.fileName || result.title || record.fileId);
       setTransfer({ phase: "idle" });
     } catch (error) {
       setTransfer({ phase: "idle", error: errorMessage(error) });
@@ -275,12 +385,7 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
       try {
         const result = await live.driveManagement.fetchRoomAsset({ assetId: attachment.assetId, asset: attachment as never });
         if ("blob" in result) {
-          const url = URL.createObjectURL(result.blob);
-          const anchor = document.createElement("a");
-          anchor.href = url;
-          anchor.download = result.fileName || result.title;
-          anchor.click();
-          URL.revokeObjectURL(url);
+          downloadBlob(result.blob, result.fileName || result.title);
         } else {
           window.open(result.url, "_blank", "noopener,noreferrer");
         }
@@ -294,7 +399,7 @@ export function useAttachments(live: Room<Mosh>, input: { showingDm: boolean; ch
   }, [live]);
 
   const pendingAttachmentCount = pendingAttachments.length;
-  return { advancedPicker, attachments, clearPendingAttachments, consumePendingAttachmentIds, downloadFile, drivePickerAdapter, files, openAttachment, pendingAttachmentCount, pendingAttachments, previewFile, publishPendingAttachments, removePendingAttachment, scope, shareToGoogleDrive, transfer, uploadFile };
+  return { advancedPicker, attachments, clearPendingAttachments, consumePendingAttachmentIds, downloadFile, draftStorageError, draftsLoading, drivePickerAdapter, files, openAttachment, pendingAttachmentCount, pendingAttachments, previewFile, publishPendingAttachments, removePendingAttachment, scope, shareToGoogleDrive, transfer, uploadFile };
 }
 
 export type AttachmentsRuntime = ReturnType<typeof useAttachments>;

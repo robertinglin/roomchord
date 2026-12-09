@@ -5,6 +5,7 @@ type RemoteAudioStream = {
   id: string;
   label: string;
   stream: MediaStream;
+  volume?: number;
 };
 
 type Props = {
@@ -26,7 +27,7 @@ function audioContextConstructor(): AudioContextConstructor | undefined {
   return window.AudioContext || (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext;
 }
 
-class RemoteAudioSinkController {
+export class RemoteAudioSinkController {
   private readonly elements = new Map<string, HTMLAudioElement>();
   private readonly playbackReleases = new Map<string, () => void>();
   private readonly nodes = new Map<string, AudioNodes>();
@@ -34,10 +35,13 @@ class RemoteAudioSinkController {
   private interactionHandler?: () => void;
   private releaseDeviceSubscription?: () => void;
   private muted = false;
+  private readonly volumes = new Map<string, number>();
 
   constructor(private readonly mediaDeviceController?: MediaDeviceController) {
+    this.addInteractionHandler();
     this.releaseDeviceSubscription = mediaDeviceController?.subscribe((state) => {
-      for (const nodes of this.nodes.values()) nodes.gain.gain.value = this.muted ? 0 : state.outputVolume;
+      for (const [id, nodes] of this.nodes) nodes.gain.gain.value = this.muted ? 0 : state.outputVolume * (this.volumes.get(id) ?? 1);
+      for (const [id, element] of this.elements) if (!this.nodes.has(id)) element.volume = this.muted ? 0 : state.outputVolume * (this.volumes.get(id) ?? 1);
     });
   }
 
@@ -64,6 +68,8 @@ class RemoteAudioSinkController {
   private attach(remote: RemoteAudioStream, muted: boolean): void {
     if (typeof document === "undefined") return;
     const element = this.elements.get(remote.id) || this.createElement(remote);
+    const scalar = Number.isFinite(remote.volume) ? Math.max(0, Math.min(1, remote.volume!)) : 1;
+    this.volumes.set(remote.id, scalar);
     const streamChanged = element.srcObject !== remote.stream;
     element.setAttribute("aria-label", remote.label);
     if (streamChanged) element.srcObject = remote.stream;
@@ -74,7 +80,7 @@ class RemoteAudioSinkController {
     const context = this.mediaDeviceController ? undefined : this.ensureAudioContext();
     if (!context) {
       element.muted = muted;
-      element.volume = muted ? 0 : this.mediaDeviceController?.state().outputVolume ?? 1;
+      element.volume = muted ? 0 : (this.mediaDeviceController?.state().outputVolume ?? 1) * scalar;
       if (streamChanged || element.paused) this.play(element);
       return;
     }
@@ -86,12 +92,12 @@ class RemoteAudioSinkController {
       this.disconnectNodes(remote.id);
       const source = context.createMediaStreamSource(remote.stream);
       const gain = context.createGain();
-      gain.gain.value = muted ? 0 : this.mediaDeviceController?.state().outputVolume ?? 1;
+      gain.gain.value = muted ? 0 : (this.mediaDeviceController?.state().outputVolume ?? 1) * scalar;
       source.connect(gain);
       gain.connect(context.destination);
       this.nodes.set(remote.id, { source, gain, stream: remote.stream });
     } else {
-      existing.gain.gain.value = muted ? 0 : this.mediaDeviceController?.state().outputVolume ?? 1;
+      existing.gain.gain.value = muted ? 0 : (this.mediaDeviceController?.state().outputVolume ?? 1) * scalar;
     }
     this.resumeAudioContext();
     if (streamChanged || element.paused) this.play(element);
@@ -102,6 +108,7 @@ class RemoteAudioSinkController {
     const element = this.elements.get(id);
     if (!element) return;
     this.elements.delete(id);
+    this.volumes.delete(id);
     this.playbackReleases.get(id)?.();
     this.playbackReleases.delete(id);
     element.pause();
@@ -145,7 +152,7 @@ class RemoteAudioSinkController {
     (element as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
     this.ensureContainer().appendChild(element);
     this.elements.set(remote.id, element);
-    const release = this.mediaDeviceController?.registerPlaybackElement(element);
+    const release = this.mediaDeviceController?.registerPlaybackElement(element, () => this.muted ? 0 : this.volumes.get(remote.id) ?? 1);
     if (release) this.playbackReleases.set(remote.id, release);
     return element;
   }
@@ -171,7 +178,10 @@ class RemoteAudioSinkController {
 
   private addInteractionHandler(): void {
     if (this.interactionHandler || typeof document === "undefined") return;
-    this.interactionHandler = () => this.resumeAudioContext();
+    this.interactionHandler = () => {
+      this.resumeAudioContext();
+      for (const element of this.elements.values()) if (element.paused) this.play(element);
+    };
     document.addEventListener("click", this.interactionHandler);
     document.addEventListener("keydown", this.interactionHandler);
     document.addEventListener("touchstart", this.interactionHandler);
@@ -197,16 +207,15 @@ class RemoteAudioSinkController {
 
 export function RemoteAudioSink({ mediaDeviceController, muted = false, streams }: Props) {
   const sinkRef = useRef<RemoteAudioSinkController | undefined>(undefined);
-  if (!sinkRef.current) sinkRef.current = new RemoteAudioSinkController(mediaDeviceController);
-
-  useEffect(() => () => {
-    sinkRef.current?.destroy();
-    sinkRef.current = undefined;
-  }, []);
+  useEffect(() => {
+    const sink = new RemoteAudioSinkController(mediaDeviceController);
+    sinkRef.current = sink;
+    return () => { sink.destroy(); if (sinkRef.current === sink) sinkRef.current = undefined; };
+  }, [mediaDeviceController]);
 
   useEffect(() => {
     sinkRef.current?.sync(streams, muted);
-  }, [muted, streams]);
+  }, [mediaDeviceController, muted, streams]);
 
   return null;
 }

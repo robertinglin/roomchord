@@ -24,6 +24,8 @@ type Props = {
   events?: Record<string, CommunityEvent> | CommunityEvent[];
   moderation?: ModerationRecord;
   canModerate?: boolean;
+  canCreatePoll?: boolean;
+  canScheduleEvent?: boolean;
   onScheduleEvent?: (input: { scopeType: string; scopeId: string; title: string; startsAt: number; location?: string }) => void;
   polls?: Record<string, CommunityPoll> | CommunityPoll[];
   notifications?: Record<string, CommunityNotification> | CommunityNotification[];
@@ -50,7 +52,7 @@ function records<T>(value: Record<string, T> | T[] | undefined): T[] {
   return Array.isArray(value) ? value : Object.values(value || {});
 }
 
-export function CommunityCapabilityPanel({ channelId, events = [], moderation, canModerate = false, onScheduleEvent, polls = [], notifications = [], onCreatePoll, onVotePoll, onClosePoll, onRsvpEvent, onReadNotification, channels = [], onSetChannelPolicy, onSetForumLayout, onCreateForumTag, onUpdateForumTag, onArchiveForumTag, roomScopeId, onCreateChannelKind }: Props) {
+export function CommunityCapabilityPanel({ channelId, events = [], moderation, canModerate = false, canCreatePoll = canModerate, canScheduleEvent = canModerate, onScheduleEvent, polls = [], notifications = [], onCreatePoll, onVotePoll, onClosePoll, onRsvpEvent, onReadNotification, channels = [], onSetChannelPolicy, onSetForumLayout, onCreateForumTag, onUpdateForumTag, onArchiveForumTag, roomScopeId, onCreateChannelKind }: Props) {
   const [eventTitle, setEventTitle] = useState("");
   const [eventStartsAt, setEventStartsAt] = useState("");
   const [eventLocation, setEventLocation] = useState("");
@@ -120,7 +122,7 @@ export function CommunityCapabilityPanel({ channelId, events = [], moderation, c
       <section className="community-section" aria-label="Participation">
         <header className="community-section-head"><h3>Participation</h3><p>Run lightweight decisions and keep the room’s calendar visible.</p></header>
         <div className="community-grid">
-      {onCreatePoll && canModerate ? (
+      {onCreatePoll && canCreatePoll ? (
         <form className="community-card" onSubmit={submitPoll} aria-label="Create a poll">
           <strong>Create a poll</strong>
           <small>Polls are encrypted and reduced by Matterhorn.</small>
@@ -134,7 +136,7 @@ export function CommunityCapabilityPanel({ channelId, events = [], moderation, c
         </form>
       ) : null}
 
-      {onScheduleEvent && canModerate ? (
+      {onScheduleEvent && canScheduleEvent ? (
         <form className="community-card" onSubmit={submitEvent} aria-label="Schedule an event">
           <strong>Schedule an event</strong>
           <small>Publish a calendar entry for this channel. Attendees can RSVP below.</small>

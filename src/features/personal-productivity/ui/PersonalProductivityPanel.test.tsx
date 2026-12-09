@@ -56,4 +56,15 @@ describe("PersonalProductivityPanel", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("personal data unavailable"));
     expect(screen.getByText("No bookmarks yet.")).toBeInTheDocument();
   });
+  it("opens bookmarks and reminders with their exact stored room and conversation", async () => {
+    const user = userEvent.setup(); const onOpen = vi.fn();
+    const bookmark = { id: "b", roomId: "private-room", scopeType: "direct.thread", scopeId: "group-2", messageId: "old" };
+    const reminder = { ...bookmark, id: "r", scopeType: "thread", scopeId: "discussion" };
+    render(<PersonalProductivityPanel productivity={{ bookmarks: [bookmark], reminders: [reminder], refresh: vi.fn() } as any} onOpen={onOpen} />);
+    await user.click(screen.getByText("Bookmarks & reminders"));
+    await user.click(screen.getByRole("button", { name: "Open saved message" }));
+    await user.click(screen.getByRole("button", { name: "Open reminder message" }));
+    expect(onOpen).toHaveBeenNthCalledWith(1, bookmark); expect(onOpen).toHaveBeenNthCalledWith(2, reminder);
+  });
+
 });
