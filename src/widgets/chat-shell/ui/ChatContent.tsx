@@ -386,7 +386,6 @@ export function ChatContent() {
       onReopenThread={live.can("commentsThreadReopen") ? (threadId) => { void actions.reopenCommentThread(threadId); } : undefined}
       onLockThread={live.can("commentsThreadLock") ? (threadId) => { void actions.lockCommentThread(threadId); } : undefined}
       onUnlockThread={live.can("commentsThreadUnlock") ? (threadId) => { void actions.unlockCommentThread(threadId); } : undefined}
-      notificationCategoryId={view.activeChannel?.categoryId || undefined}
       notificationPreferences={notificationPreferences}
       notificationRoomId={roomName}
       onAddThreadMember={live.can("commentsThreadMemberAdd") ? (threadId, memberId) => { void actions.addCommentThreadMember(threadId, memberId); } : undefined}

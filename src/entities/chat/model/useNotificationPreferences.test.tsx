@@ -9,18 +9,18 @@ describe("useNotificationPreferences", () => {
     const live = { notificationPreferences: client } as never;
     const { result } = renderHook(() => useNotificationPreferences(live));
     await waitFor(() => expect(result.current.ready).toBe(true));
-    const scope = { type: "channel" as const, roomId: "room-1", channelId: "general" };
+    const scope = { type: "scope" as const, roomId: "room-1", scopeType: "channel", scopeId: "general" };
 
     await act(async () => {
       await result.current.setMode(scope, "mentions");
       await result.current.setMute(scope, { kind: "indefinite" });
-      await result.current.setMute({ type: "channel", roomId: "room-1", channelId: "random" }, { kind: "indefinite" });
+      await result.current.setMute({ type: "scope", roomId: "room-1", scopeType: "channel", scopeId: "random" }, { kind: "indefinite" });
       await result.current.setFollowed("thread-1", true);
     });
 
     expect(result.current.preference(scope)).toMatchObject({ mode: "mentions", mute: { kind: "indefinite" } });
     expect(result.current.resolve(scope).muted).toBe(true);
-    expect(result.current.resolve(scope, "work").mode).toBe("mentions");
+    expect(result.current.resolve(scope, { ancestors: [{ scopeType: "category", scopeId: "work" }] }).mode).toBe("mentions");
     expect(result.current.followed("thread-1")).toBe(true);
 
     await act(async () => {

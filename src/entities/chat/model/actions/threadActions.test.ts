@@ -62,8 +62,8 @@ describe("Matterhorn comments action composition", () => {
     await actions.addThreadComment("old", " Reply ", "parent");
     await actions.addThreadComment("old", " Without parent ");
     await actions.editThreadComment("comment", " Edited ");
-    expect(live.dispatch).toHaveBeenNthCalledWith(1, "commentsAdd", { threadId: "old", body: "Reply", scopeType: "channel", scopeId: "general", parentId: "parent", attachmentIds: [], mentionIds: [] }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false }));
-    expect(live.dispatch).toHaveBeenNthCalledWith(2, "commentsAdd", { threadId: "old", body: "Without parent", scopeType: "channel", scopeId: "general", attachmentIds: [], mentionIds: [] }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false }));
+    expect(live.dispatch).toHaveBeenNthCalledWith(1, "commentsAdd", { threadId: "old", body: "Reply", scopeType: "channel", scopeId: "general", parentId: "parent", attachmentIds: [] }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false }));
+    expect(live.dispatch).toHaveBeenNthCalledWith(2, "commentsAdd", { threadId: "old", body: "Without parent", scopeType: "channel", scopeId: "general", attachmentIds: [] }, expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false }));
     expect(live.dispatch).toHaveBeenNthCalledWith(3, "commentsEdit", { commentId: "comment", body: "Edited" });
   });
 
@@ -97,7 +97,17 @@ describe("Matterhorn comments action composition", () => {
   it("preserves the no-notification reply choice when the parent is outside the current projection", async () => {
     const { live, actions } = setup();
     await actions.addThreadComment("old", "Quiet reply", "archived-parent", [], { notifyReply: false });
-    expect(live.dispatch).toHaveBeenCalledWith("commentsAdd", expect.objectContaining({ parentId: "archived-parent", notifyReply: false, mentionIds: [] }), expect.any(Object));
+    expect(live.dispatch).toHaveBeenCalledWith("commentsAdd", expect.objectContaining({ parentId: "archived-parent" }), expect.any(Object));
+    expect(live.dispatch.mock.calls[0][1]).not.toHaveProperty("replyTo");
+  });
+
+  it("names the parent's operation and author so the platform notifies them", async () => {
+    const { live, actions } = setup();
+    live.state.comments = { parent: { id: "parent", threadId: "old", authorId: "bob", operationId: "op-parent" } };
+    await actions.addThreadComment("old", "Reply", "parent");
+    expect(live.dispatch).toHaveBeenCalledWith("commentsAdd", expect.objectContaining({ parentId: "parent", replyTo: { operationId: "op-parent", authorId: "bob" } }), expect.any(Object));
+    await actions.addThreadComment("old", "Quiet", "parent", [], { notifyReply: false });
+    expect(live.dispatch.mock.calls[1][1]).not.toHaveProperty("replyTo");
   });
 
 });

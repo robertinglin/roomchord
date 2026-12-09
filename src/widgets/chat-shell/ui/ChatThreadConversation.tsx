@@ -33,9 +33,10 @@ export function ChatThreadConversation({ thread, onClose, onOpenSource, onReport
   const comments = allComments.slice(first, first + 100);
   const messages = new Map(allComments.map((comment) => [String(comment.id), asMessage(comment)]));
   const channelNamesById = Object.fromEntries(view.channels.map((channel) => [channel.id, channel.name]));
-  const scope = { type: "channel.thread" as const, roomId: roomName, channelId: thread.scopeId, threadId: thread.id };
+  // A thread's notifications sit inside the scope the thread belongs to.
+  const scope = { type: "scope" as const, roomId: roomName, scopeType: "thread", scopeId: thread.id };
   const preference = notificationPreferences.preference(scope);
-  const resolution = notificationPreferences.resolve(scope, view.activeChannel?.categoryId || undefined);
+  const resolution = notificationPreferences.resolve(scope, { within: { scopeType: thread.scopeType, scopeId: thread.scopeId } });
   const mutate = (work: () => Promise<unknown>) => { setError(""); void work().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "The thread action failed.")); };
   useEffect(() => {
     if (!pendingMessageId) return;

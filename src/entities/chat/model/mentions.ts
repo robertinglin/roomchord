@@ -59,6 +59,7 @@ function mentionedMemberId(token: string, memberNamesById: Record<string, string
 }
 
 // The platform owns the mention syntax, gates @everyone/@here/role mentions, and routes mention notifications.
+import { mentionToken } from "@mtngg/sdk/browser/textMentions";
 export { mentionToken, roleMentionToken } from "@mtngg/sdk/browser/textMentions";
 
 export function parseMentionedMemberIds(body: string, memberNamesById: Record<string, string>): string[] {
@@ -114,6 +115,12 @@ export function mentionSegments(body: string, memberNamesById: Record<string, st
   }
   if (offset < body.length) segments.push({ type: "text", text: body.slice(offset) });
   return segments;
+}
+
+/** Rewrites typed `@Name` mentions as platform `@[memberId]` tokens, so the platform sees and notifies them. */
+export function canonicalMentions(body: string, memberNamesById: Record<string, string>): string {
+  return mentionSegments(body, memberNamesById).map((segment) =>
+    segment.type === "mention" && !["@everyone", "@here", "@role"].includes(segment.text.toLowerCase()) ? mentionToken(segment.memberId) : segment.text).join("");
 }
 
 export function renderMentionNames(body: string, memberNamesById: Record<string, string>): string {

@@ -23,11 +23,10 @@ function preferenceIsMuted(mute: NotificationMute | undefined) {
 
 function preferenceProps(
   notificationPreferences: NotificationPreferencesController,
-  scope: NotificationScope,
-  categoryId?: string
+  scope: NotificationScope
 ) {
   const preference = notificationPreferences.preference(scope);
-  const resolved = notificationPreferences.resolve(scope, categoryId);
+  const resolved = notificationPreferences.resolve(scope);
   return {
     muted: preferenceIsMuted(preference?.mute),
     notificationMode: preference?.mode || "inherit" as const,
@@ -66,10 +65,10 @@ export function TextChannelContextMenu({
   pinned?: boolean;
   roomId: string;
 }) {
-  const scope = { type: "channel" as const, roomId, channelId: channel.id };
+  const scope = { type: "scope" as const, roomId, scopeType: "channel", scopeId: channel.id };
   return (
     <NotificationControlsMenu
-      {...preferenceProps(notificationPreferences, scope, channel.categoryId || undefined)}
+      {...preferenceProps(notificationPreferences, scope)}
       label="Channel"
       inheritLabel="Use Category Default"
       preferenceUnavailableMessage={notificationPreferences.error || "Notification preferences are still loading."}
@@ -108,8 +107,7 @@ export function VoiceChannelContextMenu({
   onTogglePin,
   pinned,
   room,
-  roomId,
-  categoryId
+  roomId
 }: {
   canManage: boolean;
   children: React.ReactNode;
@@ -128,12 +126,13 @@ export function VoiceChannelContextMenu({
   pinned?: boolean;
   room: MediaRoom;
   roomId: string;
-  categoryId?: string;
 }) {
-  const scope = { type: "channel" as const, roomId, channelId: notificationChannelId || room.id };
+  const scope = notificationChannelId
+    ? { type: "scope" as const, roomId, scopeType: "channel", scopeId: notificationChannelId }
+    : { type: "scope" as const, roomId, scopeType: "media-room", scopeId: room.id };
   return (
     <NotificationControlsMenu
-      {...preferenceProps(notificationPreferences, scope, categoryId)}
+      {...preferenceProps(notificationPreferences, scope)}
       label="Channel"
       inheritLabel="Use Category Default"
       preferenceUnavailableMessage={notificationPreferences.error || "Notification preferences are still loading."}

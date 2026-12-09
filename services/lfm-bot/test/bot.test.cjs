@@ -46,7 +46,9 @@ test("activates only valid mentions and prefixes", () => {
   const actor = { memberId: "micro" };
   const message = (value) => ({ id: `message-${value.body}`, ...value });
   assert.equal(activatedText(message({ channelId: "general", authorId: "alice", body: "@Micro hello" }), actor, settings), "hello");
-  assert.equal(activatedText(message({ channelId: "general", authorId: "alice", body: "hello", mentionIds: ["micro"] }), actor, settings), "hello");
+  assert.equal(activatedText(message({ channelId: "general", authorId: "alice", body: "@[micro] hello" }), actor, settings), "hello");
+  assert.equal(activatedText(message({ channelId: "general", authorId: "alice", body: "hi @[micro], and @[bob]" }), actor, settings), "hi , and @[bob]");
+  assert.equal(activatedText(message({ channelId: "general", authorId: "alice", body: "hello @[microbe] @[bob]" }), actor, settings), undefined);
   assert.equal(activatedText(message({ channelId: "general", authorId: "alice", body: "@micro" }), actor, settings), "");
   assert.equal(activatedText(message({ channelId: "general", authorId: "alice", body: "hello" }), actor, settings), undefined);
   assert.equal(activatedText(message({ channelId: "general", authorId: "micro", body: "@micro loop" }), actor, settings), undefined);
@@ -75,9 +77,9 @@ test("builds bounded same-channel context with member labels", () => {
 test("ignores bot authors and replies to this bot so two bots cannot recurse", () => {
   const { state } = fixture();
   state.members.bot = { displayName: "Other Bot", kind: "bot" };
-  assert.equal(activatedText({ id: "bot-message", channelId: "general", authorId: "bot", body: "hello", mentionIds: ["micro"] }, { memberId: "micro" }, settings, state), undefined);
+  assert.equal(activatedText({ id: "bot-message", channelId: "general", authorId: "bot", body: "@[micro] hello" }, { memberId: "micro" }, settings, state), undefined);
   state.messages.own = { id: "own", channelId: "general", authorId: "micro", body: "answer" };
-  assert.equal(activatedText({ id: "reply", replyToId: "own", channelId: "general", authorId: "alice", body: "again", mentionIds: ["micro"] }, { memberId: "micro" }, settings, state), undefined);
+  assert.equal(activatedText({ id: "reply", replyToId: "own", channelId: "general", authorId: "alice", body: "@[micro] again" }, { memberId: "micro" }, settings, state), undefined);
 });
 
 test("does not infer bot identity from spoofable message or profile fields", () => {
@@ -107,13 +109,13 @@ test("replies once to an activated message and ignores unrelated messages", asyn
   const prompts = [];
   const bot = createMoshBot(room.service, { async generate(prompt) { prompts.push(prompt); return "Local answer"; } }, settings);
   room.emit({ id: "ignored", channelId: "general", authorId: "alice", body: "hello", createdAt: 5 });
-  room.emit({ id: "question", channelId: "general", authorId: "alice", body: "@micro help", createdAt: 6 });
-  room.emit({ id: "question", channelId: "general", authorId: "alice", body: "@micro help", createdAt: 6 });
+  room.emit({ id: "question", operationId: "op-question", channelId: "general", authorId: "alice", body: "@micro help", createdAt: 6 });
+  room.emit({ id: "question", operationId: "op-question", channelId: "general", authorId: "alice", body: "@micro help", createdAt: 6 });
   await bot.idle();
   assert.equal(prompts.length, 1);
   assert.deepEqual(room.dispatches, [{
     type: "message.reply",
-    payload: { channelId: "general", replyToId: "question", body: "Local answer", mentionIds: ["alice"] },
+    payload: { channelId: "general", replyToId: "question", body: "Local answer", replyTo: { operationId: "op-question", authorId: "alice" } },
     options: {
       pluginId: "gg.mtn.mosh.plugin",
       idempotencyKey: room.dispatches[0].options.idempotencyKey,

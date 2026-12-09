@@ -39,7 +39,7 @@ describe("channel context notification controls", () => {
     fireEvent.mouseEnter(screen.getByRole("menuitem", { name: "Mute Channel" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "For 1 Hour" }));
     expect(preferences.setMute).toHaveBeenCalledWith(
-      { type: "channel", roomId: "room-1", channelId: "general" },
+      { type: "scope", roomId: "room-1", scopeType: "channel", scopeId: "general" },
       { kind: "until", expiresAt: 3_601_000 }
     );
     await act(async () => undefined);
@@ -47,7 +47,7 @@ describe("channel context notification controls", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "general" }), { clientX: 40, clientY: 40 });
     fireEvent.mouseEnter(screen.getByRole("menuitem", { name: "Notification Settings" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Nothing" }));
-    expect(preferences.setMode).toHaveBeenCalledWith({ type: "channel", roomId: "room-1", channelId: "general" }, "none");
+    expect(preferences.setMode).toHaveBeenCalledWith({ type: "scope", roomId: "room-1", scopeType: "channel", scopeId: "general" }, "none");
     vi.restoreAllMocks();
   });
 
@@ -70,7 +70,7 @@ describe("channel context notification controls", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "private" }), { clientX: 40, clientY: 40 });
     expect(screen.getByText("Muted")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("menuitem", { name: "Unmute Channel" }));
-    expect(preferences.setMute).toHaveBeenCalledWith({ type: "channel", roomId: "room-1", channelId: "private" }, null);
+    expect(preferences.setMute).toHaveBeenCalledWith({ type: "scope", roomId: "room-1", scopeType: "channel", scopeId: "private" }, null);
     await act(async () => undefined);
 
     fireEvent.contextMenu(screen.getByRole("button", { name: "private" }), { clientX: 40, clientY: 40 });
@@ -96,7 +96,7 @@ describe("channel context notification controls", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "voice" }), { clientX: 40, clientY: 40 });
     fireEvent.mouseEnter(screen.getByRole("menuitem", { name: "Notification Settings" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "All Messages" }));
-    expect(preferences.setMode).toHaveBeenCalledWith({ type: "channel", roomId: "room-1", channelId: "voice-1" }, "all");
+    expect(preferences.setMode).toHaveBeenCalledWith({ type: "scope", roomId: "room-1", scopeType: "media-room", scopeId: "voice-1" }, "all");
     await act(async () => undefined);
   });
 });

@@ -51,6 +51,27 @@ function replyDepth(state, message, maximum) {
   return depth;
 }
 
+// Platform mention syntax `@[memberId]` (the SDK's parseTextMentions; its browser entry is not exported to Node).
+const MEMBER_MENTION = /@\[([^\]\s]{1,720})\]/gu;
+
+function mentionsMember(body, memberId) {
+  for (const match of body.matchAll(MEMBER_MENTION)) {
+    let id = match[1];
+    try { id = decodeURIComponent(id); } catch { /* keep the raw id */ }
+    if (id === memberId) return true;
+  }
+  return false;
+}
+
+/** The text without this bot's own mention tokens, so the model sees the question only. */
+function withoutMention(body, memberId) {
+  return body.replace(MEMBER_MENTION, (token, raw) => {
+    let id = raw;
+    try { id = decodeURIComponent(raw); } catch { /* keep the raw id */ }
+    return id === memberId ? "" : token;
+  }).replace(/\s{2,}/g, " ").trim();
+}
+
 function activatedText(message, actor, options, state = {}) {
   if (!message || message.deletedAt || !message.id || !message.channelId || message.authorId === actor.memberId) return undefined;
   if (options.allowedChannelIds.length && !options.allowedChannelIds.includes(message.channelId)) return undefined;
@@ -59,11 +80,11 @@ function activatedText(message, actor, options, state = {}) {
   if (parent?.authorId === actor.memberId) return undefined;
   if (replyDepth(state, message, options.maxConversationTurns ?? 4) >= (options.maxConversationTurns ?? 4)) return undefined;
   const body = typeof message.body === "string" ? message.body.trim() : "";
-  const mentioned = Array.isArray(message.mentionIds) && message.mentionIds.includes(actor.memberId);
+  const mentioned = mentionsMember(body, actor.memberId);
   const prefix = options.prefix.toLocaleLowerCase();
   const prefixed = Boolean(prefix) && body.toLocaleLowerCase().startsWith(prefix);
   if (!mentioned && !prefixed) return undefined;
-  return prefixed ? body.slice(options.prefix.length).trim() : body;
+  return prefixed ? body.slice(options.prefix.length).trim() : withoutMention(body, actor.memberId);
 }
 
 function recentContext(state, message, limit) {
@@ -226,6 +247,7 @@ function createMoshBot(service, model, options = {}) {
       messageId: message.id,
       channelId: message.channelId,
       authorId: message.authorId,
+      operationId: message.operationId,
       prompt: promptFor(state, message, text, settings),
       queuedAt: Date.now(),
       attempts: 0
@@ -244,7 +266,8 @@ function createMoshBot(service, model, options = {}) {
       channelId: trigger.channelId,
       replyToId: trigger.messageId,
       body,
-      mentionIds: trigger.authorId ? [trigger.authorId] : []
+      // Names the triggering message so the platform notifies its author.
+      ...(trigger.operationId && trigger.authorId ? { replyTo: { operationId: trigger.operationId, authorId: trigger.authorId } } : {})
     }, {
       pluginId: settings.pluginId,
       idempotencyKey: identity,

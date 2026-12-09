@@ -69,9 +69,22 @@ export function useChatNotifications(input: ChatNotificationsInput) {
         return linkResult(directThreadId ? notificationHref({ directThreadId, messageId }) : memberId ? notificationHref({ dmMemberId: memberId, messageId }) : undefined);
       }
     };
+    // Platform mention and reply notifications link to the operation's scope.
+    const scopeLink = {
+      resolveLink: (intent: unknown) => {
+        const scopeType = notificationLinkParam(intent, "scopeType");
+        const scopeId = notificationLinkParam(intent, "scopeId");
+        const messageId = notificationLinkParam(intent, "operationId");
+        if (scopeType === "channel" && scopeId) return linkResult(notificationHref({ channelId: scopeId, messageId }));
+        if (scopeType === "direct.thread" && scopeId) return linkResult(notificationHref({ directThreadId: scopeId, messageId }));
+        return undefined;
+      }
+    };
     const unsubscribes = [
-      notifications.subscribe("messageMention", channelLink),
-      notifications.subscribe("replyMention", channelLink),
+      notifications.subscribe("mtn.mention", scopeLink),
+      notifications.subscribe("mtn.reply", scopeLink),
+      notifications.subscribe("channelMessage", channelLink),
+      notifications.subscribe("channelReply", channelLink),
       notifications.subscribe("threadMessage", channelLink),
       notifications.subscribe("directMessage", directLink),
       notifications.subscribe("directMessageReply", directLink),

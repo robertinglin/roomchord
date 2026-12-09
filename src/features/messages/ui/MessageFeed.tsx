@@ -85,7 +85,6 @@ export type MessageFeedProps = {
   onReopenThread?: (threadId: string) => void;
   onLockThread?: (threadId: string) => void;
   onUnlockThread?: (threadId: string) => void;
-  notificationCategoryId?: string;
   notificationPreferences?: NotificationPreferencesController;
   notificationRoomId?: string;
   onAddThreadMember?: (threadId: string, memberId: string) => void;
@@ -176,7 +175,6 @@ export function MessageFeed({
   onReopenThread,
   onLockThread,
   onUnlockThread,
-  notificationCategoryId,
   notificationPreferences,
   notificationRoomId,
   onAddThreadMember,
@@ -529,11 +527,11 @@ export function MessageFeed({
         const thread = commentThreads.find((item) => item.id === activeCommentThreadId);
         if (!thread) return null;
         if (renderThread) return renderThread(thread, () => setActiveCommentThreadId(undefined), () => { setActiveCommentThreadId(undefined); if (thread.source?.messageId) ui.setPendingScrollMessageId(String(thread.source.messageId)); });
-        const notificationScope: NotificationScope | undefined = notificationRoomId && thread.scopeType === "channel"
-          ? { type: "channel.thread", roomId: notificationRoomId, channelId: thread.scopeId, threadId: thread.id }
+        const notificationScope: NotificationScope | undefined = notificationRoomId
+          ? { type: "scope", roomId: notificationRoomId, scopeType: "thread", scopeId: thread.id }
           : undefined;
         const preference = notificationScope ? notificationPreferences?.preference(notificationScope) : undefined;
-        const resolution = notificationScope ? notificationPreferences?.resolve(notificationScope, notificationCategoryId) : undefined;
+        const resolution = notificationScope ? notificationPreferences?.resolve(notificationScope, { within: { scopeType: thread.scopeType, scopeId: thread.scopeId } }) : undefined;
         const notificationSummary = resolution?.muted
           ? "Muted"
           : resolution?.mode === "mentions"

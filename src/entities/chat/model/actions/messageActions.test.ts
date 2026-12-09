@@ -135,7 +135,17 @@ describe("authoritative DM operations", () => {
   it("carries reply-author suppression when the original is outside the channel cache", async () => {
     const { actions, live } = setup();
     await actions.replyToMessage("older-channel-message", "Quiet reply", [], [], { notifyReply: false });
-    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ notifyReply: false, mentionIds: [] }), expect.any(Object));
+    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ replyToId: "older-channel-message" }), expect.any(Object));
+    expect(live.dispatch.mock.calls[0][1]).not.toHaveProperty("replyTo");
+  });
+
+  it("names the replied message's operation and author so the platform notifies them", async () => {
+    const { actions, live } = setup();
+    live.state.messages = { "channel-message": { id: "channel-message", channelId: "general", authorId: "bob", operationId: "op-1", body: "hi" } };
+    await actions.replyToMessage("channel-message", "Reply");
+    expect(live.dispatch).toHaveBeenCalledWith("messageReply", expect.objectContaining({ replyTo: { operationId: "op-1", authorId: "bob" } }), expect.any(Object));
+    await actions.replyToMessage("channel-message", "Quiet", [], [], { notifyReply: false });
+    expect(live.dispatch.mock.calls[1][1]).not.toHaveProperty("replyTo");
   });
 
   it("clears a committed DM draft after a successful send and adds non-link embeds", async () => {

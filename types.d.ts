@@ -40,7 +40,7 @@ export namespace Mosh {
   /** From the comments plugin. */
   export interface CommentThread { id: ThreadId; scopeType: ScopeType; scopeId: string; title: string | null; visibility: "members" | "moderators" | "private" | (string & {}); source?: { kind: "channel" | "direct.thread" | (string & {}); scopeId: string; messageId: MessageId } | null; privateMemberIds: MemberId[]; lifecycle: "open" | "archived" | "locked" | (string & {}); resolved: boolean; createdBy?: MemberId; createdByName?: string; createdAt: number; lastCommentAt?: number; resolvedAt?: number; resolvedBy?: MemberId; archivedAt?: number; lockedAt?: number; }
   /** From the comments plugin. */
-  export interface Comment { operationId?: string; ledgerId?: string; attachmentIds?: string[]; mentionIds?: MemberId[]; id: CommentId; threadId: ThreadId; scopeType?: ScopeType; scopeId?: string; parentId?: CommentId | null; body: string; authorId: MemberId; authorName?: string; createdAt: number; updatedAt?: number; editedAt?: number; deletedAt?: number | null; deleteReason?: string; reactions: Reactions; }
+  export interface Comment { operationId?: string; ledgerId?: string; attachmentIds?: string[]; id: CommentId; threadId: ThreadId; scopeType?: ScopeType; scopeId?: string; parentId?: CommentId | null; body: string; authorId: MemberId; authorName?: string; createdAt: number; updatedAt?: number; editedAt?: number; deletedAt?: number | null; deleteReason?: string; reactions: Reactions; }
   /** Comments and threads visible in one scope. */
   export interface ScopedComments { threads: CommentThread[]; comments: Comment[]; }
 
@@ -310,24 +310,22 @@ export namespace Mosh {
      * channelId: string, <= 200
      * replyToId: string, <= 200
      * body: text, <= 4000
-     * notifyReply: boolean
-     * mentionIds: array, <= 100
+     * replyTo: object
      * attachmentIds: array
      * tagIds: array, <= 32
      * customMediaRefs: array, <= 64
      */
-    messageReply: { channelId: ChannelId; replyToId: MessageId; body: string; notifyReply?: boolean; mentionIds?: string[]; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
+    messageReply: { channelId: ChannelId; replyToId: MessageId; body: string; replyTo?: { operationId: string; authorId: string }; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
     /**
      * Requires one of `guest`, `member` roles.
      * channelId: string, <= 200
      * body: text, <= 4000
      * embeds: array
-     * mentionIds: array, <= 100
      * attachmentIds: array
      * tagIds: array, <= 32
      * customMediaRefs: array, <= 64
      */
-    messageSend: { channelId: ChannelId; body: string; embeds?: MessageEmbed[]; mentionIds?: string[]; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
+    messageSend: { channelId: ChannelId; body: string; embeds?: MessageEmbed[]; attachmentIds?: string[]; tagIds?: string[]; customMediaRefs?: { mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }[] };
     /**
      * body: text, <= 4000
      * threadId: string
@@ -335,10 +333,9 @@ export namespace Mosh {
      * scopeId: string
      * parentId: string
      * attachmentIds: array
-     * mentionIds: array
-     * notifyReply: boolean
+     * replyTo: object
      */
-    commentsAdd: { body: string; threadId?: ThreadId; parentId?: CommentId; attachmentIds?: string[]; mentionIds?: string[]; notifyReply?: boolean } & Partial<ScopeRef>;
+    commentsAdd: { body: string; threadId?: ThreadId; parentId?: CommentId; attachmentIds?: string[]; replyTo?: { operationId: string; authorId: string } } & Partial<ScopeRef>;
     /**
      * commentId: string
      * reason: string
@@ -551,6 +548,18 @@ export namespace Mosh {
      * description: string
      */
     calendarEventCreate: { title: string; startsAt: number; endsAt?: number; location?: string; description?: string } & ScopeRef;
+    /**
+     * channelId: string
+     * followId: string
+     * grant: object
+     * evidence: object
+     */
+    channelAnnouncementGrant: { channelId: ChannelId; followId: string; grant: { [key: string]: unknown }; evidence: { [key: string]: unknown } };
+    /**
+     * channelId: string
+     * grant: object
+     */
+    channelAnnouncementPublishers: { channelId: ChannelId; grant: { [key: string]: unknown } };
     /**
      * Requires `admin` role.
      * categoryId: string, <= 200
@@ -950,9 +959,10 @@ export namespace Mosh {
      * channelId: string
      * followId: string
      * source: object
-     * publishers: array
+     * grant: object
+     * evidence: object
      */
-    announcementFollow: { channelId: ChannelId; followId: string; source: { [key: string]: unknown }; publishers: unknown[] };
+    announcementFollow: { channelId: ChannelId; followId: string; source: { [key: string]: unknown }; grant: { [key: string]: unknown }; evidence: { [key: string]: unknown } };
     /**
      * Requires `moderator` role.
      * channelId: string
@@ -1201,6 +1211,8 @@ export namespace Mosh {
     reactionToggle: "reaction.toggle";
     calendarEventCancel: "calendar.event.cancel";
     calendarEventCreate: "calendar.event.create";
+    channelAnnouncementGrant: "channel.announcement.grant";
+    channelAnnouncementPublishers: "channel.announcement.publishers";
     categoryCreate: "category.create";
     categoryUpdate: "category.update";
     categoryArchive: "category.archive";
@@ -1324,6 +1336,8 @@ export namespace Mosh {
     reactionToggle: { operationType: "reaction.toggle"; authorize: { roles: ["member"]; scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
     calendarEventCancel: { operationType: "calendar.event.cancel"; authorize: { scoped: { record: { collection: "events"; idField: "eventId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "createdBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     calendarEventCreate: { operationType: "calendar.event.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
+    channelAnnouncementGrant: { operationType: "channel.announcement.grant"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
+    channelAnnouncementPublishers: { operationType: "channel.announcement.publishers"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "admin" } } };
     categoryCreate: { operationType: "category.create"; authorize: { roles: ["admin"] } };
     categoryUpdate: { operationType: "category.update"; authorize: { roles: ["admin"] } };
     categoryArchive: { operationType: "category.archive"; authorize: { roles: ["admin"] } };

@@ -463,7 +463,6 @@ const operations = {
         channelId: p.string({ max: 200 }),
         body: p.text({ max: 4000 }),
         embeds: p.array().optional(),
-        mentionIds: p.array(p.string({ max: 120 }), { max: 100 }).optional(),
         attachmentIds: p.array(p.string({ max: 200 })).optional(),
         tagIds: p.array(p.string({ max: 120 }), { max: 32 }).optional(),
         customMediaRefs: customMediaRefsPayload,
@@ -519,9 +518,9 @@ const operations = {
       payload: {
         channelId: p.string({ max: 200 }),
         replyToId: p.string({ max: 200 }),
-        notifyReply: p.boolean().optional(),
-        body: p.text({ max: 4000 }),
-        mentionIds: p.array(p.string({ max: 120 }), { max: 100 }).optional(),
+        // The replied message's operation and author; the author is notified. Omitted when the author is not notified.
+        replyTo: p.object({ operationId: p.string({ max: 200 }), authorId: p.string({ max: 200 }) }).optional(),
+        body: p.text({ max: 4000, replyTo: "replyTo" }),
         attachmentIds: p.array(p.string({ max: 200 })).optional(),
         tagIds: p.array(p.string({ max: 120 }), { max: 32 }).optional(),
         customMediaRefs: customMediaRefsPayload,
@@ -932,8 +931,9 @@ const operations = {
  * presentation expressions, and asks the relay to push to the recipients'
  * subscribed devices. The host authorizes each recipient against the current
  * scope before it encrypts a delivery for that recipient's device.
- * These presentations contain no message body. The host resolves mention
- * membership from the accepted operation and applies each recipient's settings.
+ * These presentations contain no message body. Without an audience or scope a
+ * definition notifies the members of the operation's scope; mentions and
+ * replies written in text fields notify the addressed members on their own.
  */
 const notifications = {
   followedAnnouncement: {
@@ -956,44 +956,22 @@ const notifications = {
     read: { scopeKey: "thread:$payload.threadId", cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" }, defaultPolicy: "manual" },
     delivery: { collapse: "scope" },
   },
-  messageMention: {
-    kind: "mosh.message.mention",
+  // Mentions and replies notify the addressed members through the platform ("mtn.mention", "mtn.reply").
+  // These notify everyone else who can view the channel, as their notification settings allow.
+  channelMessage: {
+    kind: "mosh.channel.message",
     on: { action: "messageSend" },
-    audience: { scopeMembers: true, excludeActor: true },
-    scope: { type: "channel", id: "$payload.channelId" },
-    presentation: {
-      title: { $expr: "$actor.displayName", fallback: "New mention" },
-      body: "sent a message",
-    },
+    presentation: { title: { $expr: "$actor.displayName", fallback: "New message" }, body: "sent a message" },
     link: { route: "channel", params: { channelId: "$payload.channelId", messageId: "$operation.id" } },
-    read: {
-      scopeKey: "channel:$payload.channelId",
-      cursor: {
-        createdAt: "$operation.createdAt",
-        operationId: "$operation.id",
-      },
-      defaultPolicy: "route-visible",
-    },
+    read: { defaultPolicy: "route-visible" },
     delivery: { collapse: "scope" },
   },
-  replyMention: {
-    kind: "mosh.reply.mention",
+  channelReply: {
+    kind: "mosh.channel.reply",
     on: { action: "messageReply" },
-    audience: { scopeMembers: true, excludeActor: true },
-    scope: { type: "channel", id: "$payload.channelId" },
-    presentation: {
-      title: { $expr: "$actor.displayName", fallback: "New mention" },
-      body: "replied to a message",
-    },
+    presentation: { title: { $expr: "$actor.displayName", fallback: "New message" }, body: "replied to a message" },
     link: { route: "channel", params: { channelId: "$payload.channelId", messageId: "$operation.id" } },
-    read: {
-      scopeKey: "channel:$payload.channelId",
-      cursor: {
-        createdAt: "$operation.createdAt",
-        operationId: "$operation.id",
-      },
-      defaultPolicy: "route-visible",
-    },
+    read: { defaultPolicy: "route-visible" },
     delivery: { collapse: "scope" },
   },
   directMessage: {

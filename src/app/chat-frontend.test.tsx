@@ -1097,10 +1097,10 @@ describe("ChatApp", () => {
       type: "messageSend",
       schemaAction: "messageSend",
       payload: {
-        body: "@[lee] can you review this?",
-        mentionIds: ["lee"]
+        body: "@[lee] can you review this?"
       }
     });
+    expect(sent[0].payload).not.toHaveProperty("mentionIds");
   });
 
   it("uses Enter and arrow keys to pick mention suggestions without submitting", async () => {
@@ -1197,8 +1197,7 @@ describe("ChatApp", () => {
       type: "messageSend",
       schemaAction: "messageSend",
       payload: {
-        body: "@[guest_650] what's up",
-        mentionIds: ["guest_650"]
+        body: "@[guest_650] what's up"
       }
     });
   });
@@ -1218,7 +1217,7 @@ describe("ChatApp", () => {
       schemaAction: "messageSend",
       payload: {
         channelId: "general",
-        mentionIds: ["lee"]
+        body: "@[lee], can you review this?"
       }
     });
   });

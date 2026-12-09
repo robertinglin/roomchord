@@ -1,7 +1,7 @@
 import { latestDirectMessageTime } from "@entities/chat/model/state";
-import { parseMentionedMemberIds } from "@entities/chat/model/mentions";
 import { dispatchRecoverableMessage, sendRejected } from "@entities/chat/model/recoverableSend";
 import type { MessageSendOptions } from "@shared/lib/draftStorage";
+import { canonicalMentions } from "@entities/chat/model/mentions";
 import type { ChannelId, MemberId, Message, MessageId } from "@entities/chat/model/types";
 import type { MessageForwardTarget } from "@entities/chat/model/messageForwardingTypes";
 import {
@@ -45,18 +45,14 @@ export function messageActions(input: ChatActionHandlersInput) {
   const { live, ui, view } = input;
   const { dispatch, state } = live;
 
-  // Notifications are now declarative: the app schema's `notifications` block
-  // tells the SDK NotificationRuntime to push on accepted operations. We only
-  // surface the data its audience expressions need. Mentions can only be
-  // resolved client-side (member names live here), so we attach the resolved
-  // recipient ids as `mentionIds`; the relay still never sees message content.
+  // Notifications are declarative: the platform notifies `@[memberId]` mentions in the
+  // body and the author named by a reply's `replyTo`.
   async function sendChannelMessageToChannel(channelId: string, body: string, attachmentIds: string[] = [], tagIds: string[] = [], options: MessageSendOptions = {}) {
     if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
     if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a message or attach a file.");
     const embeds = messageEmbeds(body);
-    const mentionIds = parseMentionedMemberIds(body, view.memberNamesById);
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
-    const payload = { channelId: channelId as ChannelId, body, embeds, mentionIds: mentionIds as MemberId[], attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) };
+    const payload = { channelId: channelId as ChannelId, body: canonicalMentions(body, view.memberNamesById), embeds, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) };
     await dispatchRecoverableMessage(live, "messageSend", payload, options);
     for (const embed of embeds) {
       if (embed.provider === "link") continue;
@@ -165,11 +161,11 @@ export function messageActions(input: ChatActionHandlersInput) {
     }
     if (!view.currentChannelId) throw sendRejected("The channel is unavailable.");
     if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
-    const mentionIds = parseMentionedMemberIds(body, view.memberNamesById);
-    const replyAuthor = state.messages?.[replyToId as MessageId]?.authorId;
-    if (options.notifyReply !== false && replyAuthor && replyAuthor !== live.actor.memberId && !mentionIds.includes(replyAuthor)) mentionIds.push(replyAuthor);
+    // Naming the replied operation and author notifies that author; leaving it out keeps the reply quiet for them.
+    const replied = options.notifyReply === false ? undefined : state.messages?.[replyToId as MessageId];
+    const replyTo = replied?.operationId && replied.authorId ? { operationId: replied.operationId, authorId: replied.authorId } : undefined;
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
-    await dispatchRecoverableMessage(live, "messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, body, mentionIds: mentionIds as MemberId[], ...(options.notifyReply === false ? { notifyReply: false } : {}), attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) }, options);
+    await dispatchRecoverableMessage(live, "messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, ...(replyTo ? { replyTo } : {}), body: canonicalMentions(body, view.memberNamesById), attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) }, options);
   }
 
   async function reactToMessage(messageId: string, emoji: string) {

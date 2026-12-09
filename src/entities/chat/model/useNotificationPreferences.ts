@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Room } from "@mtngg/sdk/client";
 import type {
+  NotificationClientResolutionOptions,
   NotificationPreferencesClient,
   NotificationPreferencesDocument,
   NotificationMode,
@@ -17,7 +18,7 @@ export type NotificationPreferencesController = {
   followed(threadId: string): boolean;
   preference(scope: NotificationScope): NotificationPreference | undefined;
   ready: boolean;
-  resolve(scope: NotificationScope, categoryId?: string): NotificationResolution;
+  resolve(scope: NotificationScope, options?: NotificationClientResolutionOptions): NotificationResolution;
   setFollowed(threadId: string, followed: boolean): Promise<void>;
   setMode(scope: NotificationScope, mode: NotificationMode): Promise<void>;
   setMute(scope: NotificationScope, mute: NotificationMute): Promise<void>;
@@ -52,7 +53,7 @@ export function useNotificationPreferences(live: Room<Mosh>): NotificationPrefer
     followed: (threadId: string) => client.isThreadFollowed(threadId),
     preference: (scope: NotificationScope) => client.get(scope),
     ready: Boolean(document) && !error,
-    resolve: (scope: NotificationScope, categoryId?: string) => client.resolve(scope, categoryId ? { categoryId } : undefined),
+    resolve: (scope: NotificationScope, options?: NotificationClientResolutionOptions) => client.resolve(scope, options),
     async setFollowed(threadId: string, followed: boolean) {
       if (followed) await client.followThread(threadId);
       else await client.unfollowThread(threadId);

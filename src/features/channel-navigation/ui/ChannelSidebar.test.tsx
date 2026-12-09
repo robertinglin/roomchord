@@ -80,7 +80,7 @@ describe("ChannelSidebar", () => {
     fireEvent.mouseEnter(screen.getByRole("menuitem", { name: "Notification Settings" }));
     expect(screen.getByRole("menuitemradio", { name: "Use Category Default" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Nothing" }));
-    expect(notificationPreferences.setMode).toHaveBeenCalledWith({ type: "channel", roomId: "room-one", channelId: "general" }, "none");
+    expect(notificationPreferences.setMode).toHaveBeenCalledWith({ type: "scope", roomId: "room-one", scopeType: "channel", scopeId: "general" }, "none");
   });
 
   it("provides the full voice-channel context menu and toggles name visibility", async () => {
@@ -112,7 +112,7 @@ describe("ChannelSidebar", () => {
     expect(screen.getByRole("menuitem", { name: "Edit Channel" })).toBeInTheDocument();
     fireEvent.mouseEnter(screen.getByRole("menuitem", { name: "Notification Settings" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Only @mentions" }));
-    expect(notificationPreferences.setMode).toHaveBeenCalledWith({ type: "channel", roomId: "room-one", channelId: "voice-chat" }, "mentions");
+    expect(notificationPreferences.setMode).toHaveBeenCalledWith({ type: "scope", roomId: "room-one", scopeType: "channel", scopeId: "voice-chat" }, "mentions");
     await act(async () => undefined);
     fireEvent.contextMenu(voiceChannel, { clientX: 40, clientY: 40 });
     fireEvent.click(screen.getByRole("menuitem", { name: "Open Chat" }));

@@ -1,7 +1,7 @@
 import type { CommentId, CommentThread, ThreadId } from "@entities/chat/model/types";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
 import { dispatchRecoverableMessage, sendRejected } from "@entities/chat/model/recoverableSend";
-import { parseMentionedMemberIds } from "@entities/chat/model/mentions";
+import { canonicalMentions } from "@entities/chat/model/mentions";
 import type { MessageSendOptions } from "@shared/lib/draftStorage";
 
 export type CommentThreadSource = {
@@ -42,15 +42,14 @@ export function threadActions(input: ChatActionHandlersInput) {
     if (!body.trim() && !attachmentIds.length) throw sendRejected("Write a reply or attach a file.");
     const thread = live.state.commentThreads?.[threadId as ThreadId];
     if (!thread) throw sendRejected("This thread is unavailable.");
-    const mentionIds = parseMentionedMemberIds(body, input.view.memberNamesById);
     const parent = parentId ? Object.values(live.state.comments || {}).find((comment) => comment.id === parentId) : undefined;
-    if (parent && options.notifyReply !== false && parent.authorId !== live.actor.memberId && !mentionIds.includes(parent.authorId)) mentionIds.push(parent.authorId);
+    // Naming the parent's operation and author notifies that author.
+    const replyTo = options.notifyReply !== false && parent?.operationId && parent.authorId ? { operationId: parent.operationId, authorId: parent.authorId } : undefined;
     await dispatchRecoverableMessage(live, "commentsAdd", {
       threadId: threadId as ThreadId,
-      body: body.trim(),
+      body: canonicalMentions(body.trim(), input.view.memberNamesById),
       attachmentIds,
-      mentionIds,
-      ...(options.notifyReply === false ? { notifyReply: false } : {}),
+      ...(replyTo ? { replyTo } : {}),
       ...(thread?.scopeType ? { scopeType: thread.scopeType, scopeId: thread.scopeId } : {}),
       ...(parentId ? { parentId: parentId as CommentId } : {})
     }, options);

@@ -323,7 +323,6 @@ export function ChannelSidebar({
                           onMarkRead={voiceTextChannel ? () => onMarkRead?.(voiceTextChannel.id) : undefined}
                           room={item.room}
                           roomId={roomId}
-                          categoryId={group.categoryId}
                           onOpenChat={openChat}
                           onInvite={onOpenInvites ? () => onOpenInvites({ scopeType: "media-room", scopeId: item.id }) : voice.onOpenInvites}
                           onOpenSettings={voice.onOpenSettings ? () => voice.onOpenSettings?.(item.id) : undefined}

@@ -9,7 +9,7 @@
     "id": "gg.mtn.mosh",
     "name": "Mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-dc55db16d51fa1251c83c8356bb4e8204be32acb654e5050b72abeef132bdbaa",
+    "protocolHash": "sha256-f8731cdc51ffc0e2ffec591645fc43b976da61df48b7cbd9174947191043684e",
     "publisher": {
       "id": "gg.mtn.schema",
       "name": "mtn Schema Builder",
@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-06fe10cacfea8a90ebe0c8d33047cb407cfa4cccaa9804f39bd259edad1da57c"
+      "integrity": "sha256-0c00fc1fd8c1f9cbb8f44de43561ebd5735e94810f22a528f90e84a62f61a5dc"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-59ab5e96ed583e6aba2cf4287f9c829259e999bed1a4dafcdd14797dc048b16d",
+        "integrity": "sha256-a289c56e3bf4fc9dcbe36d279625919c1617ba6bb81d1ecedf354877fb43d0ba",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -39,10 +39,10 @@
       }
     ],
     "compatibility": {
-      "operationSchemaHash": "sha256-359d873d10e8395c919ed66de0e44ece96b66bba5acf2fb75413c972c94a44e5",
+      "operationSchemaHash": "sha256-0051c52d24de6454bde9e20f6cc7c77f94bb9d6dc60db3b903e9dfb54b1ad8d4",
       "stateSchemaHash": "sha256-9d18cb41f3df706a302c8d7a6889ed020250c60445258a07fdd331df0e5a1942",
-      "pluginGraphHash": "sha256-01cb121b33b044906e14b17f8e154e01e5b7c88d6d30e4874aac348a0f194052",
-      "compositionSchemaHash": "sha256-ff96c1e787dfbe1cf5aa41bb170a9111303a3fe2c0ae0e72cbcf7a9ae6995a11"
+      "pluginGraphHash": "sha256-acef88509f529da8417f8360108dba5fc0cf56afc4dee18e3e1e37013953c3eb",
+      "compositionSchemaHash": "sha256-0339f240a0d11395bdd6eb389e5e5f95992f8ae59bc5a5b658996e92f2c20f9c"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -76,7 +76,7 @@
     "id": "gg.mtn.mosh.host",
     "appPackId": "gg.mtn.mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-dc55db16d51fa1251c83c8356bb4e8204be32acb654e5050b72abeef132bdbaa",
+    "protocolHash": "sha256-f8731cdc51ffc0e2ffec591645fc43b976da61df48b7cbd9174947191043684e",
     "plugins": [
       {
         "id": "gg.mtn.mosh.plugin",
@@ -152,7 +152,7 @@
       }
     ],
     "compatibility": {
-      "pluginGraphHash": "sha256-01cb121b33b044906e14b17f8e154e01e5b7c88d6d30e4874aac348a0f194052"
+      "pluginGraphHash": "sha256-acef88509f529da8417f8360108dba5fc0cf56afc4dee18e3e1e37013953c3eb"
     },
     "runtime": {
       "minMtnVersion": "0.1.0",
@@ -321,7 +321,7 @@
         {
           "appPackId": "gg.mtn.mosh",
           "appPackRange": "^1.0.0",
-          "appProtocolHash": "sha256-dc55db16d51fa1251c83c8356bb4e8204be32acb654e5050b72abeef132bdbaa",
+          "appProtocolHash": "sha256-f8731cdc51ffc0e2ffec591645fc43b976da61df48b7cbd9174947191043684e",
           "pluginIds": [
             "gg.mtn.examples.plugins.attachments",
             "gg.mtn.examples.plugins.calendar",
@@ -336,7 +336,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-ff96c1e787dfbe1cf5aa41bb170a9111303a3fe2c0ae0e72cbcf7a9ae6995a11"
+          "compositionSchemaHash": "sha256-0339f240a0d11395bdd6eb389e5e5f95992f8ae59bc5a5b658996e92f2c20f9c"
         }
       ],
       "recommendedFor": {
@@ -1308,14 +1308,6 @@
                 "embeds": {
                   "type": "array"
                 },
-                "mentionIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "max": 120
-                  },
-                  "max": 100
-                },
                 "attachmentIds": {
                   "type": "array",
                   "items": {
@@ -1479,20 +1471,24 @@
                 "body": {
                   "type": "text",
                   "max": 4000,
-                  "nonEmpty": false
+                  "nonEmpty": false,
+                  "replyTo": "replyTo"
                 }
               },
               "optional": {
-                "notifyReply": {
-                  "type": "boolean"
-                },
-                "mentionIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "max": 120
+                "replyTo": {
+                  "type": "object",
+                  "required": {
+                    "operationId": {
+                      "type": "string",
+                      "max": 200
+                    },
+                    "authorId": {
+                      "type": "string",
+                      "max": 200
+                    }
                   },
-                  "max": 100
+                  "additional": false
                 },
                 "attachmentIds": {
                   "type": "array",
@@ -2426,7 +2422,8 @@
                   "body": {
                     "type": "text",
                     "max": 4000,
-                    "nonEmpty": false
+                    "nonEmpty": false,
+                    "replyTo": "replyTo"
                   }
                 },
                 "optional": {
@@ -2448,14 +2445,16 @@
                       "type": "string"
                     }
                   },
-                  "mentionIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
+                  "replyTo": {
+                    "type": "object",
+                    "required": {
+                      "operationId": {
+                        "type": "string"
+                      },
+                      "authorId": {
+                        "type": "string"
+                      }
                     }
-                  },
-                  "notifyReply": {
-                    "type": "boolean"
                   }
                 }
               },
@@ -2501,7 +2500,6 @@
                     "parentId": "$payload.parentId",
                     "body": "$payload.body",
                     "attachmentIds": "$payload.attachmentIds",
-                    "mentionIds": "$payload.mentionIds",
                     "operationId": "$operation.id",
                     "ledgerId": "$operation.ledgerId",
                     "authorId": "$actor.memberId",
@@ -4505,6 +4503,7 @@
             "initial": {
               "channels": {},
               "activity": [],
+              "announcementGrants": {},
               "announcementFollows": {},
               "announcementPublications": {},
               "announcementDeliveries": {}
@@ -4514,7 +4513,29 @@
             "channels": "channels"
           },
           "operations": {
+            "channel.announcement.publishers": {
+              "payload": {},
+              "authorize": {
+                "scoped": {
+                  "scopeType": "channel",
+                  "payloadScopeIdField": "channelId",
+                  "minimumLevel": "admin"
+                }
+              },
+              "effects": []
+            },
             "channel.announcement.follow": {
+              "payload": {},
+              "authorize": {
+                "scoped": {
+                  "scopeType": "channel",
+                  "payloadScopeIdField": "channelId",
+                  "minimumLevel": "moderator"
+                }
+              },
+              "effects": []
+            },
+            "channel.announcement.grant": {
               "payload": {},
               "authorize": {
                 "scoped": {
@@ -4871,7 +4892,8 @@
             "body": {
               "type": "text",
               "max": 4000,
-              "nonEmpty": false
+              "nonEmpty": false,
+              "replyTo": "replyTo"
             }
           },
           "optional": {
@@ -4893,14 +4915,16 @@
                 "type": "string"
               }
             },
-            "mentionIds": {
-              "type": "array",
-              "items": {
-                "type": "string"
+            "replyTo": {
+              "type": "object",
+              "required": {
+                "operationId": {
+                  "type": "string"
+                },
+                "authorId": {
+                  "type": "string"
+                }
               }
-            },
-            "notifyReply": {
-              "type": "boolean"
             }
           },
           "authorize": {
@@ -5989,6 +6013,56 @@
         }
       },
       {
+        "name": "channelAnnouncementGrant",
+        "plugin": "channels",
+        "type": "channel.announcement.grant",
+        "payloadSchema": {
+          "required": {
+            "channelId": {
+              "type": "string"
+            },
+            "followId": {
+              "type": "string"
+            },
+            "grant": {
+              "type": "object"
+            },
+            "evidence": {
+              "type": "object"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "scopeType": "channel",
+              "payloadScopeIdField": "channelId",
+              "minimumLevel": "moderator"
+            }
+          }
+        }
+      },
+      {
+        "name": "channelAnnouncementPublishers",
+        "plugin": "channels",
+        "type": "channel.announcement.publishers",
+        "payloadSchema": {
+          "required": {
+            "channelId": {
+              "type": "string"
+            },
+            "grant": {
+              "type": "object"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "scopeType": "channel",
+              "payloadScopeIdField": "channelId",
+              "minimumLevel": "admin"
+            }
+          }
+        }
+      },
+      {
         "name": "categoryCreate",
         "plugin": "primary",
         "type": "category.create",
@@ -6887,8 +6961,8 @@
             "collapse": "scope"
           }
         },
-        "messageMention": {
-          "kind": "mosh.message.mention",
+        "channelMessage": {
+          "kind": "mosh.channel.message",
           "on": {
             "action": "messageSend"
           },
@@ -6896,14 +6970,10 @@
             "scopeMembers": true,
             "excludeActor": true
           },
-          "scope": {
-            "type": "channel",
-            "id": "$payload.channelId"
-          },
           "presentation": {
             "title": {
               "$expr": "$actor.displayName",
-              "fallback": "New mention"
+              "fallback": "New message"
             },
             "body": "sent a message"
           },
@@ -6915,19 +6985,14 @@
             }
           },
           "read": {
-            "scopeKey": "channel:$payload.channelId",
-            "cursor": {
-              "createdAt": "$operation.createdAt",
-              "operationId": "$operation.id"
-            },
             "defaultPolicy": "route-visible"
           },
           "delivery": {
             "collapse": "scope"
           }
         },
-        "replyMention": {
-          "kind": "mosh.reply.mention",
+        "channelReply": {
+          "kind": "mosh.channel.reply",
           "on": {
             "action": "messageReply"
           },
@@ -6935,14 +7000,10 @@
             "scopeMembers": true,
             "excludeActor": true
           },
-          "scope": {
-            "type": "channel",
-            "id": "$payload.channelId"
-          },
           "presentation": {
             "title": {
               "$expr": "$actor.displayName",
-              "fallback": "New mention"
+              "fallback": "New message"
             },
             "body": "replied to a message"
           },
@@ -6954,11 +7015,6 @@
             }
           },
           "read": {
-            "scopeKey": "channel:$payload.channelId",
-            "cursor": {
-              "createdAt": "$operation.createdAt",
-              "operationId": "$operation.id"
-            },
             "defaultPolicy": "route-visible"
           },
           "delivery": {
@@ -7084,7 +7140,7 @@
         }
       }
     },
-    "schemaHash": "sha256-ff96c1e787dfbe1cf5aa41bb170a9111303a3fe2c0ae0e72cbcf7a9ae6995a11"
+    "schemaHash": "sha256-0339f240a0d11395bdd6eb389e5e5f95992f8ae59bc5a5b658996e92f2c20f9c"
   },
   "artifacts": {
     "composition": {
@@ -7953,14 +8009,6 @@
               "embeds": {
                 "type": "array"
               },
-              "mentionIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "max": 120
-                },
-                "max": 100
-              },
               "attachmentIds": {
                 "type": "array",
                 "items": {
@@ -8124,20 +8172,24 @@
               "body": {
                 "type": "text",
                 "max": 4000,
-                "nonEmpty": false
+                "nonEmpty": false,
+                "replyTo": "replyTo"
               }
             },
             "optional": {
-              "notifyReply": {
-                "type": "boolean"
-              },
-              "mentionIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "max": 120
+              "replyTo": {
+                "type": "object",
+                "required": {
+                  "operationId": {
+                    "type": "string",
+                    "max": 200
+                  },
+                  "authorId": {
+                    "type": "string",
+                    "max": 200
+                  }
                 },
-                "max": 100
+                "additional": false
               },
               "attachmentIds": {
                 "type": "array",
@@ -8978,7 +9030,8 @@
             "body": {
               "type": "text",
               "max": 4000,
-              "nonEmpty": false
+              "nonEmpty": false,
+              "replyTo": "replyTo"
             }
           },
           "optional": {
@@ -9000,14 +9053,16 @@
                 "type": "string"
               }
             },
-            "mentionIds": {
-              "type": "array",
-              "items": {
-                "type": "string"
+            "replyTo": {
+              "type": "object",
+              "required": {
+                "operationId": {
+                  "type": "string"
+                },
+                "authorId": {
+                  "type": "string"
+                }
               }
-            },
-            "notifyReply": {
-              "type": "boolean"
             }
           },
           "authorize": {
@@ -10059,6 +10114,54 @@
               "payloadScopeTypeField": "scopeType",
               "payloadScopeIdField": "scopeId",
               "minimumLevel": "editor"
+            }
+          }
+        }
+      },
+      "channelAnnouncementGrant": {
+        "plugin": "channels",
+        "type": "channel.announcement.grant",
+        "payloadSchema": {
+          "required": {
+            "channelId": {
+              "type": "string"
+            },
+            "followId": {
+              "type": "string"
+            },
+            "grant": {
+              "type": "object"
+            },
+            "evidence": {
+              "type": "object"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "scopeType": "channel",
+              "payloadScopeIdField": "channelId",
+              "minimumLevel": "moderator"
+            }
+          }
+        }
+      },
+      "channelAnnouncementPublishers": {
+        "plugin": "channels",
+        "type": "channel.announcement.publishers",
+        "payloadSchema": {
+          "required": {
+            "channelId": {
+              "type": "string"
+            },
+            "grant": {
+              "type": "object"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "scopeType": "channel",
+              "payloadScopeIdField": "channelId",
+              "minimumLevel": "admin"
             }
           }
         }
