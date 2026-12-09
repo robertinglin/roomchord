@@ -99,6 +99,7 @@ export function useChatViewData(input: ChatViewDataInput) {
     return visible;
   }, [actorCanReceiveDirectMessages, directGroups, input.activeDirectCallMemberIds, input.activeDirectCallThreadId, input.closedDirectThreads, input.draftDirectThread, live.actor.memberId, state]);
   const memberNamesById = useMemo(() => memberNamesForState(state, live.actor, input.memberPreferences), [input.memberPreferences, live.actor, state.members, state.presence]);
+  const memberUsernamesById = useMemo(() => memberNamesForState(state, live.actor), [live.actor, state.members, state.presence]);
   const memberAvatarsById = useMemo(() => memberAvatarsForState(state, live.actor), [live.actor, state.members, state.presence]);
   const topicUnreadCounts = useMemo(() => {
     const readTags = state.members?.[live.actor.memberId]?.readTags || {};
@@ -228,6 +229,7 @@ export function useChatViewData(input: ChatViewDataInput) {
     joinedRoomId,
     memberAvatarsById,
     memberNamesById,
+    memberUsernamesById,
     reconnectRoom,
     roomLabel,
     roomName,

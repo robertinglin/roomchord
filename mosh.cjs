@@ -938,12 +938,12 @@ const operations = {
 const notifications = {
   followedAnnouncement: {
     kind: "mosh.announcement",
-    on: { action: "announcementDeliver" },
+    on: { action: "scope.announcement.deliver" },
     audience: { scopeMembers: true, excludeActor: true },
-    scope: { type: "channel", id: "$payload.channelId" },
+    scope: { type: "channel", id: "$operation.scopeId" },
     presentation: { title: "New announcement", body: "A followed channel published an announcement" },
-    link: { route: "channel", params: { channelId: "$payload.channelId" } },
-    read: { scopeKey: "channel:$payload.channelId", cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" }, defaultPolicy: "route-visible" },
+    link: { route: "channel", params: { channelId: "$operation.scopeId" } },
+    read: { scopeKey: "channel:$operation.scopeId", cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" }, defaultPolicy: "route-visible" },
     delivery: { collapse: "scope" },
   },
   threadMessage: {
@@ -1293,26 +1293,6 @@ const app = defineApp({
       plugin: "calendar",
       type: "calendar.notification.read",
       requiredRole: "member",
-    },
-    announcementFollow: {
-      plugin: "channels", type: "channel.announcement.follow", requiredRole: "moderator",
-      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
-    },
-    announcementUnfollow: {
-      plugin: "channels", type: "channel.announcement.unfollow", requiredRole: "moderator",
-      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
-    },
-    announcementPublish: {
-      plugin: "channels", type: "channel.announcement.publish", requiredRole: "moderator",
-      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
-    },
-    announcementRevise: {
-      plugin: "channels", type: "channel.announcement.revise", requiredRole: "moderator",
-      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
-    },
-    announcementDeliver: {
-      plugin: "channels", type: "channel.announcement.deliver", requiredRole: "moderator",
-      authorize: { scoped: { scopeType: "channel", payloadScopeIdField: "channelId", minimumLevel: "moderator" } },
     },
     channelKindCreate: {
       plugin: "channels",

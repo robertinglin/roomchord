@@ -370,7 +370,8 @@ export function ChatSidebar({
         onOpenRoom={(id) => { void social.openRoom(id).catch(() => undefined); }}
         onOpenConversation={(conversation) => {
           if (conversation.roomId !== roomName) { void social.openConversation(conversation.id).catch(() => undefined); return; }
-          if (conversation.scopeType === "channel") ui.selectChannel(conversation.scopeId || "general"); else ui.selectDirectThread(conversation.threadId);
+          if (conversation.independent) { if (conversation.scopeType === "channel" && conversation.scopeId) ui.selectChannel(conversation.scopeId); }
+          else ui.selectDirectThread(conversation.threadId);
           setContactsOpen(false); handleNavigate();
         }} />
     </Modal> : null}

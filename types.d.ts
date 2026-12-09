@@ -549,18 +549,6 @@ export namespace Mosh {
      */
     calendarEventCreate: { title: string; startsAt: number; endsAt?: number; location?: string; description?: string } & ScopeRef;
     /**
-     * channelId: string
-     * followId: string
-     * grant: object
-     * evidence: object
-     */
-    channelAnnouncementGrant: { channelId: ChannelId; followId: string; grant: { [key: string]: unknown }; evidence: { [key: string]: unknown } };
-    /**
-     * channelId: string
-     * grant: object
-     */
-    channelAnnouncementPublishers: { channelId: ChannelId; grant: { [key: string]: unknown } };
-    /**
      * Requires `admin` role.
      * categoryId: string, <= 200
      * name: string, <= 80
@@ -956,41 +944,6 @@ export namespace Mosh {
     calendarNotificationRead: { notificationId: string };
     /**
      * Requires `moderator` role.
-     * channelId: string
-     * followId: string
-     * source: object
-     * grant: object
-     * evidence: object
-     */
-    announcementFollow: { channelId: ChannelId; followId: string; source: { [key: string]: unknown }; grant: { [key: string]: unknown }; evidence: { [key: string]: unknown } };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * followId: string
-     */
-    announcementUnfollow: { channelId: ChannelId; followId: string };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * proof: object
-     */
-    announcementPublish: { channelId: ChannelId; proof: { [key: string]: unknown } };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * followId: string
-     * proof: object
-     */
-    announcementRevise: { channelId: ChannelId; followId: string; proof: { [key: string]: unknown } };
-    /**
-     * Requires `moderator` role.
-     * channelId: string
-     * followId: string
-     * proof: object
-     */
-    announcementDeliver: { channelId: ChannelId; followId: string; proof: { [key: string]: unknown } };
-    /**
-     * Requires `moderator` role.
      * scopeType: string
      * scopeId: string
      * name: string
@@ -1211,8 +1164,6 @@ export namespace Mosh {
     reactionToggle: "reaction.toggle";
     calendarEventCancel: "calendar.event.cancel";
     calendarEventCreate: "calendar.event.create";
-    channelAnnouncementGrant: "channel.announcement.grant";
-    channelAnnouncementPublishers: "channel.announcement.publishers";
     categoryCreate: "category.create";
     categoryUpdate: "category.update";
     categoryArchive: "category.archive";
@@ -1263,11 +1214,6 @@ export namespace Mosh {
     calendarEventUpdate: "calendar.event.update";
     calendarEventRsvp: "calendar.event.rsvp";
     calendarNotificationRead: "calendar.notification.read";
-    announcementFollow: "channel.announcement.follow";
-    announcementUnfollow: "channel.announcement.unfollow";
-    announcementPublish: "channel.announcement.publish";
-    announcementRevise: "channel.announcement.revise";
-    announcementDeliver: "channel.announcement.deliver";
     channelKindCreate: "channel.create";
     channelPostingPolicy: "channel.posting.policy";
     channelThreadPolicy: "channel.thread.policy";
@@ -1336,8 +1282,6 @@ export namespace Mosh {
     reactionToggle: { operationType: "reaction.toggle"; authorize: { roles: ["member"]; scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
     calendarEventCancel: { operationType: "calendar.event.cancel"; authorize: { scoped: { record: { collection: "events"; idField: "eventId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "createdBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     calendarEventCreate: { operationType: "calendar.event.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
-    channelAnnouncementGrant: { operationType: "channel.announcement.grant"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
-    channelAnnouncementPublishers: { operationType: "channel.announcement.publishers"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "admin" } } };
     categoryCreate: { operationType: "category.create"; authorize: { roles: ["admin"] } };
     categoryUpdate: { operationType: "category.update"; authorize: { roles: ["admin"] } };
     categoryArchive: { operationType: "category.archive"; authorize: { roles: ["admin"] } };
@@ -1388,11 +1332,6 @@ export namespace Mosh {
     calendarEventUpdate: { operationType: "calendar.event.update"; authorize: { scoped: { record: { collection: "events"; idField: "eventId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "createdBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     calendarEventRsvp: { operationType: "calendar.event.rsvp"; authorize: { roles: ["member"] } };
     calendarNotificationRead: { operationType: "calendar.notification.read"; authorize: { roles: ["member"] } };
-    announcementFollow: { operationType: "channel.announcement.follow"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
-    announcementUnfollow: { operationType: "channel.announcement.unfollow"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
-    announcementPublish: { operationType: "channel.announcement.publish"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
-    announcementRevise: { operationType: "channel.announcement.revise"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
-    announcementDeliver: { operationType: "channel.announcement.deliver"; authorize: { scoped: { scopeType: "channel"; payloadScopeIdField: "channelId"; minimumLevel: "moderator" } } };
     channelKindCreate: { operationType: "channel.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "moderator" } } };
     channelPostingPolicy: { operationType: "channel.posting.policy"; authorize: { roles: ["moderator"] } };
     channelThreadPolicy: { operationType: "channel.thread.policy"; authorize: { roles: ["moderator"] } };

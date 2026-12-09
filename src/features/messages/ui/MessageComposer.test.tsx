@@ -195,6 +195,31 @@ describe("MessageComposer attachment-only send gates", () => {
     expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
   });
 
+  it("refuses a name more than one member has until one is picked from the @ list", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<MessageComposer memberNamesById={{ lee: "Lee", lee_2: "Lee" }} mode="channel" onCancelReply={vi.fn()} onSend={onSend} title="# general" />);
+    const editor = screen.getByRole("textbox", { name: "Message # general" });
+    await user.type(editor, "hi @Lee ");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("More than one member is called @Lee");
+  });
+
+  it("shows the username next to a nickname in the @ list", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<MessageComposer memberNamesById={{ lee: "Leelee", lee_2: "Lee" }} memberUsernamesById={{ lee: "Lee", lee_2: "Lee" }} mode="channel" onCancelReply={vi.fn()} onSend={onSend} title="# general" />);
+    const editor = screen.getByRole("textbox", { name: "Message # general" });
+    await user.type(editor, "@Lee");
+    const options = screen.getAllByRole("option").map((option) => option.textContent?.replace(/\s+/g, " ").trim());
+    expect(options.slice(0, 2)).toEqual(["Leelee Lee", "Lee"]);
+    await user.click(screen.getAllByRole("option")[0]);
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    expect(onSend).toHaveBeenCalledWith("@[lee]", undefined, expect.anything());
+  });
+
   it("handles disabled controls and the link insertion action", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();

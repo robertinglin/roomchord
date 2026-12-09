@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { Message } from "@entities/chat/model/types";
 import { InlineEmojiPicker } from "@features/messages/ui/InlineEmojiPicker";
 import { authorName, previewText } from "@features/messages/model/messageDisplay";
-import { mentionToken, roleMentionToken } from "@entities/chat/model/mentions";
+import { ambiguousMentionNames, canonicalMentions, memberNameIndex, mentionToken, roleMentionToken } from "@entities/chat/model/mentions";
 import type { PendingComposerText } from "@entities/chat/model/chatUiStore";
 import { Button, ExternalLinkGlyph, SendGlyph, SmileGlyph } from "@shared/ui/design";
 import { tokens } from "../../../shared/ui/theme.stylex";
@@ -20,7 +20,7 @@ type SavedComposerDraft = { body: string; tagIds: string[]; replyToId?: string; 
 const ZWSP = "\u200B"; // zero-width space used as a caret anchor around pills
 const MENTION_QUERY_RE = /(?:^|[\s\u200B])@([^\n@]*)$/u;
 
-type MentionCandidate = { id: string; name: string };
+type MentionCandidate = { id: string; name: string; username?: string };
 
 const styles = stylex.create({
   wrap: {
@@ -123,6 +123,7 @@ const styles = stylex.create({
     ":hover": { backgroundColor: tokens.panelHover, color: tokens.fg },
   },
   mentionSelected: { backgroundColor: tokens.panelActive, color: tokens.fg },
+  mentionUsername: { color: tokens.muted, fontSize: "12px" },
   bottom: {
     display: "flex",
     flexWrap: "wrap",
@@ -154,14 +155,19 @@ const styles = stylex.create({
   },
 });
 
-function mentionCandidates(memberNamesById: Record<string, string>, query: string) {
+function mentionCandidates(memberNamesById: Record<string, string>, memberUsernamesById: Record<string, string>, query: string): MentionCandidate[] {
   const normalizedQuery = query.toLowerCase();
+  const matches = (member: MentionCandidate, test: (value: string) => boolean) =>
+    test(member.name.toLowerCase()) || test(member.id.toLowerCase()) || Boolean(member.username && test(member.username.toLowerCase()));
   return Object.entries(memberNamesById)
-    .map(([id, name]) => ({ id, name }))
-    .filter((member) => member.name.toLowerCase().includes(normalizedQuery) || member.id.toLowerCase().includes(normalizedQuery))
+    .map(([id, name]) => {
+      const username = memberUsernamesById[id];
+      return { id, name, ...(username && username !== name ? { username } : {}) };
+    })
+    .filter((member) => matches(member, (value) => value.includes(normalizedQuery)))
     .sort((left, right) => {
-      const leftStarts = left.name.toLowerCase().startsWith(normalizedQuery) || left.id.toLowerCase().startsWith(normalizedQuery);
-      const rightStarts = right.name.toLowerCase().startsWith(normalizedQuery) || right.id.toLowerCase().startsWith(normalizedQuery);
+      const leftStarts = matches(left, (value) => value.startsWith(normalizedQuery));
+      const rightStarts = matches(right, (value) => value.startsWith(normalizedQuery));
       if (leftStarts === rightStarts) return 0;
       return leftStarts ? -1 : 1;
     })
@@ -224,6 +230,7 @@ export function MessageComposer({
   disabled,
   focusKey,
   memberNamesById,
+  memberUsernamesById = {},
   memberKindsById = {},
   mode,
   onCancelReply,
@@ -253,6 +260,8 @@ export function MessageComposer({
   disabled?: boolean;
   focusKey?: number;
   memberNamesById: Record<string, string>;
+  /** Names without personal nicknames; shown next to a nickname in the @ list when they differ. */
+  memberUsernamesById?: Record<string, string>;
   memberKindsById?: Record<string, "bot" | undefined>;
   mode: "channel" | "dm";
   onCancelReply: () => void;
@@ -337,7 +346,7 @@ export function MessageComposer({
     if (next.body || next.replyToId || next.tagIds.length) void saveDraft(next);
   }, [draftReady, forumTagIds, replyTo?.id, restoredReplyToId, notifyReply]);
 
-  const mentionOptions = mentionQuery === null ? [] : mentionCandidates(memberNamesById, mentionQuery);
+  const mentionOptions = mentionQuery === null ? [] : mentionCandidates(memberNamesById, memberUsernamesById, mentionQuery);
   const mentionMenuOpen = mentionOptions.length > 0;
   const canSendEmpty = canSendWithoutText === true;
 
@@ -451,7 +460,17 @@ export function MessageComposer({
   async function submitMessage() {
     const editor = editorRef.current;
     if (!editor || disabled || sendingRef.current || !draftReady) return;
-    const body = pendingRef.current?.body ?? Array.from(editor.childNodes).map(serialize).join("").trim();
+    const nameIndex = memberNameIndex(memberNamesById, memberUsernamesById);
+    const typed = Array.from(editor.childNodes).map(serialize).join("").trim();
+    if (!pendingRef.current) {
+      const names = ambiguousMentionNames(typed, nameIndex);
+      if (names.length) {
+        setSendError(`More than one member is called ${names.map((name) => `@${name}`).join(", ")}. Pick the right person from the @ list.`);
+        return;
+      }
+    }
+    // A name only one member has becomes a mention without picking it.
+    const body = pendingRef.current?.body ?? canonicalMentions(typed, nameIndex);
     if (!body && !canSendEmpty) return;
     if (body.length > 4000) { setSendError("Messages can contain at most 4,000 characters."); return; }
     const pending = pendingRef.current || { body, tagIds: [...forumTagIds], clientOperationId: messageOperationId(), replyToId: replyTo?.id || restoredReplyToId, notifyReply };
@@ -593,7 +612,7 @@ export function MessageComposer({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => insertMention(member)}
               >
-                {member.name} {memberKindsById[member.id] === "bot" ? <BotBadge /> : null}
+                {member.name}{member.username ? <span {...stylex.props(styles.mentionUsername)}> {member.username}</span> : null} {memberKindsById[member.id] === "bot" ? <BotBadge /> : null}
               </button>
             ))}
           </div>

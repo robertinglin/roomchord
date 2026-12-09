@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Room } from "@mtngg/sdk/client";
 import type { EphemeralToken, EphemeralTokenHandle } from "@mtngg/sdk/browser/liveRoomConnector";
+import { TYPING_KIND } from "@mtngg/sdk/browser/scopedTyping";
 import type { Mosh } from "../../../../types";
 
 const TYPING_TTL_MS = 8000;
@@ -31,7 +32,7 @@ export function useTyping(live: Room<Mosh>, scope?: string, hiddenMemberIds: rea
   const setTyping = useCallback((typing: boolean) => {
     if (!typing || !scope || live.status !== "connected" || document.visibilityState !== "visible") { stop(); return; }
     if (!handle.current) {
-      try { handle.current = live.media.claimEphemeralToken({ kind: "chat.typing", scope, ttlMs: TYPING_TTL_MS }); } catch { return; }
+      try { handle.current = live.media.claimEphemeralToken({ kind: TYPING_KIND, scope, ttlMs: TYPING_TTL_MS }); } catch { return; }
       renewedAt.current = Date.now();
     } else if (Date.now() - renewedAt.current >= TYPING_RENEW_MS) {
       // Throttled renewal: update() rewrites the claim with a fresh expiry.
@@ -41,7 +42,7 @@ export function useTyping(live: Room<Mosh>, scope?: string, hiddenMemberIds: rea
     if (timeout.current) clearTimeout(timeout.current);
     timeout.current = setTimeout(stop, 5000);
   }, [live.media, live.status, scope, stop]);
-  const names = [...new Map(tokens.filter((token) => live.status === "connected" && token.kind === "chat.typing" && token.scope === scope
+  const names = [...new Map(tokens.filter((token) => live.status === "connected" && token.kind === TYPING_KIND && token.scope === scope
     && token.ownerId !== live.actor.memberId && !hiddenMemberIds.includes(token.ownerId) && token.expiresAt > Date.now())
     .map((token) => [token.ownerId, token.ownerName])).values()];
   return { setTyping, names };

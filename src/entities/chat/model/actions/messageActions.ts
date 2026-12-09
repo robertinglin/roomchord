@@ -1,7 +1,6 @@
 import { latestDirectMessageTime } from "@entities/chat/model/state";
 import { dispatchRecoverableMessage, sendRejected } from "@entities/chat/model/recoverableSend";
 import type { MessageSendOptions } from "@shared/lib/draftStorage";
-import { canonicalMentions } from "@entities/chat/model/mentions";
 import type { ChannelId, MemberId, Message, MessageId } from "@entities/chat/model/types";
 import type { MessageForwardTarget } from "@entities/chat/model/messageForwardingTypes";
 import {
@@ -52,7 +51,7 @@ export function messageActions(input: ChatActionHandlersInput) {
     if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a message or attach a file.");
     const embeds = messageEmbeds(body);
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
-    const payload = { channelId: channelId as ChannelId, body: canonicalMentions(body, view.memberNamesById), embeds, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) };
+    const payload = { channelId: channelId as ChannelId, body, embeds, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) };
     await dispatchRecoverableMessage(live, "messageSend", payload, options);
     for (const embed of embeds) {
       if (embed.provider === "link") continue;
@@ -165,7 +164,7 @@ export function messageActions(input: ChatActionHandlersInput) {
     const replied = options.notifyReply === false ? undefined : state.messages?.[replyToId as MessageId];
     const replyTo = replied?.operationId && replied.authorId ? { operationId: replied.operationId, authorId: replied.authorId } : undefined;
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
-    await dispatchRecoverableMessage(live, "messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, ...(replyTo ? { replyTo } : {}), body: canonicalMentions(body, view.memberNamesById), attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) }, options);
+    await dispatchRecoverableMessage(live, "messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, ...(replyTo ? { replyTo } : {}), body, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) }, options);
   }
 
   async function reactToMessage(messageId: string, emoji: string) {

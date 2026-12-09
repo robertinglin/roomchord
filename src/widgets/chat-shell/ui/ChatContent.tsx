@@ -245,7 +245,7 @@ export function ChatContent() {
       <RoomRulesGate />
       {mediaContent || <>
       {joinedRoomAudio}
-      {!view.showingDm && view.activeChannel ? <AnnouncementPanel client={live.announcements} channelId={String(view.activeChannel.id)} messages={view.feedMessages} onOpenSource={(roomId) => live.social.openRoom(roomId)} /> : null}
+      {!view.showingDm && view.activeChannel ? <AnnouncementPanel client={live.announcements} channelId={String(view.activeChannel.id)} channelName={String(view.activeChannel.name || view.activeChannel.id)} onOpenSource={(roomId) => live.social.openRoom(roomId)} /> : null}
       {view.showingDm && view.currentThreadId && view.actorCanDirectMessage ? <div role="group" aria-label="Conversation calls"><button type="button" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "voice"); }}>Start voice call</button><button type="button" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "video"); }}>Start video call</button></div> : null}
       {attachments.draftStorageError ? <small role="status">{attachments.draftStorageError}</small> : null}
       <MessageFeed
@@ -262,6 +262,7 @@ export function ChatContent() {
       attachmentTransfer={attachments.transfer}
       fileRecords={attachments.files}
       memberNamesById={view.memberNamesById}
+      memberUsernamesById={view.memberUsernamesById}
       memberKindsById={Object.fromEntries(Object.entries(live.state.members || {}).map(([memberId, member]) => [memberId, member.kind]))}
       memberAvatarsById={view.memberAvatarsById}
       forwardTargets={view.forwardTargets}

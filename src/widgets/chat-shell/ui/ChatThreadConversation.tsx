@@ -98,7 +98,7 @@ export function ChatThreadConversation({ thread, onClose, onOpenSource, onReport
       renderComposer={() => <>
         {attachments.draftStorageError ? <small role="status">{attachments.draftStorageError}</small> : null}
         {typing.names.length ? <small role="status">{typing.names.join(", ")} typing…</small> : null}
-        <MessageComposer mentionRoles={Object.fromEntries(Object.values(live.state.roleDefinitions || {}).map((role) => [role.id, role.name]))} key={thread.id} title={thread.title || "Thread"} mode="channel" memberNamesById={view.memberNamesById} disabled={!live.can("commentsAdd") || attachments.draftsLoading}
+        <MessageComposer mentionRoles={Object.fromEntries(Object.values(live.state.roleDefinitions || {}).map((role) => [role.id, role.name]))} key={thread.id} title={thread.title || "Thread"} mode="channel" memberNamesById={view.memberNamesById} memberUsernamesById={view.memberUsernamesById} disabled={!live.can("commentsAdd") || attachments.draftsLoading}
           channelNamesById={channelNamesById}
           draftOwner={live.actor.memberId} draftKey={draftScopeKey(live.actor.memberId, roomName, `thread:${thread.id}`)} onRestoreDraft={(draft) => setReply(draft.replyToId ? messages.get(draft.replyToId) : undefined)}
           replyTo={reply} onCancelReply={() => setReply(undefined)} onTypingChange={typing.setTyping} transfer={attachments.transfer} onUploadFile={attachments.uploadFile} onShareDrive={attachments.shareToGoogleDrive} advancedPicker={attachments.advancedPicker}

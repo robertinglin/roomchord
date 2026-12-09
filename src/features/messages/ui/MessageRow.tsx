@@ -332,7 +332,7 @@ export function MessageRow({
   const mentionedCurrentUser = Boolean(
     currentUserId &&
     !isDeleted &&
-    parseMentionedMemberIds(message.body, memberNamesById).includes(currentUserId)
+    parseMentionedMemberIds(message.body).includes(currentUserId)
   );
   const rowClassName =
     `msg${message.pinnedAt ? " pinned" : ""}${isDeleted ? " deleted" : ""}${mentionedCurrentUser ? " mentioned" : ""}`;

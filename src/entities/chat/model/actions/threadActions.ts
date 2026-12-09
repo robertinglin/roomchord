@@ -1,7 +1,6 @@
 import type { CommentId, CommentThread, ThreadId } from "@entities/chat/model/types";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
 import { dispatchRecoverableMessage, sendRejected } from "@entities/chat/model/recoverableSend";
-import { canonicalMentions } from "@entities/chat/model/mentions";
 import type { MessageSendOptions } from "@shared/lib/draftStorage";
 
 export type CommentThreadSource = {
@@ -47,7 +46,7 @@ export function threadActions(input: ChatActionHandlersInput) {
     const replyTo = options.notifyReply !== false && parent?.operationId && parent.authorId ? { operationId: parent.operationId, authorId: parent.authorId } : undefined;
     await dispatchRecoverableMessage(live, "commentsAdd", {
       threadId: threadId as ThreadId,
-      body: canonicalMentions(body.trim(), input.view.memberNamesById),
+      body: body.trim(),
       attachmentIds,
       ...(replyTo ? { replyTo } : {}),
       ...(thread?.scopeType ? { scopeType: thread.scopeType, scopeId: thread.scopeId } : {}),

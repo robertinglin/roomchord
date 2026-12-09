@@ -18,7 +18,7 @@ it("bounds a long conversation to 200 rows and exposes earlier and later navigat
   expect(screen.queryByText("Message 999", { exact: true })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Jump to latest" }));
   expect(screen.getByText("Message 999", { exact: true })).toBeInTheDocument();
-});
+}, 20_000); // Renders 200 rows in jsdom; slow when other suites share the machine.
 
 it("marks only a message actually visible in a focused, visible feed", async () => {
   vi.useFakeTimers();

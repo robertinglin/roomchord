@@ -9,7 +9,7 @@
     "id": "gg.mtn.mosh",
     "name": "Mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-f8731cdc51ffc0e2ffec591645fc43b976da61df48b7cbd9174947191043684e",
+    "protocolHash": "sha256-383b99990f0ed3157b734ce25ca0f1256255288b345298bcf30a5ace4e2523ca",
     "publisher": {
       "id": "gg.mtn.schema",
       "name": "mtn Schema Builder",
@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-0c00fc1fd8c1f9cbb8f44de43561ebd5735e94810f22a528f90e84a62f61a5dc"
+      "integrity": "sha256-da46e9eb8cdc57c5f7a87e4fe2c18ccd9ca0caf0a6d10a57062dde1d42e06efe"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-a289c56e3bf4fc9dcbe36d279625919c1617ba6bb81d1ecedf354877fb43d0ba",
+        "integrity": "sha256-af526743875022d5be8d4fd8ba13d5ab9d19c3a620bfa73c9d3b1957ead26bdd",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -41,8 +41,8 @@
     "compatibility": {
       "operationSchemaHash": "sha256-0051c52d24de6454bde9e20f6cc7c77f94bb9d6dc60db3b903e9dfb54b1ad8d4",
       "stateSchemaHash": "sha256-9d18cb41f3df706a302c8d7a6889ed020250c60445258a07fdd331df0e5a1942",
-      "pluginGraphHash": "sha256-acef88509f529da8417f8360108dba5fc0cf56afc4dee18e3e1e37013953c3eb",
-      "compositionSchemaHash": "sha256-0339f240a0d11395bdd6eb389e5e5f95992f8ae59bc5a5b658996e92f2c20f9c"
+      "pluginGraphHash": "sha256-c607ab63f2bc084e1b2d74e46118ce72c07f161f65f3d5f173e9e4f75ec7643d",
+      "compositionSchemaHash": "sha256-35ffd412dfb9a7a8466b5182fa9208aac8456d25adc478bbc4d938949c204fdb"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -76,7 +76,7 @@
     "id": "gg.mtn.mosh.host",
     "appPackId": "gg.mtn.mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-f8731cdc51ffc0e2ffec591645fc43b976da61df48b7cbd9174947191043684e",
+    "protocolHash": "sha256-383b99990f0ed3157b734ce25ca0f1256255288b345298bcf30a5ace4e2523ca",
     "plugins": [
       {
         "id": "gg.mtn.mosh.plugin",
@@ -152,7 +152,7 @@
       }
     ],
     "compatibility": {
-      "pluginGraphHash": "sha256-acef88509f529da8417f8360108dba5fc0cf56afc4dee18e3e1e37013953c3eb"
+      "pluginGraphHash": "sha256-c607ab63f2bc084e1b2d74e46118ce72c07f161f65f3d5f173e9e4f75ec7643d"
     },
     "runtime": {
       "minMtnVersion": "0.1.0",
@@ -321,7 +321,7 @@
         {
           "appPackId": "gg.mtn.mosh",
           "appPackRange": "^1.0.0",
-          "appProtocolHash": "sha256-f8731cdc51ffc0e2ffec591645fc43b976da61df48b7cbd9174947191043684e",
+          "appProtocolHash": "sha256-383b99990f0ed3157b734ce25ca0f1256255288b345298bcf30a5ace4e2523ca",
           "pluginIds": [
             "gg.mtn.examples.plugins.attachments",
             "gg.mtn.examples.plugins.calendar",
@@ -336,7 +336,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-0339f240a0d11395bdd6eb389e5e5f95992f8ae59bc5a5b658996e92f2c20f9c"
+          "compositionSchemaHash": "sha256-35ffd412dfb9a7a8466b5182fa9208aac8456d25adc478bbc4d938949c204fdb"
         }
       ],
       "recommendedFor": {
@@ -4502,94 +4502,13 @@
           "state": {
             "initial": {
               "channels": {},
-              "activity": [],
-              "announcementGrants": {},
-              "announcementFollows": {},
-              "announcementPublications": {},
-              "announcementDeliveries": {}
+              "activity": []
             }
           },
           "stateProjection": {
             "channels": "channels"
           },
           "operations": {
-            "channel.announcement.publishers": {
-              "payload": {},
-              "authorize": {
-                "scoped": {
-                  "scopeType": "channel",
-                  "payloadScopeIdField": "channelId",
-                  "minimumLevel": "admin"
-                }
-              },
-              "effects": []
-            },
-            "channel.announcement.follow": {
-              "payload": {},
-              "authorize": {
-                "scoped": {
-                  "scopeType": "channel",
-                  "payloadScopeIdField": "channelId",
-                  "minimumLevel": "moderator"
-                }
-              },
-              "effects": []
-            },
-            "channel.announcement.grant": {
-              "payload": {},
-              "authorize": {
-                "scoped": {
-                  "scopeType": "channel",
-                  "payloadScopeIdField": "channelId",
-                  "minimumLevel": "moderator"
-                }
-              },
-              "effects": []
-            },
-            "channel.announcement.unfollow": {
-              "payload": {},
-              "authorize": {
-                "scoped": {
-                  "scopeType": "channel",
-                  "payloadScopeIdField": "channelId",
-                  "minimumLevel": "moderator"
-                }
-              },
-              "effects": []
-            },
-            "channel.announcement.publish": {
-              "payload": {},
-              "authorize": {
-                "scoped": {
-                  "scopeType": "channel",
-                  "payloadScopeIdField": "channelId",
-                  "minimumLevel": "moderator"
-                }
-              },
-              "effects": []
-            },
-            "channel.announcement.deliver": {
-              "payload": {},
-              "authorize": {
-                "scoped": {
-                  "scopeType": "channel",
-                  "payloadScopeIdField": "channelId",
-                  "minimumLevel": "moderator"
-                }
-              },
-              "effects": []
-            },
-            "channel.announcement.revise": {
-              "payload": {},
-              "authorize": {
-                "scoped": {
-                  "scopeType": "channel",
-                  "payloadScopeIdField": "channelId",
-                  "minimumLevel": "moderator"
-                }
-              },
-              "effects": []
-            },
             "channel.create": {
               "payload": {},
               "effects": [
@@ -6013,56 +5932,6 @@
         }
       },
       {
-        "name": "channelAnnouncementGrant",
-        "plugin": "channels",
-        "type": "channel.announcement.grant",
-        "payloadSchema": {
-          "required": {
-            "channelId": {
-              "type": "string"
-            },
-            "followId": {
-              "type": "string"
-            },
-            "grant": {
-              "type": "object"
-            },
-            "evidence": {
-              "type": "object"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "scopeType": "channel",
-              "payloadScopeIdField": "channelId",
-              "minimumLevel": "moderator"
-            }
-          }
-        }
-      },
-      {
-        "name": "channelAnnouncementPublishers",
-        "plugin": "channels",
-        "type": "channel.announcement.publishers",
-        "payloadSchema": {
-          "required": {
-            "channelId": {
-              "type": "string"
-            },
-            "grant": {
-              "type": "object"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "scopeType": "channel",
-              "payloadScopeIdField": "channelId",
-              "minimumLevel": "admin"
-            }
-          }
-        }
-      },
-      {
         "name": "categoryCreate",
         "plugin": "primary",
         "type": "category.create",
@@ -6676,36 +6545,6 @@
         "requiredRole": "member"
       },
       {
-        "name": "announcementFollow",
-        "plugin": "channels",
-        "type": "channel.announcement.follow",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "announcementUnfollow",
-        "plugin": "channels",
-        "type": "channel.announcement.unfollow",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "announcementPublish",
-        "plugin": "channels",
-        "type": "channel.announcement.publish",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "announcementRevise",
-        "plugin": "channels",
-        "type": "channel.announcement.revise",
-        "requiredRole": "moderator"
-      },
-      {
-        "name": "announcementDeliver",
-        "plugin": "channels",
-        "type": "channel.announcement.deliver",
-        "requiredRole": "moderator"
-      },
-      {
         "name": "channelKindCreate",
         "plugin": "channels",
         "type": "channel.create",
@@ -6889,7 +6728,7 @@
         "followedAnnouncement": {
           "kind": "mosh.announcement",
           "on": {
-            "action": "announcementDeliver"
+            "action": "scope.announcement.deliver"
           },
           "audience": {
             "scopeMembers": true,
@@ -6897,7 +6736,7 @@
           },
           "scope": {
             "type": "channel",
-            "id": "$payload.channelId"
+            "id": "$operation.scopeId"
           },
           "presentation": {
             "title": "New announcement",
@@ -6906,11 +6745,11 @@
           "link": {
             "route": "channel",
             "params": {
-              "channelId": "$payload.channelId"
+              "channelId": "$operation.scopeId"
             }
           },
           "read": {
-            "scopeKey": "channel:$payload.channelId",
+            "scopeKey": "channel:$operation.scopeId",
             "cursor": {
               "createdAt": "$operation.createdAt",
               "operationId": "$operation.id"
@@ -7140,7 +6979,7 @@
         }
       }
     },
-    "schemaHash": "sha256-0339f240a0d11395bdd6eb389e5e5f95992f8ae59bc5a5b658996e92f2c20f9c"
+    "schemaHash": "sha256-35ffd412dfb9a7a8466b5182fa9208aac8456d25adc478bbc4d938949c204fdb"
   },
   "artifacts": {
     "composition": {
@@ -10118,54 +9957,6 @@
           }
         }
       },
-      "channelAnnouncementGrant": {
-        "plugin": "channels",
-        "type": "channel.announcement.grant",
-        "payloadSchema": {
-          "required": {
-            "channelId": {
-              "type": "string"
-            },
-            "followId": {
-              "type": "string"
-            },
-            "grant": {
-              "type": "object"
-            },
-            "evidence": {
-              "type": "object"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "scopeType": "channel",
-              "payloadScopeIdField": "channelId",
-              "minimumLevel": "moderator"
-            }
-          }
-        }
-      },
-      "channelAnnouncementPublishers": {
-        "plugin": "channels",
-        "type": "channel.announcement.publishers",
-        "payloadSchema": {
-          "required": {
-            "channelId": {
-              "type": "string"
-            },
-            "grant": {
-              "type": "object"
-            }
-          },
-          "authorize": {
-            "scoped": {
-              "scopeType": "channel",
-              "payloadScopeIdField": "channelId",
-              "minimumLevel": "admin"
-            }
-          }
-        }
-      },
       "categoryCreate": {
         "plugin": "primary",
         "type": "category.create",
@@ -10728,31 +10519,6 @@
         "plugin": "calendar",
         "type": "calendar.notification.read",
         "requiredRole": "member"
-      },
-      "announcementFollow": {
-        "plugin": "channels",
-        "type": "channel.announcement.follow",
-        "requiredRole": "moderator"
-      },
-      "announcementUnfollow": {
-        "plugin": "channels",
-        "type": "channel.announcement.unfollow",
-        "requiredRole": "moderator"
-      },
-      "announcementPublish": {
-        "plugin": "channels",
-        "type": "channel.announcement.publish",
-        "requiredRole": "moderator"
-      },
-      "announcementRevise": {
-        "plugin": "channels",
-        "type": "channel.announcement.revise",
-        "requiredRole": "moderator"
-      },
-      "announcementDeliver": {
-        "plugin": "channels",
-        "type": "channel.announcement.deliver",
-        "requiredRole": "moderator"
       },
       "channelKindCreate": {
         "plugin": "channels",

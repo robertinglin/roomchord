@@ -47,7 +47,7 @@ it("renews the claim, throttled, while the user keeps typing past the TTL", () =
 
 it("aggregates authorized typists by member and hides other scopes, ignored members and expired claims", () => {
   const now = Date.now();
-  const token = (ownerId: string, scope = "thread:one", expiresAt = now + 8000) => ({ id: Math.random().toString(), kind: "chat.typing", ownerId, ownerName: ownerId, scope, updatedAt: now, expiresAt });
+  const token = (ownerId: string, scope = "thread:one", expiresAt = now + 8000) => ({ id: Math.random().toString(), kind: "mtn.typing", ownerId, ownerName: ownerId, scope, updatedAt: now, expiresAt });
   const media = { getEphemeralTokens: () => [token("bob"), token("bob"), token("alice"), token("carol"), token("hidden", "thread:two"), token("old", "thread:one", now - 1)] };
   const live = { status: "connected", actor: { memberId: "alice" }, media } as any;
   const { result } = renderHook(() => useTyping(live, "thread:one", ["carol"]));

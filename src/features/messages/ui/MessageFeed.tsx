@@ -38,6 +38,7 @@ export type MessageFeedProps = {
   subtitle?: string;
   messages: Message[];
   memberNamesById?: Record<string, string>;
+  memberUsernamesById?: Record<string, string>;
   mentionRoles?: Record<string, string>;
   hiddenAuthorIds?: string[];
   channelNamesById?: Record<string, string>;
@@ -128,6 +129,7 @@ export function MessageFeed({
   subtitle,
   messages,
   memberNamesById = {},
+  memberUsernamesById = {},
   mentionRoles = {},
   hiddenAuthorIds = [],
   channelNamesById = {},
@@ -585,6 +587,7 @@ export function MessageFeed({
         disabled={disabled}
         focusKey={focusKey}
         memberNamesById={memberNamesById}
+        memberUsernamesById={memberUsernamesById}
         memberKindsById={memberKindsById}
         mentionRoles={mentionRoles}
         channelNamesById={channelNamesById}
