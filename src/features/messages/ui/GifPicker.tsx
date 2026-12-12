@@ -21,7 +21,6 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
     const controller = new AbortController();
     if (!term) {
       setResults([]);
-      if (provider !== "klipy") { setStatus("idle"); return; }
       setStatus("loading");
       trendingGifs({ signal: controller.signal })
         .then((items) => { setResults(items); setStatus("idle"); })
@@ -37,7 +36,7 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [query, provider]);
 
-  const hasKlipy = results.some((gif) => gif.source === "klipy");
+  const sources = new Set(results.map((gif) => gif.source));
   return (
     <div className="composer-emoji-popover composer-gif-popover" role="dialog" aria-label="GIF search" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
       <div className="composer-popover-head">
@@ -49,7 +48,7 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
         className="gif-search-input"
         type="search"
         aria-label="Search GIFs"
-        placeholder={provider === "klipy" ? "Search KLIPY" : "Search GIFs"}
+        placeholder={provider === "klipy" ? "Search KLIPY" : "Search gifs.so"}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -69,9 +68,11 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
         ))}
       </div>
       <p className="gif-footnote">
-        {hasKlipy || (provider === "klipy" && !results.length)
+        {sources.has("klipy") || (provider === "klipy" && !results.length)
           ? <>Powered by <a href="https://klipy.com" target="_blank" rel="noreferrer noopener">KLIPY</a>. Searches go straight to KLIPY with no account or cookies.</>
-          : "Openly licensed GIFs from Openverse and Wikimedia Commons. Searches go straight to them, with no account or cookies."}
+          : sources.has("openverse") || sources.has("commons")
+            ? "Openly licensed GIFs from Openverse and Wikimedia Commons. Searches go straight to them, with no account or cookies."
+            : <>GIFs from <a href="https://gifs.so" target="_blank" rel="noreferrer noopener">gifs.so</a>. Searches go straight to gifs.so with no account or cookies.</>}
       </p>
     </div>
   );

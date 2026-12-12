@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { klipyResults, searchGifs } from "./gifSearch";
+import { gifsSoResults, klipyResults, searchGifs } from "./gifSearch";
 
 const gifItem = (slug: string) => ({
   slug,
@@ -36,10 +36,27 @@ describe("gif search", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).includes("klipy")
       ? new Response("{}", { status: 404 })
+      : String(input).includes("gifs.so") ? new Response("{}", { status: 429 })
       : new Response(JSON.stringify({ results: Array.from({ length: 6 }, (_, index) => ({ id: `o${index}`, url: `https://upload.wikimedia.org/${index}.gif`, title: "cat" })) })));
     vi.stubGlobal("fetch", fetchMock);
     const results = await searchGifs("fallback cat");
     expect(results).toHaveLength(6);
     expect(results[0].source).toBe("openverse");
+  });
+
+  it("uses gifs.so without a key and ignores sponsor cards and foreign media", async () => {
+    const hash = "a".repeat(64);
+    const items = [
+      { id: "1", title: "Clap GIF", width: 498, height: 354, gifUrl: `https://media.gifs.so/assets/${hash}.gif`, thumbnailUrl: `https://media.gifs.so/assets/${"b".repeat(64)}.png`, sourceUrl: "https://tenor.com/view/clap" },
+      { id: "2", gifUrl: "https://evil.example/x.gif" }
+    ];
+    expect(gifsSoResults({ items })).toEqual([expect.objectContaining({ id: "gs:1", url: `https://media.gifs.so/assets/${hash}.gif`, previewUrl: `https://media.gifs.so/assets/${hash}.gif`, source: "gifsso" })]);
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items, sponsors: [{ id: "ad" }] })));
+    vi.stubGlobal("fetch", fetchMock);
+    const results = await searchGifs("applause gifsso");
+    expect(results).toHaveLength(1);
+    const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
+    expect(url).toMatch(/^https:\/\/gifs\.so\/api\/rest\/gifs\?/);
+    expect(url).toContain("query=applause+gifsso");
   });
 });

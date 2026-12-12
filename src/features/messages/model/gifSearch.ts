@@ -1,11 +1,13 @@
 // GIF search straight from the browser, with no relay proxy. Requests go
 // without cookies or a referrer.
 //
-// KLIPY is the main source: a full reaction-GIF library (Tenor's successor in
-// Discord), free with unlimited production requests. It needs an app key, set
-// at build time as VITE_KLIPY_API_KEY (from partner.klipy.com). Without a key,
-// or when KLIPY is unreachable, search falls back to the keyless open sources:
-// Openverse and Wikimedia Commons.
+// Sources, in order:
+// 1. KLIPY, when an app key is set at build time as VITE_KLIPY_API_KEY (free
+//    from partner.klipy.com, unlimited production requests).
+// 2. gifs.so, a keyless reaction-GIF library (30 requests/min, 300/day per IP
+//    without a key). Its sponsor cards are never shown.
+// 3. Openverse and Wikimedia Commons, if both of the above fail or are rate
+//    limited, so the picker never comes up empty.
 
 export type GifResult = {
   id: string;
@@ -14,7 +16,7 @@ export type GifResult = {
   title: string;
   width?: number;
   height?: number;
-  source: "klipy" | "openverse" | "commons";
+  source: "klipy" | "gifsso" | "openverse" | "commons";
   attributionUrl?: string;
 };
 
@@ -27,8 +29,37 @@ export function klipyApiKey(): string {
   return key && /^[A-Za-z0-9_-]{8,128}$/.test(key) ? key : "";
 }
 
-export function gifSearchProvider(): "klipy" | "open" {
-  return klipyApiKey() ? "klipy" : "open";
+export function gifSearchProvider(): "klipy" | "gifsso" {
+  return klipyApiKey() ? "klipy" : "gifsso";
+}
+
+type GifsSoItem = { id?: string; title?: string; width?: number; height?: number; gifUrl?: string; thumbnailUrl?: string; sourceUrl?: string };
+type GifsSoResponse = { items?: GifsSoItem[] };
+
+const GIFS_SO_MEDIA = /^https:\/\/media\.gifs\.so\/assets\/[0-9a-f]{64}\.(gif|webp|png|jpg)$/;
+
+export function gifsSoResults(body: GifsSoResponse): GifResult[] {
+  return (body.items || []).flatMap((item) => {
+    if (!item.id || !item.gifUrl || !GIFS_SO_MEDIA.test(item.gifUrl)) return [];
+    return [{
+      id: `gs:${item.id}`,
+      url: item.gifUrl,
+      previewUrl: item.thumbnailUrl && GIFS_SO_MEDIA.test(item.thumbnailUrl) && item.thumbnailUrl.endsWith(".gif") ? item.thumbnailUrl : item.gifUrl,
+      title: item.title || "GIF",
+      width: item.width,
+      height: item.height,
+      source: "gifsso" as const,
+      attributionUrl: safeHttps(item.sourceUrl)
+    }];
+  });
+}
+
+async function gifsSoRequest(query: string, limit: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(Math.min(50, Math.max(8, limit))) });
+  if (query) params.set("query", query);
+  const response = await fetch(`https://gifs.so/api/rest/gifs?${params}`, { ...REQUEST, signal });
+  if (!response.ok) throw new Error(`gifs.so ${response.status}`);
+  return gifsSoResults(await response.json() as GifsSoResponse);
 }
 
 // KLIPY asks for a stable per-user id. Use a random id kept on this device,
@@ -95,11 +126,20 @@ async function searchKlipy(query: string, limit: number, signal?: AbortSignal) {
 }
 
 export async function trendingGifs(options: { limit?: number; signal?: AbortSignal } = {}): Promise<GifResult[]> {
-  const key = klipyApiKey();
-  if (!key) return [];
   const cached = cache.get("\0trending");
   if (cached) return cached;
-  const results = await klipyRequest("trending", key, { per_page: String(Math.min(50, Math.max(8, options.limit ?? 24))), page: "1", locale: navigatorLocale() }, options.signal);
+  const limit = options.limit ?? 24;
+  const key = klipyApiKey();
+  let results: GifResult[] = [];
+  if (key) {
+    try {
+      results = await klipyRequest("trending", key, { per_page: String(Math.min(50, Math.max(8, limit))), page: "1", locale: navigatorLocale() }, options.signal);
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      console.warn("[mosh.gif] KLIPY trending failed; using gifs.so", error);
+    }
+  }
+  if (!results.length) results = await gifsSoRequest("", limit, options.signal);
   cache.set("\0trending", results);
   return results;
 }
@@ -182,6 +222,16 @@ export async function searchGifs(query: string, options: { limit?: number; signa
       if (options.signal?.aborted) throw error;
       console.warn("[mosh.gif] KLIPY search failed; using open GIF sources", error);
     }
+  }
+  try {
+    results = await gifsSoRequest(term, limit, options.signal);
+    if (results.length) {
+      rememberResults(term, results);
+      return results;
+    }
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    console.warn("[mosh.gif] gifs.so search failed; using open GIF sources", error);
   }
   try {
     results = await searchOpenverse(term, limit, options.signal);
