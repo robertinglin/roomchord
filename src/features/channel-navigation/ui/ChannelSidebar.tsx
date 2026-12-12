@@ -79,6 +79,20 @@ export function ChannelSidebar({
   onSelect: (id: string) => void;
 }) {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [hideMuted, setHideMuted] = useState(() => {
+    try { return globalThis.localStorage?.getItem(`mosh.hideMuted.${roomId}`) === "1"; } catch { return false; }
+  });
+  function toggleHideMuted() {
+    setHideMuted((current) => {
+      const next = !current;
+      try { globalThis.localStorage?.setItem(`mosh.hideMuted.${roomId}`, next ? "1" : "0"); } catch { /* storage unavailable */ }
+      return next;
+    });
+  }
+  function channelHidden(channel: { id: string }) {
+    if (!hideMuted || channel.id === activeChannelId) return false;
+    return notificationPreferences.resolve({ type: "scope", roomId, scopeType: "channel", scopeId: channel.id }).muted;
+  }
   const [createDialog, setCreateDialog] = useState<{ kind: "category" | "channel" | "voice"; categoryId?: string }>();
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [sidebarError, setSidebarError] = useState("");
@@ -103,7 +117,7 @@ export function ChannelSidebar({
   const sidebarGroups = groups.map((group) => ({
     ...group,
     items: [
-      ...group.items.map((channel, index): SidebarItem => ({ kind: "channel", id: channel.id, position: channel.position ?? index, channel })),
+      ...group.items.filter((channel) => !channelHidden(channel)).map((channel, index): SidebarItem => ({ kind: "channel", id: channel.id, position: channel.position ?? index, channel })),
       ...rooms.flatMap((room): SidebarItem[] => {
         const placement = placementByRoomId.get(room.id);
         return placement && placement.categoryId === group.categoryId
@@ -247,6 +261,9 @@ export function ChannelSidebar({
           onCreateCategory={() => { setCreateMenuOpen(false); setCreateDialog({ kind: "category" }); }}
         />
       ) : null}
+      <button type="button" className="sidebar-hide-muted" aria-pressed={hideMuted} onClick={toggleHideMuted}>
+        {hideMuted ? "Show muted channels" : "Hide muted channels"}
+      </button>
       {sidebarGroups.map((group) => {
         const collapsed = Boolean(collapsedGroups[group.key]);
         const categoryItem = group.categoryId ? { kind: "category" as const, id: group.categoryId } : undefined;
