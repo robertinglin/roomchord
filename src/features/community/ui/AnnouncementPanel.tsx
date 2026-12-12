@@ -67,6 +67,7 @@ export function AnnouncementPanel({ client, channelId, channelName, onOpenSource
     const timer = window.setInterval(() => void refresh(), 10000);
     return () => { active = false; window.clearInterval(timer); };
   }, [client, channelId]);
+  const [confirmDialog, confirm] = useConfirm();
   async function run(task: () => Promise<unknown>) {
     if (!client) return;
     const startedIn = channelId;
@@ -86,7 +87,6 @@ export function AnnouncementPanel({ client, channelId, channelName, onOpenSource
   const loadSources = () => run(async () => { const result = await client.sources(); if (current.current === channelId) setSources(result); });
   const canAdminister = !!state && (state.canManage || state.canEnable);
   const close = () => setOpen(false);
-  const [confirmDialog, confirm] = useConfirm();
   return <>{confirmDialog}
     <ToolButton icon={<MegaphoneGlyph size={19} />} label="Announcements" count={deliveries.length} aria-haspopup="dialog" aria-expanded={open} active={open} onClick={() => setOpen(true)} />
     <Modal open={open} onClose={close} wide icon={<MegaphoneGlyph size={20} />} title="Announcements" description={`Follow or publish announcement channels for #${channelName}.`}>
