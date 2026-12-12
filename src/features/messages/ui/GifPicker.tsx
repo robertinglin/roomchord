@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { GIF_SUGGESTIONS, gifSearchProvider, searchGifs, trendingGifs, type GifResult } from "@features/messages/model/gifSearch";
+import { GIF_RATE_LIMITED, GIF_SUGGESTIONS, searchGifs, trendingGifs, type GifResult } from "@features/messages/model/gifSearch";
 
 type Props = {
   initialQuery?: string;
@@ -8,10 +8,9 @@ type Props = {
 };
 
 export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
-  const provider = gifSearchProvider();
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<GifResult[]>([]);
-  const [status, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "error" | "busy" | "done">("idle");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
@@ -24,19 +23,18 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
       setStatus("loading");
       trendingGifs({ signal: controller.signal })
         .then((items) => { setResults(items); setStatus("idle"); })
-        .catch(() => { if (!controller.signal.aborted) setStatus("idle"); });
+        .catch((error) => { if (!controller.signal.aborted) setStatus(error instanceof Error && error.message === GIF_RATE_LIMITED ? "busy" : "error"); });
       return () => controller.abort();
     }
     setStatus("loading");
     const timer = window.setTimeout(() => {
       searchGifs(term, { signal: controller.signal })
         .then((items) => { setResults(items); setStatus("done"); })
-        .catch(() => { if (!controller.signal.aborted) setStatus("error"); });
+        .catch((error) => { if (!controller.signal.aborted) setStatus(error instanceof Error && error.message === GIF_RATE_LIMITED ? "busy" : "error"); });
     }, 300);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [query, provider]);
+  }, [query]);
 
-  const sources = new Set(results.map((gif) => gif.source));
   return (
     <div className="composer-emoji-popover composer-gif-popover" role="dialog" aria-label="GIF search" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
       <div className="composer-popover-head">
@@ -48,7 +46,7 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
         className="gif-search-input"
         type="search"
         aria-label="Search GIFs"
-        placeholder={provider === "klipy" ? "Search KLIPY" : "Search gifs.so"}
+        placeholder="Search gifs.so"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -59,6 +57,7 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
       ) : null}
       <div className="gif-grid" aria-live="polite" aria-busy={status === "loading"}>
         {status === "loading" && !results.length ? <p className="gif-status">Searching…</p> : null}
+        {status === "busy" ? <p className="gif-status">{GIF_RATE_LIMITED}</p> : null}
         {status === "error" ? <p className="gif-status">GIF search isn't reachable right now. Try again in a moment.</p> : null}
         {status === "done" && !results.length ? <p className="gif-status">No GIFs found for “{query.trim()}”.</p> : null}
         {results.map((gif) => (
@@ -68,11 +67,7 @@ export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
         ))}
       </div>
       <p className="gif-footnote">
-        {sources.has("klipy") || (provider === "klipy" && !results.length)
-          ? <>Powered by <a href="https://klipy.com" target="_blank" rel="noreferrer noopener">KLIPY</a>. Searches go straight to KLIPY with no account or cookies.</>
-          : sources.has("openverse") || sources.has("commons")
-            ? "Openly licensed GIFs from Openverse and Wikimedia Commons. Searches go straight to them, with no account or cookies."
-            : <>GIFs from <a href="https://gifs.so" target="_blank" rel="noreferrer noopener">gifs.so</a>. Searches go straight to gifs.so with no account or cookies.</>}
+        GIFs from <a href="https://gifs.so" target="_blank" rel="noreferrer noopener">gifs.so</a>. Searches go straight to gifs.so with no account or cookies.
       </p>
     </div>
   );
