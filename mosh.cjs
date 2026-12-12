@@ -749,6 +749,27 @@ const operations = {
     }),
   ),
 
+  "member.profile.update": action(
+    {
+      authorize: { roles: ["member"] },
+      payload: {
+        bio: p.string({ max: 190 }).optional(),
+        pronouns: p.string({ max: 40 }).optional(),
+      },
+    },
+    ({ ref, fx }) => ({
+      effects: [
+        fx.upsertActor(guests, {
+          fields: {
+            memberId: ref.actor("memberId"),
+            role: ref.actor("role"),
+            bio: ref.payload("bio"),
+            pronouns: ref.payload("pronouns"),
+          },
+        }),
+      ],
+    }),
+  ),
   "member.call.update": action(
     {
       authorize: { roles: ["member"] },
@@ -1168,6 +1189,11 @@ const app = defineApp({
       plugin: "primary",
       type: "member.moderate",
       requiredRole: "admin",
+    },
+    updateMemberProfile: {
+      plugin: "primary",
+      type: "member.profile.update",
+      requiredRole: "member",
     },
     updateMemberCall: {
       plugin: "primary",

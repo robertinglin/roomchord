@@ -9,7 +9,7 @@
     "id": "gg.mtn.mosh",
     "name": "Mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-019581804b0afb70efaae4d5fd7e7acf4592ef9b0a747c028d56aa5a6cc20597",
+    "protocolHash": "sha256-b2da88a68959011bd03a6d6444e323dd99948c777f86e4e182eb2f2bae2b8d30",
     "publisher": {
       "id": "gg.mtn.schema",
       "name": "mtn Schema Builder",
@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-b0ea5e735c7675590e50f58fbb0d743a96f017611431117ec5ea55231e3a231a"
+      "integrity": "sha256-631a9d6c9e25e32427b1ce8b03588601b70cef816adebdc06a98fba47cb71d91"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-aa7bf6ffd289ebdfdf8d6852614ead3e8ce85e6df535f377d7f1e091d30288bc",
+        "integrity": "sha256-9e6e3a5318ff86fc2c0b962edbf9c68af71a84119e7f0b0e28351efbd5eb3772",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -39,10 +39,10 @@
       }
     ],
     "compatibility": {
-      "operationSchemaHash": "sha256-0051c52d24de6454bde9e20f6cc7c77f94bb9d6dc60db3b903e9dfb54b1ad8d4",
+      "operationSchemaHash": "sha256-5dfb9f70b47d2df21800770ba8aba0100de90a9396cab63b7bbc09eb4b01a753",
       "stateSchemaHash": "sha256-9d18cb41f3df706a302c8d7a6889ed020250c60445258a07fdd331df0e5a1942",
-      "pluginGraphHash": "sha256-77a96170b084a8f1ccdb5484e1b588c16855ba48b08e26bf548ed30d1d7e76fa",
-      "compositionSchemaHash": "sha256-bcf7f510d8a5d009c9223158b60aff8f370e902a736b11bcdba16dd387bf80f5"
+      "pluginGraphHash": "sha256-32a633e39db955b665341059dca1cd46e026c93a2f90e2639d4de699b41a695c",
+      "compositionSchemaHash": "sha256-a0bbd248e04fbda7222d574c49f45fb2c8bd15acbd5e4eca99c3d44b8460c820"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -76,7 +76,7 @@
     "id": "gg.mtn.mosh.host",
     "appPackId": "gg.mtn.mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-019581804b0afb70efaae4d5fd7e7acf4592ef9b0a747c028d56aa5a6cc20597",
+    "protocolHash": "sha256-b2da88a68959011bd03a6d6444e323dd99948c777f86e4e182eb2f2bae2b8d30",
     "plugins": [
       {
         "id": "gg.mtn.mosh.plugin",
@@ -158,7 +158,7 @@
       }
     ],
     "compatibility": {
-      "pluginGraphHash": "sha256-77a96170b084a8f1ccdb5484e1b588c16855ba48b08e26bf548ed30d1d7e76fa"
+      "pluginGraphHash": "sha256-32a633e39db955b665341059dca1cd46e026c93a2f90e2639d4de699b41a695c"
     },
     "runtime": {
       "minMtnVersion": "0.1.0",
@@ -333,7 +333,7 @@
         {
           "appPackId": "gg.mtn.mosh",
           "appPackRange": "^1.0.0",
-          "appProtocolHash": "sha256-019581804b0afb70efaae4d5fd7e7acf4592ef9b0a747c028d56aa5a6cc20597",
+          "appProtocolHash": "sha256-b2da88a68959011bd03a6d6444e323dd99948c777f86e4e182eb2f2bae2b8d30",
           "pluginIds": [
             "gg.mtn.examples.plugins.attachments",
             "gg.mtn.examples.plugins.calendar",
@@ -349,7 +349,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-bcf7f510d8a5d009c9223158b60aff8f370e902a736b11bcdba16dd387bf80f5"
+          "compositionSchemaHash": "sha256-a0bbd248e04fbda7222d574c49f45fb2c8bd15acbd5e4eca99c3d44b8460c820"
         }
       ],
       "recommendedFor": {
@@ -1929,6 +1929,40 @@
                   "moderatedBy": "$actor.memberId"
                 },
                 "activity": "moderated member"
+              }
+            ]
+          },
+          "member.profile.update": {
+            "authorize": {
+              "roles": [
+                "member"
+              ]
+            },
+            "payload": {
+              "optional": {
+                "bio": {
+                  "type": "string",
+                  "max": 190
+                },
+                "pronouns": {
+                  "type": "string",
+                  "max": 40
+                }
+              },
+              "additional": false
+            },
+            "effects": [
+              {
+                "kind": "upsertActorRecord",
+                "collection": "guests",
+                "storage": "map",
+                "partition": "guests",
+                "fields": {
+                  "memberId": "$actor.memberId",
+                  "role": "$actor.role",
+                  "bio": "$payload.bio",
+                  "pronouns": "$payload.pronouns"
+                }
               }
             ]
           },
@@ -6523,6 +6557,12 @@
         "requiredRole": "admin"
       },
       {
+        "name": "updateMemberProfile",
+        "plugin": "primary",
+        "type": "member.profile.update",
+        "requiredRole": "member"
+      },
+      {
         "name": "updateMemberCall",
         "plugin": "primary",
         "type": "member.call.update",
@@ -7113,7 +7153,7 @@
         }
       }
     },
-    "schemaHash": "sha256-bcf7f510d8a5d009c9223158b60aff8f370e902a736b11bcdba16dd387bf80f5"
+    "schemaHash": "sha256-a0bbd248e04fbda7222d574c49f45fb2c8bd15acbd5e4eca99c3d44b8460c820"
   },
   "artifacts": {
     "composition": {
@@ -8590,6 +8630,40 @@
                 "moderatedBy": "$actor.memberId"
               },
               "activity": "moderated member"
+            }
+          ]
+        },
+        "member.profile.update": {
+          "authorize": {
+            "roles": [
+              "member"
+            ]
+          },
+          "payload": {
+            "optional": {
+              "bio": {
+                "type": "string",
+                "max": 190
+              },
+              "pronouns": {
+                "type": "string",
+                "max": 40
+              }
+            },
+            "additional": false
+          },
+          "effects": [
+            {
+              "kind": "upsertActorRecord",
+              "collection": "guests",
+              "storage": "map",
+              "partition": "guests",
+              "fields": {
+                "memberId": "$actor.memberId",
+                "role": "$actor.role",
+                "bio": "$payload.bio",
+                "pronouns": "$payload.pronouns"
+              }
             }
           ]
         },
@@ -10583,6 +10657,11 @@
         "plugin": "primary",
         "type": "member.moderate",
         "requiredRole": "admin"
+      },
+      "updateMemberProfile": {
+        "plugin": "primary",
+        "type": "member.profile.update",
+        "requiredRole": "member"
       },
       "updateMemberCall": {
         "plugin": "primary",

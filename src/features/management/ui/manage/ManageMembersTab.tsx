@@ -8,6 +8,7 @@ import { Switch } from "@shared/ui/SettingsControls";
 import { RoleCheckboxes } from "@features/management/ui/manage/RoleFields";
 import { SafetyControls } from "@features/management/ui/manage/SafetyControls";
 import { MemberAccessInspector } from "@features/management/ui/manage/MemberAccessInspector";
+import { ProfileAbout } from "@features/management/ui/manage/ProfileAbout";
 import { Avatar, RoleChip } from "@shared/ui/design";
 import { BotBadge } from "@shared/ui/BotBadge";
 import { panel, button, row, layout, misc, field, option, notice } from "@shared/ui/manage.styles";
@@ -159,6 +160,7 @@ export function ManageMembersTab({
 
         {selectedMember ? (
           <div {...stylex.props(layout.col)}>
+            <ProfileAbout memberId={selectedMember.id} memberName={selectedMember.name} editable={selectedMember.id === currentMemberId} />
             <form {...stylex.props(panel.panel)} onSubmit={saveMemberProfile}>
               <header {...stylex.props(panel.head)}>
                 <h3 {...stylex.props(panel.h3)}>Profile for {selectedMember.name} {selectedMember.kind === "bot" ? <BotBadge /> : null}</h3>

@@ -291,6 +291,11 @@ export function ChatRuntimeProvider({ children, live, roomName }: { children: Re
   );
 }
 
+/** The chat runtime, or undefined outside a room (isolated component tests, previews). */
+export function useOptionalChatRuntime() {
+  return useContext(ChatRuntimeContext);
+}
+
 export function useChatRuntime() {
   const runtime = useContext(ChatRuntimeContext);
   if (!runtime) throw new Error("useChatRuntime must be used inside ChatRuntimeProvider");

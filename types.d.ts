@@ -164,6 +164,7 @@ export namespace Mosh {
      */
     bannedAt?: null | number;
     bannedBy?: string;
+    bio?: string;
     callClientId?: string;
     callPubkey?: string;
     callUpdatedAt?: number;
@@ -176,6 +177,7 @@ export namespace Mosh {
     nameLocked?: boolean;
     peerAddress?: string;
     peerId?: string;
+    pronouns?: string;
     role?: string;
     unbannedAt?: number;
     unbannedBy?: string;
@@ -789,6 +791,12 @@ export namespace Mosh {
     moderateMember: { memberId: MemberId; nameLocked?: boolean; chatDisabled?: boolean };
     /**
      * Requires `member` role.
+     * bio: string, <= 190
+     * pronouns: string, <= 40
+     */
+    updateMemberProfile: { bio?: string; pronouns?: string };
+    /**
+     * Requires `member` role.
      * clientId: string, <= 200
      * peerId: string, <= 200
      * callPubkey: string, <= 200
@@ -1208,6 +1216,7 @@ export namespace Mosh {
     scopeParentSet: "scope.parent.set";
     scopeParentRemove: "scope.parent.remove";
     moderateMember: "member.moderate";
+    updateMemberProfile: "member.profile.update";
     updateMemberCall: "member.call.update";
     banMember: "member.ban";
     unbanMember: "member.unban";
@@ -1328,6 +1337,7 @@ export namespace Mosh {
     scopeParentSet: { operationType: "scope.parent.set"; authorize: { roles: ["admin"] } };
     scopeParentRemove: { operationType: "scope.parent.remove"; authorize: { roles: ["admin"] } };
     moderateMember: { operationType: "member.moderate"; authorize: { roles: ["admin"] } };
+    updateMemberProfile: { operationType: "member.profile.update"; authorize: { roles: ["member"] } };
     updateMemberCall: { operationType: "member.call.update"; authorize: { roles: ["member"] } };
     banMember: { operationType: "member.ban"; authorize: { roles: ["admin"] } };
     unbanMember: { operationType: "member.unban"; authorize: { roles: ["admin"] } };
