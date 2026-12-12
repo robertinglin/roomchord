@@ -31,7 +31,7 @@ export function Soundboard() {
         clips.current.set(item.fileId, audio);
       }
       const sent = await media.playSoundClip?.(audio);
-      if (!sent) setMessage("Join the voice room to play sounds for everyone.");
+      if (!sent) setMessage("Turn your microphone on to play sounds for everyone.");
     } catch (error) {
       setMessage(friendlyError(error, "That sound couldn't play."));
     } finally {

@@ -465,9 +465,9 @@ export function useChatMediaRooms(input: Input) {
 
   // Soundboard: mixes a clip into this member's outgoing call audio. False when not in a call.
   const playSoundClip = useCallback(async (audio: ArrayBuffer, volume = 0.8) => {
-    const sfu = sfuRef.current as unknown as { playClip?: (audio: ArrayBuffer, options?: { volume?: number }) => Promise<boolean> } | undefined;
-    if (!sfu?.playClip) return false;
-    return sfu.playClip(audio, { volume });
+    const call = (sfuRef.current || meshRef.current) as unknown as { playClip?: (audio: ArrayBuffer, options?: { volume?: number }) => Promise<boolean> } | undefined;
+    if (!call?.playClip) return false;
+    return call.playClip(audio, { volume });
   }, []);
 
   return {

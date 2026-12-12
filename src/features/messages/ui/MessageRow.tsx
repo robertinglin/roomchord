@@ -608,6 +608,9 @@ export function MessageRow({
               {formatMessageTime(message.createdAt)}
             </time>
           ) : null}
+          {message.editedAt && !message.deletedAt ? (
+            <span className="msg-edited" title={`Edited ${new Date(message.editedAt).toLocaleString()}`}>(edited)</span>
+          ) : null}
           <a className="message-permalink" href={messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} aria-label={`Link to message from ${name}`} title="Message link" onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); focusMessage(message.id, { channelId: "channelId" in message && typeof message.channelId === "string" ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId }); }}>#</a>
         </div>
         {message.replyToId ? <ReplyPreview messageId={message.replyToId} message={replyMessage} memberNamesById={memberNamesById} hidden={Boolean(replyMessage && hiddenAuthorIds.includes(replyMessage.authorId))} onFollow={(id) => focusMessage(id, { channelId: "channelId" in message && typeof message.channelId === "string" ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} /> : null}

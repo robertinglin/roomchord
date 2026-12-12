@@ -83,6 +83,7 @@ function statusIconStyle(status: Status) {
 
 export function StatusMenu({ onSetStatus, onClose }: { onSetStatus: (status: string, activity: string) => void; onClose?: () => void }) {
   const menuRef = React.useRef<HTMLDivElement>(null);
+  const [customText, setCustomText] = React.useState("");
   React.useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -121,6 +122,24 @@ export function StatusMenu({ onSetStatus, onClose }: { onSetStatus: (status: str
           </span>
         </button>
       ))}
+      <form
+        className="status-custom"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const text = customText.trim().slice(0, 128);
+          onSetStatus("online", text || "available");
+        }}
+      >
+        <input
+          aria-label="Custom status"
+          placeholder="Set a custom status"
+          maxLength={128}
+          value={customText}
+          onChange={(event) => setCustomText(event.target.value)}
+          onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}
+        />
+        <button type="submit">Set</button>
+      </form>
     </div>
   );
 }

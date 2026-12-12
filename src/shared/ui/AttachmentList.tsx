@@ -53,9 +53,40 @@ function useEncryptedPreview(file: EncryptedFileRecord, load: AttachmentPreviewL
 
 function EncryptedImagePreview({ file, load }: { file: EncryptedFileRecord; load: AttachmentPreviewLoader }) {
   const { failed, url } = useEncryptedPreview(file, load);
+  const [open, setOpen] = useState(false);
   if (failed) return <span className="attachment-preview-status">Preview unavailable</span>;
   if (!url) return <span className="attachment-preview-status" role="status">Loading preview…</span>;
-  return <img className="attachment-preview" src={url} alt={`Preview of ${file.title || file.fileName || "image"}`} />;
+  const label = file.title || file.fileName || "image";
+  return (
+    <>
+      <button className="attachment-preview-open" type="button" aria-label={`Open ${label}`} onClick={() => setOpen(true)}>
+        <img className="attachment-preview" src={url} alt={`Preview of ${label}`} />
+      </button>
+      {open ? <ImageLightbox url={url} label={label} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+/** Full-size image viewer. Escape, the close button or a click outside the image closes it. */
+export function ImageLightbox({ url, label, onClose }: { url: string; label: string; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } };
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); previous?.focus(); };
+  }, [onClose]);
+  return (
+    <div className="image-lightbox" role="dialog" aria-modal="true" aria-label={label} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <img src={url} alt={label} />
+      <div className="image-lightbox-bar">
+        <span>{label}</span>
+        <a href={url} target="_blank" rel="noreferrer">Open original</a>
+        <button ref={closeRef} type="button" onClick={onClose}>Close</button>
+      </div>
+    </div>
+  );
 }
 
 function EncryptedAudioPreview({ file, load }: { file: EncryptedFileRecord; load: AttachmentPreviewLoader }) {
