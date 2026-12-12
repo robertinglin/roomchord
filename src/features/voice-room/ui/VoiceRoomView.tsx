@@ -9,6 +9,7 @@ import { VoiceControlPanel } from "@shared/ui/VoiceControlPanel";
 import { Button, MenuGlyph, MicGlyph } from "@shared/ui/design";
 import { tokens } from "../../../shared/ui/theme.stylex";
 import { CallQualityStatus } from "./CallQualityStatus";
+import { Soundboard } from "./Soundboard";
 
 export type { VoiceRoomViewProps };
 
@@ -240,6 +241,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
       {!props.hideControls && props.joinedRoomId === props.room.id ? (
         <div {...stylex.props(styles.controls)}>
           {callControls}
+          {joined ? <Soundboard /> : null}
         </div>
       ) : null}
     </section>

@@ -4,7 +4,7 @@ import { customEmojiSegments, customMediaItems, customMediaRef, emojiNameFromFil
 const record = (id: string, name: string, mediaType = "emoji", extra = {}) => ({ id, name, mediaType, scopeType: "room", scopeId: "room", reference: { kind: "files-v2", id: `file-${id}` }, render: { mode: "image" }, ...extra });
 
 describe("custom media", () => {
-  it("keeps live room emoji and stickers only", () => {
+  it("keeps live room emoji, stickers and sounds only", () => {
     const items = customMediaItems([
       record("m2", "wave", "sticker"),
       record("m1", "party"),
@@ -12,8 +12,8 @@ describe("custom media", () => {
       record("m4", "voice", "voice"),
       record("m5", "other", "emoji", { scopeType: "channel", scopeId: "general" })
     ]);
-    expect(items.map((item) => [item.id, item.mediaType, item.fileId])).toEqual([["m1", "emoji", "file-m1"], ["m2", "sticker", "file-m2"]]);
-    expect(customMediaRef(items[1])).toEqual({ mediaId: "m2", scopeType: "room", scopeId: "room", mediaType: "sticker" });
+    expect(items.map((item) => [item.id, item.mediaType, item.fileId])).toEqual([["m1", "emoji", "file-m1"], ["m4", "voice", "file-m4"], ["m2", "sticker", "file-m2"]]);
+    expect(customMediaRef(items[2])).toEqual({ mediaId: "m2", scopeType: "room", scopeId: "room", mediaType: "sticker" });
   });
 
   it("finds :name: tokens for known emoji only", () => {

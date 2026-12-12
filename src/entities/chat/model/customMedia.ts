@@ -8,7 +8,7 @@ import { friendlyError } from "@shared/lib/friendlyError";
 // members can add them, and the files stay end-to-end encrypted in the room.
 export const CUSTOM_MEDIA_SCOPE = { scopeType: "room", scopeId: "room" } as const;
 
-export type CustomMediaKind = "emoji" | "sticker";
+export type CustomMediaKind = "emoji" | "sticker" | "voice";
 
 export type CustomMediaItem = {
   id: string;
@@ -39,11 +39,13 @@ export const CUSTOM_EMOJI_NAME = /^[a-z0-9_]{2,32}$/;
 export const MAX_EMOJI_BYTES = 256 * 1024;
 export const MAX_STICKER_BYTES = 512 * 1024;
 const ACCEPTED_TYPES = ["image/png", "image/gif", "image/webp", "image/jpeg"];
+export const MAX_SOUND_BYTES = 1024 * 1024;
+const ACCEPTED_SOUND_TYPES = ["audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav", "audio/webm", "audio/mp4", "audio/aac", "audio/flac"];
 
 export function customMediaItems(records: RawMedia[]): CustomMediaItem[] {
   return records
     .filter((record) => !record.removedAt && record.id && record.name && record.reference?.kind === "files-v2" && record.reference.id
-      && (record.mediaType === "emoji" || record.mediaType === "sticker")
+      && (record.mediaType === "emoji" || record.mediaType === "sticker" || record.mediaType === "voice")
       && record.scopeType === CUSTOM_MEDIA_SCOPE.scopeType && record.scopeId === CUSTOM_MEDIA_SCOPE.scopeId)
     .map((record) => ({
       id: record.id as string,
@@ -59,6 +61,13 @@ export function customMediaItems(records: RawMedia[]): CustomMediaItem[] {
 }
 
 export function validateCustomMediaUpload(file: File, kind: CustomMediaKind, name: string, existing: CustomMediaItem[]): string | undefined {
+  if (kind === "voice") {
+    if (!ACCEPTED_SOUND_TYPES.includes(file.type)) return "Use an MP3, OGG, WAV, WebM, M4A or FLAC sound.";
+    if (file.size > MAX_SOUND_BYTES) return "Sounds can be at most 1 MB (a few seconds).";
+    if (!name.trim()) return "Give the sound a name.";
+    if (existing.some((item) => item.mediaType === "voice" && item.name.toLowerCase() === name.trim().toLowerCase())) return `There is already a sound called ${name.trim()}.`;
+    return undefined;
+  }
   if (!ACCEPTED_TYPES.includes(file.type)) return "Use a PNG, GIF, WebP or JPEG image.";
   const max = kind === "emoji" ? MAX_EMOJI_BYTES : MAX_STICKER_BYTES;
   if (file.size > max) return `${kind === "emoji" ? "Emoji" : "Stickers"} can be at most ${Math.round(max / 1024)} KB.`;
@@ -112,7 +121,7 @@ export function useCustomMedia(live: Room<Mosh>) {
     if (!client) throw new Error("Custom emoji aren't available in this room.");
     const problem = validateCustomMediaUpload(input.file, input.kind, input.name, items);
     if (problem) throw new Error(problem);
-    const dimensions = await imageDimensions(input.file);
+    const dimensions = input.kind === "voice" ? undefined : await imageDimensions(input.file);
     const name = input.kind === "emoji" ? input.name : input.name.trim();
     try {
       await client.upload({
@@ -121,7 +130,7 @@ export function useCustomMedia(live: Room<Mosh>) {
         ...CUSTOM_MEDIA_SCOPE,
         mediaType: input.kind,
         name,
-        render: { mode: "image", altText: input.kind === "emoji" ? `:${name}:` : name, ...(dimensions ? { dimensions } : {}) }
+        render: { mode: input.kind === "voice" ? "audio" : "image", altText: input.kind === "emoji" ? `:${name}:` : name, ...(dimensions ? { dimensions } : {}) }
       });
     } catch (error) {
       throw new Error(friendlyError(error, `The ${input.kind} could not be added. Try again.`));

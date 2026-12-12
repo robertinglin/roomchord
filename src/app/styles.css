@@ -4142,3 +4142,16 @@ textarea {
 .md-code .code-number,
 .md-code .code-literal { color: oklch(0.8 0.12 60); }
 .md-code .code-keyword { color: oklch(0.76 0.12 300); }
+
+/* Soundboard */
+.soundboard { position: relative; display: inline-flex; }
+.soundboard-panel { position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 30; display: grid; gap: 8px; width: min(320px, 90vw); padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.4); }
+.soundboard-head { display: flex; align-items: center; justify-content: space-between; }
+.soundboard-head button, .soundboard-form button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.soundboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 240px; overflow-y: auto; }
+.soundboard-grid button { min-height: 40px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.soundboard-grid button:hover { background: var(--panel-hover, rgb(255 255 255 / 0.06)); }
+.soundboard-grid button[aria-busy="true"] { border-color: var(--accent); }
+.soundboard-form { display: grid; gap: 6px; }
+.soundboard-form input { min-height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; }
+.soundboard-empty, .soundboard-form small { margin: 0; color: var(--muted); font-size: 12px; }
