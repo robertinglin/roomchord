@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { GIF_SUGGESTIONS, gifSearchProvider, searchGifs, trendingGifs, type GifResult } from "@features/messages/model/gifSearch";
 
 type Props = {
+  initialQuery?: string;
   onSelect: (gif: GifResult) => void;
   onClose: () => void;
 };
 
-export function GifPicker({ onSelect, onClose }: Props) {
+export function GifPicker({ initialQuery = "", onSelect, onClose }: Props) {
   const provider = gifSearchProvider();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<GifResult[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
   const inputRef = useRef<HTMLInputElement>(null);

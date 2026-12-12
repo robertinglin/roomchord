@@ -4,6 +4,8 @@ import { friendlyError } from "@shared/lib/friendlyError";
 import type { Message } from "@entities/chat/model/types";
 import { InlineEmojiPicker } from "@features/messages/ui/InlineEmojiPicker";
 import { GifPicker } from "@features/messages/ui/GifPicker";
+import { runSlashCommand, slashSuggestions } from "@features/messages/model/slashCommands";
+import { OPEN_CONVERSATION_COMMANDS_EVENT } from "@shared/model/conversationCommands";
 import { CustomMediaPicker } from "@features/messages/ui/CustomMediaPicker";
 import { customMediaRef } from "@entities/chat/model/customMedia";
 import { authorName, previewText } from "@features/messages/model/messageDisplay";
@@ -318,6 +320,8 @@ export function MessageComposer({
 }) {
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);
+  const [gifQuery, setGifQuery] = useState("");
+  const [slashText, setSlashText] = useState("");
   const [insertMenu, setInsertMenu] = useState<"channel" | "audience" | null>(null);
   const [hasContent, setHasContent] = useState(false);
   const [contentLength, setContentLength] = useState(0);
@@ -438,6 +442,7 @@ export function MessageComposer({
       editor.innerHTML = "";
     }
     setHasContent(hasMentions || text.trim().length > 0);
+    setSlashText(!hasMentions && text.startsWith("/") ? text : "");
     setContentLength(Array.from(editor.childNodes).map(serialize).join("").trim().length);
     draftRef.current = { ...draftRef.current, body: Array.from(editor.childNodes).map(serialize).join("") };
     void saveDraft(draftRef.current);
@@ -537,7 +542,22 @@ export function MessageComposer({
       }
     }
     // A name only one member has becomes a mention without picking it.
-    const body = pendingRef.current?.body ?? canonicalMentions(typed, nameIndex);
+    if (!pendingRef.current) {
+      const slash = runSlashCommand(typed);
+      if (slash?.kind === "error") { setSendError(slash.message); return; }
+      if (slash?.kind === "gif" || slash?.kind === "apps") {
+        editor.textContent = "";
+        refreshContentState();
+        if (slash.kind === "gif") { setGifQuery(slash.query); setComposerEmojiOpen(false); setGifOpen(true); }
+        else window.dispatchEvent(new CustomEvent(OPEN_CONVERSATION_COMMANDS_EVENT));
+        return;
+      }
+      if (slash?.kind === "send") {
+        editor.textContent = slash.body;
+      }
+    }
+    const slashBody = !pendingRef.current ? runSlashCommand(typed) : undefined;
+    const body = pendingRef.current?.body ?? (slashBody?.kind === "send" ? slashBody.body : canonicalMentions(typed, nameIndex));
     if (!body && !canSendEmpty) return;
     if (body.length > 4000) { setSendError("Messages can contain at most 4,000 characters."); return; }
     const pending = pendingRef.current || { body, tagIds: [...forumTagIds], clientOperationId: messageOperationId(), replyToId: replyTo?.id || restoredReplyToId, notifyReply };
@@ -737,7 +757,7 @@ export function MessageComposer({
             <Button aria-label="Add emoji" title="Add emoji" disabled={editorDisabled} onClick={() => { setInsertMenu(null); setGifOpen(false); setComposerEmojiOpen((open) => !open); }}>
               <SmileGlyph size={16} />
             </Button>
-            <Button aria-label="Send a GIF" title="Send a GIF" aria-haspopup="dialog" aria-expanded={gifOpen} disabled={editorDisabled || sending} onClick={() => { setInsertMenu(null); setComposerEmojiOpen(false); setGifOpen((open) => !open); }}>
+            <Button aria-label="Send a GIF" title="Send a GIF" aria-haspopup="dialog" aria-expanded={gifOpen} disabled={editorDisabled || sending} onClick={() => { setInsertMenu(null); setComposerEmojiOpen(false); setGifQuery(""); setGifOpen((open) => !open); }}>
               <span aria-hidden="true" style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.04em" }}>GIF</span>
             </Button>
             {(onUploadFile || attachmentUnavailableReason || advancedPicker) && transfer ? <AttachmentPicker advancedPicker={advancedPicker} disabled={editorDisabled} onShareDrive={onShareDrive} onUpload={onUploadFile} transfer={transfer} unavailableReason={attachmentUnavailableReason} /> : null}
@@ -756,6 +776,21 @@ export function MessageComposer({
           </Button>
         </div>
       </div>
+      {slashSuggestions(slashText).length && !insertMenu && !gifOpen ? (
+        <div className="composer-emoji-popover composer-insert-menu" role="menu" aria-label="Commands">
+          <div className="composer-popover-head"><strong>Commands</strong></div>
+          {slashSuggestions(slashText).map((command) => <button key={command.name} type="button" role="menuitem" onMouseDown={(event) => event.preventDefault()} onClick={() => {
+            const editor = editorRef.current;
+            if (!editor) return;
+            editor.textContent = "";
+            editor.focus();
+            document.execCommand("insertText", false, `/${command.name} `);
+            refreshContentState();
+          }}>
+            <span>{command.usage}</span><small>{command.description}</small>
+          </button>)}
+        </div>
+      ) : null}
       {insertMenu ? (
         <div className="composer-emoji-popover composer-insert-menu" role="menu" aria-label={insertMenu === "channel" ? "Link a channel" : "Mention a role or group"}>
           <div className="composer-popover-head"><strong>{insertMenu === "channel" ? "Link a channel" : "Mention"}</strong></div>
@@ -769,6 +804,7 @@ export function MessageComposer({
       ) : null}
       {gifOpen ? (
         <GifPicker
+          initialQuery={gifQuery}
           onClose={() => { setGifOpen(false); editorRef.current?.focus(); }}
           onSelect={(gif) => { setGifOpen(false); void sendGif(gif.url); }}
         />

@@ -29,6 +29,8 @@ function findClose(text: string, from: number, marker: string) {
     while (marker.length > 1 && text[index + marker.length] === marker[0]) index += 1;
     // The closer must follow non-space text and, for single-char markers, not be part of a doubled marker.
     const before = text[index - 1];
+    // A backslash-escaped marker never closes a span.
+    if (before === "\\") { index = text.indexOf(marker, index + marker.length); continue; }
     const doubled = marker.length === 1 && (text[index + 1] === marker || text[index - 1] === marker);
     if (index > from && before && !/\s/.test(before) && !doubled) return index;
     index = text.indexOf(marker, index + marker.length);
