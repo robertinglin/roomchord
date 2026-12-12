@@ -230,7 +230,7 @@ function MarkdownNodes({
           case "code":
             return (
               <pre key={index} className="md-code" data-language={node.language && node.language !== "text" ? node.language : undefined}>
-                <code>{highlightCode(node.value, node.language || "text").map((token, tokenIndex) => token.kind === "plain"
+                <code>{highlightCode(node.value || "", node.language || "text").map((token, tokenIndex) => token.kind === "plain"
                   ? <React.Fragment key={tokenIndex}>{token.text}</React.Fragment>
                   : <span key={tokenIndex} className={`code-${token.kind}`}>{token.text}</span>)}</code>
               </pre>
