@@ -20,6 +20,7 @@ import { mentionSegments, renderMentionNames } from "@entities/chat/model/mentio
 import { CloseIcon, MaximizeIcon } from "@shared/ui/Icons";
 import { MemberContextMenu } from "@shared/ui/MemberContextMenu";
 import { BotBadge } from "@shared/ui/BotBadge";
+import { highlightCode } from "@features/messages/model/codeHighlight";
 import { customEmojiSegments, useCustomMediaContext } from "@entities/chat/model/customMedia";
 import { CustomMediaImage } from "@entities/chat/ui/CustomMediaImage";
 import { hasInlineFormat, parseInlineFormat, type InlineFormatNode } from "@features/messages/model/inlineFormat";
@@ -228,8 +229,10 @@ function MarkdownNodes({
           }
           case "code":
             return (
-              <pre key={index} className="md-code">
-                <code>{node.value}</code>
+              <pre key={index} className="md-code" data-language={node.language && node.language !== "text" ? node.language : undefined}>
+                <code>{highlightCode(node.value, node.language || "text").map((token, tokenIndex) => token.kind === "plain"
+                  ? <React.Fragment key={tokenIndex}>{token.text}</React.Fragment>
+                  : <span key={tokenIndex} className={`code-${token.kind}`}>{token.text}</span>)}</code>
               </pre>
             );
           case "blockquote":

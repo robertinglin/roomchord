@@ -4126,3 +4126,19 @@ textarea {
 .custom-media-grid button:hover, .custom-media-grid button:focus-visible { background: var(--surface); outline: none; }
 .custom-media-empty, .custom-media-error { margin: 0; font-size: 12px; color: var(--muted); }
 .custom-media-error { color: var(--danger, #f87171); }
+
+/* Code block syntax colours */
+.md-code[data-language]::before {
+  content: attr(data-language);
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.md-code .code-comment { color: oklch(0.62 0.02 250); font-style: italic; }
+.md-code .code-string { color: oklch(0.8 0.12 145); }
+.md-code .code-number,
+.md-code .code-literal { color: oklch(0.8 0.12 60); }
+.md-code .code-keyword { color: oklch(0.76 0.12 300); }
