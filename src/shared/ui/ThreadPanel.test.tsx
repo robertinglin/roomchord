@@ -52,7 +52,7 @@ describe("ThreadPanel", () => {
     />);
     expect(screen.getByText("Resolved")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Thread reply" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Reopen" }));
+    await user.click(screen.getByRole("button", { name: "Mark unresolved" }));
     expect(onResolve).toHaveBeenCalledWith(false);
   });
 
@@ -75,8 +75,7 @@ describe("ThreadPanel", () => {
       onClose={vi.fn()}
       {...callbacks}
     />);
-    expect(screen.getByText("Source message: message-1")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Open source message" }));
+    await user.click(screen.getByRole("button", { name: "Go to original message" }));
     await user.click(screen.getByRole("button", { name: "Archive thread" }));
     await user.click(screen.getByRole("button", { name: "Follow" }));
     await user.click(screen.getByRole("button", { name: "Remove Mina" }));
@@ -104,7 +103,7 @@ describe("ThreadPanel", () => {
 
     fireEvent.contextMenu(screen.getByText("Planning"), { clientX: 40, clientY: 40 });
     fireEvent.mouseEnter(screen.getByRole("menuitem", { name: "Notification Settings" }));
-    expect(screen.getByRole("menuitemradio", { name: "Use Parent Default" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemradio", { name: "Same as channel" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("menuitemradio", { name: "All Messages" }));
     expect(onNotificationModeChange).toHaveBeenCalledWith("all");
   });

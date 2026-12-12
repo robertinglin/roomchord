@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { AppsGlyph } from "@shared/ui/design/icons";
+import { Modal } from "@shared/ui/Modal";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
 import type { IntegrationCommand, IntegrationCommandInvocation } from "@mtngg/sdk/browser/integrations";
 import { OPEN_CONVERSATION_COMMANDS_EVENT } from "@shared/model/conversationCommands";
@@ -12,9 +14,8 @@ export function ConversationCommands() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
-  const panel = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    const show = () => { setOpen(true); requestAnimationFrame(() => { panel.current?.scrollIntoView?.({ block: "nearest" }); panel.current?.querySelector("select")?.focus(); }); };
+    const show = () => setOpen(true);
     window.addEventListener(OPEN_CONVERSATION_COMMANDS_EVENT, show);
     return () => window.removeEventListener(OPEN_CONVERSATION_COMMANDS_EVENT, show);
   }, []);
@@ -23,6 +24,7 @@ export function ConversationCommands() {
   const commandRecords = integrationState.integrationCommands;
   const invocationRecords = integrationState.integrationCommandInvocations;
   useEffect(() => {
+    if (!open || !live.integrations) return;
     let active = true;
     void Promise.all([live.integrations.listCommands(), live.integrations.listCommandInvocations()]).then(([next, results]) => {
       if (!active) return;
@@ -30,9 +32,9 @@ export function ConversationCommands() {
       setInvocations(results.filter(value => value.memberId === live.actor.memberId && (!value.scopeId || value.scopeId === view.currentChannelId)));
     }).catch(value => { if (active) setError(value instanceof Error ? value.message : "Commands could not be loaded."); });
     return () => { active = false; };
-  }, [live.integrations, live.actor.memberId, commandRecords, invocationRecords, view.currentChannelId]);
-  if (view.showingDm || !commands.length && !error && !open) return null;
-  const scopeAvailable = view.channels.some(channel => channel.id === view.currentChannelId);
+  }, [open, live.integrations, live.actor.memberId, commandRecords, invocationRecords, view.currentChannelId]);
+  if (view.showingDm || !open) return null;
+  const scopeAvailable = (view.channels || []).some(channel => channel.id === view.currentChannelId);
   const command = commands.find(value => `${value.integrationId}:${value.commandId}` === selected);
   async function invoke(event: React.FormEvent) {
     event.preventDefault();
@@ -50,22 +52,25 @@ export function ConversationCommands() {
     } catch (value) { setError(value instanceof Error ? value.message : "The command did not run."); }
     finally { setBusy(false); }
   }
-  return <details ref={panel} open={open} onToggle={event => setOpen(event.currentTarget.open)} aria-label="App commands"><summary>App commands</summary>
-    <p>Commands run in #{view.channels.find(channel => channel.id === view.currentChannelId)?.name || "unavailable channel"}. Results below belong to your requests in this channel.</p>
-    {!commands.length ? <p>No commands are available to your role in this room.</p> : null}
+  const channelName = view.channels?.find(channel => channel.id === view.currentChannelId)?.name || "unavailable channel";
+  const results = invocations.filter(value => value.memberId === live.actor.memberId && value.scopeId === view.currentChannelId).slice(-10).reverse();
+  return <Modal open onClose={() => setOpen(false)} wide icon={<AppsGlyph size={20} />} title="App commands" description={`Commands run in #${channelName}. Only you see their results here.`}>
+    <div aria-label="App commands" role="region" className="app-commands">
+    {!commands.length && !error ? <p className="app-commands-empty">No commands are available to your role in this room.</p> : null}
     {error ? <p role="alert">{error}</p> : null}
-    <form onSubmit={event => { void invoke(event); }}><fieldset disabled={busy}>
+    {commands.length ? <form onSubmit={event => { void invoke(event); }}><fieldset disabled={busy}>
       <label>Command <select value={selected} onChange={event => { setSelected(event.target.value); setValues({}); }}><option value="">Choose a command</option>{commands.map(value => <option key={`${value.integrationId}:${value.commandId}`} value={`${value.integrationId}:${value.commandId}`}>/{value.name} · {value.integrationId}</option>)}</select></label>
-      {command?.description ? <p>{command.description}</p> : null}
+      {command?.description ? <p className="app-commands-help">{command.description}</p> : null}
       {(command?.options || []).map(option => <label key={option.name}>{option.name}{option.required ? " (required)" : ""}
         {option.type === "boolean" ? <select value={values[option.name] || ""} required={option.required} onChange={event => setValues(current => ({ ...current, [option.name]: event.target.value }))}><option value="">Choose</option><option value="true">Yes</option><option value="false">No</option></select>
           : <input type={option.type === "number" ? "number" : "text"} maxLength={4000} required={option.required} value={values[option.name] || ""} onChange={event => setValues(current => ({ ...current, [option.name]: event.target.value }))} />}
       </label>)}
-      <button type="submit" disabled={!command || !scopeAvailable}>{busy ? "Sending…" : "Run command"}</button>
-    </fieldset></form>
-    <div aria-live="polite">{invocations.filter(value => value.memberId === live.actor.memberId && value.scopeId === view.currentChannelId).slice(-10).reverse().map(value => <article key={value.invocationId}>
+      <button type="submit" className="app-commands-run" disabled={!command || !scopeAvailable}>{busy ? "Sending…" : "Run command"}</button>
+    </fieldset></form> : null}
+    {results.length ? <div aria-live="polite" className="app-commands-results">{results.map(value => <article key={value.invocationId}>
       <strong>{commands.find(command => command.commandId === value.commandId && command.integrationId === value.integrationId)?.name || value.commandId}</strong>
       {value.status === "pending" ? <p>Waiting for the app’s response…</p> : value.status === "error" ? <p role="alert">{value.error}</p> : <pre>{typeof value.result === "string" ? value.result : JSON.stringify(value.result, null, 2)}</pre>}
-    </article>)}</div>
-  </details>;
+    </article>)}</div> : <div aria-live="polite" />}
+    </div>
+  </Modal>;
 }

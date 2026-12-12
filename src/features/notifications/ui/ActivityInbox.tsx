@@ -4,6 +4,31 @@ import { getRooms, type Room } from "@mtngg/sdk/client";
 import type { NotificationInboxSnapshot, NotificationIntent } from "@mtngg/sdk/browser/notifications";
 import type { ConversationNavigationTarget } from "@shared/model/conversationNavigation";
 import type { Mosh } from "../../../../types";
+import * as stylex from "@stylexjs/stylex";
+import { NavRow } from "@shared/ui/design";
+import { InboxGlyph } from "@shared/ui/design/icons";
+import { Modal } from "@shared/ui/Modal";
+import { tokens } from "../../../shared/ui/theme.stylex";
+
+const styles = stylex.create({
+  panel: { display: "grid", gap: "12px" },
+  filters: { display: "flex", gap: "4px", padding: "3px", borderRadius: "9px", backgroundColor: tokens.surfaceDeep, justifySelf: "start" },
+  filter: { border: 0, padding: "5px 11px", borderRadius: "7px", fontSize: "13px", fontWeight: 600, color: tokens.muted, backgroundColor: "transparent", cursor: "pointer", ":hover": { color: tokens.fg } },
+  filterOn: { color: tokens.fg, backgroundColor: tokens.panelActive },
+  list: { listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "2px" },
+  item: { position: "relative", display: "flex", alignItems: "flex-start", gap: "8px", borderRadius: tokens.radiusItem, ":hover": { backgroundColor: tokens.panelHover } },
+  entry: { flex: 1, minWidth: 0, display: "grid", gap: "2px", padding: "9px 10px", border: 0, background: "none", color: tokens.fg, textAlign: "left", cursor: "pointer", borderRadius: tokens.radiusItem },
+  entryHead: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0 },
+  dot: { width: "8px", height: "8px", borderRadius: "50%", backgroundColor: tokens.accent, flex: "0 0 auto" },
+  title: { flex: 1, minWidth: 0, fontSize: "14px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  time: { fontSize: "11.5px", color: tokens.quiet, flex: "0 0 auto" },
+  room: { fontSize: "11.5px", color: tokens.accent },
+  body: { fontSize: "13px", color: tokens.muted, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" },
+  markRead: { flex: "0 0 auto", margin: "8px 8px 0 0", border: 0, padding: "4px 8px", borderRadius: "6px", fontSize: "12px", color: tokens.muted, backgroundColor: "transparent", cursor: "pointer", ":hover": { color: tokens.fg, backgroundColor: tokens.panelActive } },
+  note: { margin: 0, fontSize: "12.5px", color: tokens.quiet },
+  error: { margin: 0, fontSize: "13px", color: tokens.danger },
+  empty: { margin: 0, padding: "28px 0", textAlign: "center", color: tokens.muted, fontSize: "14px" },
+});
 
 const empty: NotificationInboxSnapshot = { entries: [], unread: 0, status: "loading", truncated: false };
 type Source = { room: Room<Mosh>; roomId: string; label: string; snapshot: NotificationInboxSnapshot };
@@ -86,11 +111,11 @@ export function ActivityInbox({ onOpen }: { onOpen: (target: ConversationNavigat
   }).sort((a, b) => b.entry.createdAt - a.entry.createdAt);
   async function markRead({ source, entry }: InboxItem) {
     try { await source.room.notifications?.markRead(entry.scopeKey, entry.cursor, { source: "manual" }); setError(""); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the read position."); }
+    catch (reason) { console.warn("Marking activity read failed:", reason); setError("Couldn't mark that as read."); }
   }
   async function openEntry(item: InboxItem) {
     const target = targetFor(item);
-    if (item.source.roomId === currentRoomId) { onOpen(target); return; }
+    if (item.source.roomId === currentRoomId) { setOpen(false); onOpen(target); return; }
     try {
       const scope = target.scope;
       if (!scope) throw new Error("The original conversation is unavailable.");
@@ -100,27 +125,44 @@ export function ActivityInbox({ onOpen }: { onOpen: (target: ConversationNavigat
       else Object.assign(appContext, { view: "thread", threadId: scope.scopeId });
       await live.social.openRoom(item.source.roomId, appContext);
       setError("");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "The room could not be opened."); }
+      setOpen(false);
+    } catch (reason) {
+      console.warn("Opening activity failed:", reason);
+      setError("Couldn't open that conversation.");
+    }
   }
-  return <section aria-label="Activity inbox" style={{ padding: 8 }}>
-    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Inbox{unreadCount ? ` (${unreadCount})` : ""}</button>
-    {open ? <div>
-      <label>Show <select aria-label="Inbox filter" value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}><option value="unread">Unread</option><option value="mentions">Mentions</option><option value="all">All activity</option></select></label>
-      {sources.length > 1 ? <p>Activity from {sources.length} rooms in this stack.</p> : <p>Add Mosh rooms to a room stack in the launcher to combine their activity.</p>}
-      {sources.some((source) => source.snapshot.status !== "ready") ? <p role="status">{sources.some((source) => source.snapshot.status === "loading") ? "Loading verified activity…" : "Some activity could not be loaded. Reconnect to retry."}</p> : null}
-      {sources.some((source) => source.snapshot.truncated) ? <p>Older activity is available in conversation history.</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
-      <ol style={{ maxHeight: "45vh", overflow: "auto", paddingLeft: 20 }}>{entries.map((item) => {
-        const { source, entry } = item;
-        const intent = entry.intent as NotificationIntent;
-        return <li key={`${source.roomId}:${entry.id}`} style={{ marginBlock: 8 }}>
-          <button type="button" onClick={() => { void openEntry(item); }} style={{ textAlign: "left" }}>
-            {sources.length > 1 ? <small>{source.label}</small> : null}<strong>{intent.presentation.title}</strong><span style={{ display: "block" }}>{intent.presentation.body}</span><time dateTime={new Date(entry.createdAt).toISOString()}>{new Date(entry.createdAt).toLocaleString()}</time>
-          </button>
-          {unread(item) ? <button type="button" onClick={() => { void markRead(item); }}>Mark read</button> : <span> Read</span>}
-        </li>;
-      })}</ol>
-      {sources.every((source) => source.snapshot.status === "ready") && !entries.length ? <p>No {filter === "all" ? "recent" : filter} activity.</p> : null}
-    </div> : null}
-  </section>;
+  const settled = sources.every((source) => source.snapshot.status === "ready");
+  return <>
+    <NavRow icon={<InboxGlyph size={18} />} label="Inbox" badge={unreadCount} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
+    <Modal open={open} onClose={() => setOpen(false)} wide icon={<InboxGlyph size={20} />} title="Inbox"
+      description={sources.length > 1 ? `Activity from ${sources.length} rooms in this stack.` : "Mentions, replies and activity from this room."}>
+      <section aria-label="Activity inbox" {...stylex.props(styles.panel)}>
+        <div role="group" aria-label="Inbox filter" {...stylex.props(styles.filters)}>
+          {(["unread", "mentions", "all"] as const).map((value) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} {...stylex.props(styles.filter, filter === value && styles.filterOn)}>
+            {value === "unread" ? `Unread${unreadCount ? ` (${unreadCount})` : ""}` : value === "mentions" ? "Mentions" : "All activity"}
+          </button>)}
+        </div>
+        {!settled ? <p role="status" {...stylex.props(styles.note)}>{sources.some((source) => source.snapshot.status === "loading") ? "Loading…" : "Some activity couldn't be loaded yet."}</p> : null}
+        {error ? <p role="alert" {...stylex.props(styles.error)}>{error}</p> : null}
+        {entries.length ? <ol {...stylex.props(styles.list)}>{entries.map((item) => {
+          const { source, entry } = item;
+          const intent = entry.intent as NotificationIntent;
+          const isUnread = unread(item);
+          return <li key={`${source.roomId}:${entry.id}`} {...stylex.props(styles.item)}>
+            <button type="button" onClick={() => { void openEntry(item); }} {...stylex.props(styles.entry)}>
+              <span {...stylex.props(styles.entryHead)}>
+                {isUnread ? <span {...stylex.props(styles.dot)}><span className="visually-hidden">Unread</span></span> : null}
+                <strong {...stylex.props(styles.title)}>{intent.presentation.title}</strong>
+                <time dateTime={new Date(entry.createdAt).toISOString()} {...stylex.props(styles.time)}>{new Date(entry.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
+              </span>
+              {sources.length > 1 ? <small {...stylex.props(styles.room)}>{source.label}</small> : null}
+              {intent.presentation.body ? <span {...stylex.props(styles.body)}>{intent.presentation.body}</span> : null}
+            </button>
+            {isUnread ? <button type="button" onClick={() => { void markRead(item); }} {...stylex.props(styles.markRead)}>Mark read</button> : null}
+          </li>;
+        })}</ol> : settled ? <p {...stylex.props(styles.empty)}>{filter === "unread" ? "You're all caught up." : filter === "mentions" ? "No mentions yet." : "No recent activity."}</p> : null}
+        {sources.some((source) => source.snapshot.truncated) ? <p {...stylex.props(styles.note)}>Older activity is available in conversation history.</p> : null}
+      </section>
+    </Modal>
+  </>;
 }

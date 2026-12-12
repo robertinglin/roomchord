@@ -2,6 +2,9 @@ import React, { useEffect, useState } from "react";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
 import { CommunityCapabilityPanel, type CommunityPoll, type CommunityNotification } from "@entities/community/ui/CommunityCapabilityPanel";
 import type { CommunityEvent } from "@entities/community/model/communityCapabilities";
+import { ToolButton } from "@shared/ui/design";
+import { CalendarGlyph } from "@shared/ui/design/icons";
+import { Modal } from "@shared/ui/Modal";
 
 type Event = CommunityEvent & { createdBy?: string };
 const values = <T,>(value: T[] | Record<string, T>): T[] => Array.isArray(value) ? value : Object.values(value);
@@ -22,6 +25,7 @@ export function CommunityParticipation() {
   const [startsAt, setStartsAt] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!channelId || view.showingDm) return;
     let active = true;
@@ -45,8 +49,11 @@ export function CommunityParticipation() {
   // Ask the permission API per event so custom roles, scoped grants and creator ownership all apply.
   const eventControls = events.map((event) => ({ event, canEdit: live.can("calendarEventUpdate", { eventId: event.id }), canCancel: live.can("calendarEventCancel", { eventId: event.id }) }))
     .filter(({ canEdit, canCancel }) => canEdit || canCancel);
-  return <details className="community-card" aria-label="Community participation">
-    <summary>Polls and events{polls.length || events.length ? ` (${polls.length + events.length})` : ""}</summary>
+  return <>
+    <ToolButton icon={<CalendarGlyph size={19} />} label="Polls and events" count={polls.length + events.length} aria-haspopup="dialog" aria-expanded={open} active={open} onClick={() => setOpen(true)} />
+    <Modal open={open} onClose={() => setOpen(false)} wide icon={<CalendarGlyph size={20} />} title="Polls and events"
+      description={`Quick decisions and the calendar for #${view.channels?.find((channel) => channel.id === channelId)?.name || channelId}.`}>
+    <div className="community-participation" aria-label="Community participation" role="region">
     {error ? <p role="alert">{error}</p> : null}
     <fieldset disabled={busy} style={{ border: 0, padding: 0 }}>
       <CommunityCapabilityPanel channelId={channelId} events={events} polls={polls} notifications={notifications}
@@ -70,5 +77,7 @@ export function CommunityParticipation() {
         <button type="submit">Save event</button><button type="button" onClick={() => setEditing(undefined)}>Discard changes</button>
       </form> : null}
     </fieldset>
-  </details>;
+    </div>
+    </Modal>
+  </>;
 }

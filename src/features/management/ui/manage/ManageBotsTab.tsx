@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useConfirm } from "@shared/ui/ConfirmDialog";
+import { friendlyError } from "@shared/lib/friendlyError";
 import type { ManagementInvite, ManagementSnapshot } from "@mtngg/sdk/browser/management";
 import { button, field, layout, notice, panel, row, section } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
@@ -21,9 +23,15 @@ export function botStatus(status: string | undefined, health?: { state: string; 
   return "offline";
 }
 
+function botServiceId(name: string) {
+  const slug = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  return slug ? `bot.${slug}` : "";
+}
+
 export function ManageBotsTab({ managementSnapshot, channels = [], channelAccessByMemberId = {}, healthByMemberId = {}, onCreateInvite, onRemove, onRotate, onSetChannelAccess }: Props) {
   const [serviceId, setServiceId] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [serviceIdEdited, setServiceIdEdited] = useState(false);
   const [createdInvite, setCreatedInvite] = useState<ManagementInvite>();
   const [invitePurpose, setInvitePurpose] = useState<"admission" | "rotation">("admission");
   const [message, setMessage] = useState("");
@@ -55,7 +63,7 @@ export function ManageBotsTab({ managementSnapshot, channels = [], channelAccess
       setInvitePurpose("admission");
       setMessage("Bot invite created. Its signed identity must match these values.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to create the bot invite.");
+      setMessage(friendlyError(error, "Unable to create the bot invite."));
     } finally {
       setBusy(false);
     }
@@ -68,24 +76,29 @@ export function ManageBotsTab({ managementSnapshot, channels = [], channelAccess
       await operation();
       setMessage(success);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The bot action failed.");
+      setMessage(friendlyError(error, "The bot action failed."));
     } finally {
       setBusy(false);
     }
   }
 
-  return <>
+  const [confirmDialog, confirm] = useConfirm();
+  return <>{confirmDialog}
     <section {...stylex.props(panel.panel)}>
       <header {...stylex.props(panel.head)}><h3 {...stylex.props(panel.h3)}>Add a bot</h3></header>
       <form {...stylex.props(panel.body)} onSubmit={create}>
         <p {...stylex.props(section.description)}>Creates a one-use, 15-minute member-role invite bound to a signed bot service identity. A regular member client cannot use it; selected channels are granted after admission.</p>
         <label {...stylex.props(field.field)}>
-          <span {...stylex.props(field.label)}>Service ID</span>
-          <input {...stylex.props(field.input)} value={serviceId} onChange={(event) => setServiceId(event.target.value)} placeholder="mosh.summarizer" maxLength={160} required />
+          <span {...stylex.props(field.label)}>Bot name</span>
+          <input {...stylex.props(field.input)} aria-label="Display name" value={displayName} onChange={(event) => {
+            setDisplayName(event.target.value);
+            if (!serviceIdEdited) setServiceId(botServiceId(event.target.value));
+          }} placeholder="Room Summarizer" maxLength={160} required />
         </label>
         <label {...stylex.props(field.field)}>
-          <span {...stylex.props(field.label)}>Display name</span>
-          <input {...stylex.props(field.input)} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Room Summarizer" maxLength={160} required />
+          <span {...stylex.props(field.label)}>Service ID</span>
+          <input {...stylex.props(field.input)} aria-label="Service ID" value={serviceId} onChange={(event) => { setServiceIdEdited(true); setServiceId(event.target.value); }} placeholder="bot.room-summarizer" maxLength={160} required />
+          <span {...stylex.props(section.description)}>Filled in from the name. Use the ID your bot's developer gave you if there is one.</span>
         </label>
         <button type="submit" disabled={busy} {...stylex.props(button.btn, button.primary, busy && button.disabled)}>Create bot invite</button>
       </form>
@@ -139,7 +152,7 @@ export function ManageBotsTab({ managementSnapshot, channels = [], channelAccess
                   setInvitePurpose("rotation");
                 }, "Rotation invite created and the selected device was revoked.")} {...stylex.props(button.btn, button.secondary, button.sm, busy && button.disabled)}>Rotate device</button>
               ))}
-              <button type="button" disabled={busy} onClick={() => void act(() => onRemove(bot.memberId), "Bot membership revoked.")} {...stylex.props(button.btn, button.danger, button.sm, busy && button.disabled)}>Revoke</button>
+              <button type="button" disabled={busy} onClick={() => { void confirm({ title: "Remove this bot?", description: "It loses access to the room immediately.", confirmLabel: "Remove bot" }).then((ok) => { if (ok) void act(() => onRemove(bot.memberId), "Bot removed."); }); }} {...stylex.props(button.btn, button.danger, button.sm, busy && button.disabled)}>Revoke</button>
             </span>
           </div>
         ))}

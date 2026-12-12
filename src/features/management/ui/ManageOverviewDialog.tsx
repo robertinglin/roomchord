@@ -57,8 +57,8 @@ type Props = {
   onReorderRoom: (roomId: string, categoryId: string, position: number) => void;
   onUpdateRoom: (roomId: string, settings: RoomSettings) => void;
   onArchiveRoom: (roomId: string) => void;
-  onCreateRole: (input: RoleInput) => void;
-  onUpdateRole: (roleId: string, input: RoleUpdateInput) => void;
+  onCreateRole: (input: RoleInput) => Promise<void> | void;
+  onUpdateRole: (roleId: string, input: RoleUpdateInput) => Promise<void> | void;
   onArchiveRole: (roleId: string) => void;
   onAssignMemberRoles: (memberId: string, roleIds: string[], displayName?: string) => Promise<void>;
   onApproveJoinRequest: (requestId: string) => void;
@@ -561,6 +561,8 @@ export function ManageOverviewDialog({
                 canCreateChannels={canCreateChannels}
                 canManageCategories={canManageRoles}
                 accessScopes={state.access?.scopes}
+                roleOptions={roles.map((role) => ({ id: role.id, name: role.name }))}
+                memberOptions={members.filter((member) => member.kind !== "bot").map((member) => ({ id: member.id, name: member.name }))}
                 categories={(state.categories || []).filter((category) => !category.archivedAt)}
                 channels={channels}
                 onArchiveCategory={onArchiveCategory}
@@ -629,6 +631,7 @@ export function ManageOverviewDialog({
             ) : null}
             {tab === "members" ? (
               <ManageMembersTab
+                currentMemberId={actor.memberId}
                 canManageRoles={canAssignRoles}
                 initialMemberId={initialMemberId}
                 memberPreferences={memberPreferences}
@@ -655,6 +658,7 @@ export function ManageOverviewDialog({
             ) : null}
             {tab === "admin" ? (
               <ManageAdminTab
+                roleOptions={roles.map((role) => ({ id: role.id, name: role.name }))}
                 actor={actor}
                 canManageMembers={canManageMembers}
                 onUpdateAdmissionPolicy={onUpdateAdmissionPolicy}

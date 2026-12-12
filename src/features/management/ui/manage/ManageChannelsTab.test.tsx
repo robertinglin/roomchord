@@ -53,6 +53,7 @@ describe("ManageChannelsTab management flows", () => {
     renderChannels({ onArchiveCategory });
 
     await user.click(screen.getAllByRole("button", { name: "Archive" })[0]);
+    await user.click(await screen.findByRole("button", { name: "Archive category" }));
 
     expect(onArchiveCategory).toHaveBeenCalledWith("alpha");
   });
@@ -78,13 +79,24 @@ describe("ManageChannelsTab management flows", () => {
   it("submits role-or-member private channel grants", async () => {
     const user = userEvent.setup();
     const onCreateChannel = vi.fn();
-    renderChannels({ canCreateChannels: true, onCreateChannel });
+    renderChannels({
+      canCreateChannels: true,
+      onCreateChannel,
+      roleOptions: [{ id: "owner", name: "Owner" }, { id: "admin", name: "Admin" }, { id: "reviewer", name: "Reviewer" }, { id: "moderator", name: "Moderator" }],
+      memberOptions: [{ id: "alice", name: "Alice" }, { id: "bob", name: "Bob" }]
+    });
 
     await user.click(screen.getByRole("button", { name: "New channel" }));
     await user.type(screen.getByRole("textbox", { name: "Channel name" }), "Project room");
     await user.selectOptions(screen.getByRole("combobox", { name: "Channel visibility" }), "private");
-    await user.type(screen.getByRole("textbox", { name: "Allowed role IDs" }), "reviewer, moderator");
-    await user.type(screen.getByRole("textbox", { name: "Allowed member IDs" }), "alice, bob");
+    const roles = screen.getByRole("combobox", { name: "Roles with access" });
+    await user.type(roles, "Revi");
+    await user.click(screen.getByRole("option", { name: "Reviewer" }));
+    await user.type(roles, "Mod{Enter}");
+    const people = screen.getByRole("combobox", { name: "People with access" });
+    await user.type(people, "Ali{Enter}");
+    await user.type(people, "Bob{Enter}");
+    expect(screen.queryByText("alice")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create channel" }));
 
     expect(onCreateChannel).toHaveBeenCalledWith(expect.objectContaining({

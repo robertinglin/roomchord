@@ -20,9 +20,10 @@ export function useTyping(live: Room<Mosh>, scope?: string, hiddenMemberIds: rea
     handle.current = undefined;
   }, []);
   useEffect(() => {
-    const update = () => setTokens(live.media.getEphemeralTokens?.() || []);
+    const apply = (next: typeof tokens) => setTokens((current) => sameTokens(current, next) ? current : next);
+    const update = () => apply(live.media.getEphemeralTokens?.() || []);
     update();
-    const unsubscribe = live.media.subscribeEphemeralTokens?.(setTokens);
+    const unsubscribe = live.media.subscribeEphemeralTokens?.(apply);
     const expiry = setInterval(update, 1000);
     const hidden = () => { if (document.visibilityState !== "visible") stop(); };
     document.addEventListener("visibilitychange", hidden);
@@ -46,4 +47,9 @@ export function useTyping(live: Room<Mosh>, scope?: string, hiddenMemberIds: rea
     && token.ownerId !== live.actor.memberId && !hiddenMemberIds.includes(token.ownerId) && token.expiresAt > Date.now())
     .map((token) => [token.ownerId, token.ownerName])).values()];
   return { setTyping, names };
+}
+
+function sameTokens(left: readonly unknown[], right: readonly unknown[]): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((item, index) => JSON.stringify(item) === JSON.stringify(right[index]));
 }

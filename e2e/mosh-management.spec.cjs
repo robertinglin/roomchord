@@ -117,9 +117,9 @@ test.describe("Mosh management and authorization", () => {
 
     expect(mosh.pages.moderator.url()).not.toContain("inviteKey=");
     const moderatorStorageKeys = await mosh.pages.moderator.evaluate(() => Object.keys(window.localStorage));
-    expect(moderatorStorageKeys).toContain("matterhorn:profile");
-    expect(moderatorStorageKeys).toContain("matterhorn:saved-invites");
-    expect(moderatorStorageKeys.some((key) => key.startsWith("matterhorn:mls-group-state:"))).toBe(true);
+    expect(moderatorStorageKeys).toContain("mtn:profile");
+    expect(moderatorStorageKeys).toContain("mtn:saved-invites");
+    expect(moderatorStorageKeys.some((key) => key.startsWith("mtn:mls-group-state:"))).toBe(true);
 
     await mosh.pages.moderator.reload({ waitUntil: "domcontentloaded" });
     await openChannel(mosh.pages.moderator);

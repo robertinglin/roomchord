@@ -262,6 +262,17 @@ export function PhoneIcon(props: IconProps) {
   );
 }
 
+export function PeopleIcon(props: IconProps) {
+  return (
+    <IconShell {...props}>
+      <circle cx="9" cy="8.5" r="3" />
+      <path d="M3.5 18.5a5.5 5.5 0 0 1 11 0" />
+      <path d="M15.5 5.75a3 3 0 0 1 0 5.5" />
+      <path d="M17.5 13.6a5.5 5.5 0 0 1 3 4.9" />
+    </IconShell>
+  );
+}
+
 export function SpeakerIcon(props: IconProps) {
   return (
     <IconShell {...props}>

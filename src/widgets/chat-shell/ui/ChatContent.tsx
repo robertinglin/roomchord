@@ -18,6 +18,10 @@ import { activeForumTags } from "@entities/community/model/forum";
 import { DirectCallSession } from "@features/voice-room/ui/DirectCallSession";
 import { RoomRulesGate } from "@features/community/ui/RoomRulesGate";
 import { AnnouncementPanel } from "@features/community/ui/AnnouncementPanel";
+import { CommunityParticipation } from "@features/community/ui/CommunityParticipation";
+import { ConversationCommands } from "@features/community/ui/ConversationCommands";
+import { ToolButton } from "@shared/ui/design";
+import { AppsGlyph, PhoneGlyph, VideoGlyph } from "@shared/ui/design/icons";
 import { ReportMessageDialog } from "@features/management/ui/ReportMessageDialog";
 import { ThreadCreateDialog } from "@features/messages/ui/ThreadCreateDialog";
 import { ChatThreadConversation } from "@widgets/chat-shell/ui/ChatThreadConversation";
@@ -245,8 +249,7 @@ export function ChatContent() {
       <RoomRulesGate />
       {mediaContent || <>
       {joinedRoomAudio}
-      {!view.showingDm && view.activeChannel ? <AnnouncementPanel client={live.announcements} channelId={String(view.activeChannel.id)} channelName={String(view.activeChannel.name || view.activeChannel.id)} onOpenSource={(roomId) => live.social.openRoom(roomId)} /> : null}
-      {view.showingDm && view.currentThreadId && view.actorCanDirectMessage ? <div role="group" aria-label="Conversation calls"><button type="button" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "voice"); }}>Start voice call</button><button type="button" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "video"); }}>Start video call</button></div> : null}
+      <ConversationCommands />
       {attachments.draftStorageError ? <small role="status">{attachments.draftStorageError}</small> : null}
       <MessageFeed
       title={view.feedTitle}
@@ -284,7 +287,16 @@ export function ChatContent() {
       draftKey={draftScopeKey(live.actor.memberId, roomName, conversationScope)}
       draftOwner={live.actor.memberId}
       onTypingChange={typing.setTyping}
-      onOpenCommands={!view.showingDm && view.currentChannelId ? () => { ui.setSidebarOpen(true); openConversationCommands(); } : undefined}
+      headerActions={view.showingDm
+        ? view.currentThreadId && view.actorCanDirectMessage ? <span role="group" aria-label="Conversation calls" style={{ display: "contents" }}>
+          <ToolButton icon={<PhoneGlyph size={18} />} label="Start voice call" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "voice"); }} />
+          <ToolButton icon={<VideoGlyph size={19} />} label="Start video call" onClick={() => { void actions.startThreadCall(view.currentThreadId!, "video"); }} />
+        </span> : null
+        : <>
+          <CommunityParticipation />
+          {view.activeChannel ? <AnnouncementPanel client={live.announcements} channelId={String(view.activeChannel.id)} channelName={String(view.activeChannel.name || view.activeChannel.id)} onOpenSource={(roomId) => live.social.openRoom(roomId)} /> : null}
+          {view.currentChannelId ? <ToolButton icon={<AppsGlyph size={18} />} label="App commands" onClick={openConversationCommands} /> : null}
+        </>}
       typingNames={typing.names}
       onVisibleMessage={(message) => {
         const scopeType = view.showingDm ? "direct.thread" : "channel";
@@ -312,7 +324,7 @@ export function ChatContent() {
       onUploadFile={attachments.scope ? attachments.uploadFile : undefined}
       advancedPicker={!view.showingDm && attachments.scope ? attachments.advancedPicker : undefined}
       attachmentUnavailableReason={view.showingDm && !attachments.scope
-        ? "DM attachments require an authorized Matterhorn thread scope."
+        ? "Files can't be shared in this conversation yet."
         : undefined}
       canSendWithoutText={attachments.pendingAttachmentCount > 0 && attachments.transfer.phase === "idle"}
       pendingAttachments={attachments.pendingAttachments}
@@ -363,15 +375,14 @@ export function ChatContent() {
             : undefined;
           const nestedRejected = nestedForward && typeof nestedForward === "object" && "ok" in nestedForward && nestedForward.ok !== true;
           if (result === true || (result !== false && typeof result === "object" && !nestedRejected)) {
-            setForwardStatus({ kind: "success", message: "Message forwarded with encrypted file provenance." });
+            setForwardStatus({ kind: "success", message: "Message forwarded." });
             return;
           }
-          setForwardStatus({
-            kind: "error",
-            message: typeof result === "string" && result.length > 0
-              ? result
-              : "Message forwarding was rejected by the authorized host. No copy was sent."
-          });
+          if (typeof result === "string" && result.length > 0) console.warn("Forward rejected:", result);
+          setForwardStatus({ kind: "error", message: "Couldn't forward the message." });
+        }, (cause: unknown) => {
+          console.warn("Forward failed:", cause);
+          setForwardStatus({ kind: "error", message: "Couldn't forward the message." });
         });
       }}
       forwardStatus={forwardStatus}

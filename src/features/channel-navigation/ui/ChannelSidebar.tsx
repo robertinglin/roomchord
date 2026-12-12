@@ -1,4 +1,6 @@
 import React, { useRef, useState } from "react";
+import { useConfirm } from "@shared/ui/ConfirmDialog";
+import { friendlyError } from "@shared/lib/friendlyError";
 import * as stylex from "@stylexjs/stylex";
 import type { Channel, ChannelCategory, MediaRoom, RoleDefinition, VoiceRoomPlacement } from "@entities/chat/model/types";
 import { groupedChannelItems, orderedChannelCategories } from "@entities/chat/model/channelGroups";
@@ -82,7 +84,7 @@ export function ChannelSidebar({
   const [sidebarError, setSidebarError] = useState("");
   async function duplicate(action: () => unknown | Promise<unknown>) {
     setSidebarError("");
-    try { await action(); } catch (error) { setSidebarError(error instanceof Error ? error.message : "The channel could not be duplicated."); }
+    try { await action(); } catch (error) { setSidebarError(friendlyError(error, "The channel could not be duplicated.")); }
   }
   const [dragging, setDragging] = useState<DragItem | undefined>(undefined);
   const [dropTarget, setDropTarget] = useState<DropTarget | undefined>(undefined);
@@ -229,7 +231,9 @@ export function ChannelSidebar({
     if (target) void finishReorder(item, { kind: target.kind, id: target.id, groupKey: group.key, after: delta > 0 });
   }
 
+  const [confirmDialog, confirm] = useConfirm();
   return (
+    <>{confirmDialog}
     <section aria-label="Channels">
       {sidebarError ? <p role="alert">{sidebarError}</p> : null}
       {canCreateChannels || canManageCategories && onCreateCategory ? (
@@ -331,7 +335,7 @@ export function ChannelSidebar({
                           pinned={pinnedChannels.has(`voice:${item.id}`)}
                           onDuplicate={onDuplicateRoom ? () => { void duplicate(() => onDuplicateRoom(item.id)); } : undefined}
                           onCreate={() => setCreateDialog({ kind: "voice", categoryId: group.categoryId })}
-                          onArchive={voice.onArchive ? () => { if (window.confirm(`Delete ${item.room.name}?`)) void voice.onArchive?.(item.id); } : undefined}
+                          onArchive={voice.onArchive ? () => { void confirm({ title: `Archive ${item.room.name}?`, description: "People can no longer join this voice channel.", confirmLabel: "Archive" }).then((ok) => { if (ok) void voice.onArchive?.(item.id); }); } : undefined}
                         >
                           <MediaRoomItem
                             room={item.room}
@@ -361,7 +365,7 @@ export function ChannelSidebar({
                           onOpenSettings={onOpenChannelSettings ? () => onOpenChannelSettings(channel.id) : undefined}
                           onDuplicate={onDuplicateChannel ? () => { void duplicate(() => onDuplicateChannel(channel.id)); } : undefined}
                           onCreate={() => setCreateDialog({ kind: "channel", categoryId: channel.categoryId || undefined })}
-                          onArchive={onArchiveChannel ? () => { if (window.confirm(`Delete #${channel.name}?`)) void onArchiveChannel(channel.id); } : undefined}
+                          onArchive={onArchiveChannel ? () => { void confirm({ title: `Archive #${channel.name}?`, description: "The channel is hidden and no one can post in it.", confirmLabel: "Archive channel" }).then((ok) => { if (ok) void onArchiveChannel(channel.id); }); } : undefined}
                           onTogglePin={canManagePins ? () => togglePin("channel", channel.id) : undefined}
                           pinned={pinnedChannels.has(`channel:${channel.id}`)}
                         >
@@ -406,5 +410,6 @@ export function ChannelSidebar({
         } : undefined}
       />
     </section>
+    </>
   );
 }

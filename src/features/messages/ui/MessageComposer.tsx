@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { friendlyError } from "@shared/lib/friendlyError";
 import type { Message } from "@entities/chat/model/types";
 import { InlineEmojiPicker } from "@features/messages/ui/InlineEmojiPicker";
+import { GifPicker } from "@features/messages/ui/GifPicker";
 import { authorName, previewText } from "@features/messages/model/messageDisplay";
-import { ambiguousMentionNames, canonicalMentions, memberNameIndex, mentionToken, roleMentionToken } from "@entities/chat/model/mentions";
+import { ambiguousMentionNames, canonicalMentions, memberNameIndex, mentionToken, renderMentionNames, roleMentionToken } from "@entities/chat/model/mentions";
 import type { PendingComposerText } from "@entities/chat/model/chatUiStore";
 import { Button, ExternalLinkGlyph, SendGlyph, SmileGlyph } from "@shared/ui/design";
+import { AtGlyph, HashGlyph } from "@shared/ui/design/icons";
 import { tokens } from "../../../shared/ui/theme.stylex";
 import { AttachmentPicker } from "@shared/ui/AttachmentPicker";
 import type { AttachmentTransferState, PendingAttachmentPreview } from "@shared/model/attachments";
@@ -20,7 +23,16 @@ type SavedComposerDraft = { body: string; tagIds: string[]; replyToId?: string; 
 const ZWSP = "\u200B"; // zero-width space used as a caret anchor around pills
 const MENTION_QUERY_RE = /(?:^|[\s\u200B])@([^\n@]*)$/u;
 
-type MentionCandidate = { id: string; name: string; username?: string };
+/** A member, or a group audience (`token` set: @everyone, @here, a role). */
+type MentionCandidate = { id: string; name: string; username?: string; token?: string; hint?: string };
+
+function groupMentionCandidates(roles: Record<string, string>): MentionCandidate[] {
+  return [
+    { id: "@everyone", name: "everyone", token: "@everyone", hint: "Everyone in the room" },
+    { id: "@here", name: "here", token: "@here", hint: "Members online now" },
+    ...Object.entries(roles).map(([id, name]) => ({ id: `role:${id}`, name, token: roleMentionToken(id), hint: "Role" }))
+  ];
+}
 
 const styles = stylex.create({
   wrap: {
@@ -155,15 +167,17 @@ const styles = stylex.create({
   },
 });
 
-function mentionCandidates(memberNamesById: Record<string, string>, memberUsernamesById: Record<string, string>, query: string): MentionCandidate[] {
+function mentionCandidates(memberNamesById: Record<string, string>, memberUsernamesById: Record<string, string>, query: string, groups: MentionCandidate[] = [], excludeId?: string): MentionCandidate[] {
   const normalizedQuery = query.toLowerCase();
   const matches = (member: MentionCandidate, test: (value: string) => boolean) =>
     test(member.name.toLowerCase()) || test(member.id.toLowerCase()) || Boolean(member.username && test(member.username.toLowerCase()));
-  return Object.entries(memberNamesById)
+  const members: MentionCandidate[] = Object.entries(memberNamesById)
+    .filter(([id]) => id !== excludeId)
     .map(([id, name]) => {
       const username = memberUsernamesById[id];
       return { id, name, ...(username && username !== name ? { username } : {}) };
-    })
+    });
+  return [...members, ...groups]
     .filter((member) => matches(member, (value) => value.includes(normalizedQuery)))
     .sort((left, right) => {
       const leftStarts = matches(left, (value) => value.startsWith(normalizedQuery));
@@ -172,6 +186,11 @@ function mentionCandidates(memberNamesById: Record<string, string>, memberUserna
       return leftStarts ? -1 : 1;
     })
     .slice(0, 6);
+}
+
+function mentionPill(member: MentionCandidate) {
+  const data = member.token ? `data-mention-token="${escapeHtml(member.token)}"` : `data-mention-id="${escapeHtml(member.id)}"`;
+  return `<span class="composer-mention" ${data} contenteditable="false">@${escapeHtml(member.name)}</span>&nbsp;`;
 }
 
 function escapeHtml(value: string) {
@@ -200,6 +219,7 @@ function serialize(node: Node): string {
   }
   if (!(node instanceof HTMLElement)) return "";
   if (node.classList.contains("composer-mention")) {
+    if (node.dataset.mentionToken) return node.dataset.mentionToken;
     const memberId = node.dataset.mentionId;
     return memberId ? mentionToken(memberId) : node.textContent ?? "";
   }
@@ -255,7 +275,8 @@ export function MessageComposer({
   onTypingChange,
   onOpenCommands,
   mentionRoles = {},
-  channelNamesById = {}
+  channelNamesById = {},
+  currentUserId
 }: {
   disabled?: boolean;
   focusKey?: number;
@@ -287,8 +308,12 @@ export function MessageComposer({
   onOpenCommands?: () => void;
   mentionRoles?: Record<string, string>;
   channelNamesById?: Record<string, string>;
+  /** Your own member id; you can't mention yourself. */
+  currentUserId?: string;
 }) {
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [insertMenu, setInsertMenu] = useState<"channel" | "audience" | null>(null);
   const [hasContent, setHasContent] = useState(false);
   const [contentLength, setContentLength] = useState(0);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -313,7 +338,7 @@ export function MessageComposer({
       await writePrivateDraft(draftOwner, draftKey, value);
       if (mountedRef.current) setStorageError("");
     } catch (error) {
-      if (mountedRef.current) setStorageError(error instanceof Error ? error.message : "Could not save the draft on this device.");
+      if (mountedRef.current) setStorageError(friendlyError(error, "Could not save the draft on this device."));
     }
   }
 
@@ -333,7 +358,7 @@ export function MessageComposer({
         onRestoreDraft?.(saved);
         if (saved.pending) setSendError("Delivery was not confirmed. Retry sends the same message without creating a second operation.");
       }).catch((error: unknown) => {
-        if (!cancelled) setStorageError(error instanceof Error ? error.message : "Could not restore the draft.");
+        if (!cancelled) setStorageError(friendlyError(error, "Could not restore the draft."));
       }).finally(() => { if (!cancelled) setDraftReady(true); });
     } else setDraftReady(true);
     return () => { cancelled = true; mountedRef.current = false; onTypingChange?.(false); };
@@ -346,18 +371,20 @@ export function MessageComposer({
     if (next.body || next.replyToId || next.tagIds.length) void saveDraft(next);
   }, [draftReady, forumTagIds, replyTo?.id, restoredReplyToId, notifyReply]);
 
-  const mentionOptions = mentionQuery === null ? [] : mentionCandidates(memberNamesById, memberUsernamesById, mentionQuery);
+  const groupMentions = mode === "channel" ? groupMentionCandidates(mentionRoles) : [];
+  const mentionOptions = mentionQuery === null ? [] : mentionCandidates(memberNamesById, memberUsernamesById, mentionQuery, groupMentions, currentUserId);
   const mentionMenuOpen = mentionOptions.length > 0;
   const canSendEmpty = canSendWithoutText === true;
 
   useEffect(() => {
-    if (!composerEmojiOpen) return;
+    if (!composerEmojiOpen && !insertMenu) return;
     function dismissOutside(event: PointerEvent) {
-      if (!footerRef.current?.contains(event.target as Node)) setComposerEmojiOpen(false);
+      if (!footerRef.current?.contains(event.target as Node)) { setComposerEmojiOpen(false); setInsertMenu(null); }
     }
     function dismissEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       setComposerEmojiOpen(false);
+      setInsertMenu(null);
       editorRef.current?.focus();
     }
     document.addEventListener("pointerdown", dismissOutside);
@@ -366,7 +393,7 @@ export function MessageComposer({
       document.removeEventListener("pointerdown", dismissOutside);
       document.removeEventListener("keydown", dismissEscape);
     };
-  }, [composerEmojiOpen]);
+  }, [composerEmojiOpen, insertMenu]);
 
   useEffect(() => {
     if (focusKey === undefined) return;
@@ -449,12 +476,32 @@ export function MessageComposer({
     range.setStart(hit.node, hit.offset - hit.query.length - 1);
     selection.removeAllRanges();
     selection.addRange(range);
-    const pill =
-      `<span class="composer-mention" data-mention-id="${escapeHtml(member.id)}" contenteditable="false">` +
-      `@${escapeHtml(member.name)}</span>&nbsp;`;
-    document.execCommand("insertHTML", false, pill);
+    document.execCommand("insertHTML", false, mentionPill(member));
     setMentionQuery(null);
     refreshContentState();
+  }
+
+  /** Insert a mention pill at the caret (used by the @ menu, where nothing was typed). */
+  function insertMentionAtCaret(member: MentionCandidate) {
+    if (editorDisabled) return;
+    editorRef.current?.focus();
+    document.execCommand("insertHTML", false, mentionPill(member));
+    refreshContentState();
+  }
+
+  async function sendGif(url: string) {
+    if (disabled || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setSendError("");
+    try {
+      await onSend(url, forumTagIds.length ? [...forumTagIds] : undefined, { clientOperationId: messageOperationId(), replyToId: replyTo?.id || restoredReplyToId, notifyReply });
+    } catch {
+      if (mountedRef.current) setSendError("The GIF couldn't be sent. Try again.");
+    } finally {
+      sendingRef.current = false;
+      if (mountedRef.current) setSending(false);
+    }
   }
 
   async function submitMessage() {
@@ -494,7 +541,7 @@ export function MessageComposer({
         setMentionQuery(null);
       }
     } catch (error) {
-      if (mountedRef.current) setSendError(error instanceof Error ? error.message : "Delivery was not confirmed. Retry this message.");
+      if (mountedRef.current) setSendError(friendlyError(error, "Delivery was not confirmed. Retry this message."));
       if (isTerminalSendRejection(error)) {
         // This exact operation will never be retried: drop its outbox record as well as the pending marker.
         pendingRef.current = undefined;
@@ -564,7 +611,7 @@ export function MessageComposer({
         <div {...stylex.props(styles.reply)}>
           <span {...stylex.props(styles.replyCopy)}>
             <strong {...stylex.props(styles.replyTitle)}>{replyTo ? `Replying to ${authorName(replyTo, memberNamesById)}` : "Replying to an earlier message"}</strong>
-            <small {...stylex.props(styles.replyText)}>{replyTo ? previewText(replyTo.body) : "The original message has not loaded. Its reply reference is preserved."}</small>
+            <small {...stylex.props(styles.replyText)}>{replyTo ? previewText(renderMentionNames(replyTo.body, memberNamesById)) || "Attachment" : "Replying to an earlier message."}</small>
             <label><input type="checkbox" checked={notifyReply} disabled={editorDisabled} onChange={(event) => setNotifyReply(event.currentTarget.checked)} />Notify the author</label>
           </span>
           <Button variant="etched" tone="muted" disabled={editorDisabled} onClick={() => { setRestoredReplyToId(undefined); draftRef.current = { ...draftRef.current, replyToId: undefined }; onCancelReply(); }}>Cancel</Button>
@@ -612,7 +659,7 @@ export function MessageComposer({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => insertMention(member)}
               >
-                {member.name}{member.username ? <span {...stylex.props(styles.mentionUsername)}> {member.username}</span> : null} {memberKindsById[member.id] === "bot" ? <BotBadge /> : null}
+                {member.token ? "@" : ""}{member.name}{member.username || member.hint ? <span {...stylex.props(styles.mentionUsername)}> {member.username || member.hint}</span> : null} {memberKindsById[member.id] === "bot" ? <BotBadge /> : null}
               </button>
             ))}
           </div>
@@ -628,16 +675,20 @@ export function MessageComposer({
         ) : null}
         <div {...stylex.props(styles.bottom)} className={`composer-bottom ${stylex.props(styles.bottom).className}`}>
           <span {...stylex.props(styles.left)}>
-            {onOpenCommands ? <Button aria-label="Open app commands" title="App commands" onClick={onOpenCommands}>Apps</Button> : null}
-            {Object.keys(channelNamesById).length > 0 ? <label>Channel <select aria-label="Insert channel reference" value="" disabled={editorDisabled} onChange={(event) => { if (channelNamesById[event.target.value]) insertText(`#[${event.target.value}] `); }}><option value="">Choose channel</option>{Object.entries(channelNamesById).map(([id, name]) => <option key={id} value={id}>#{name}</option>)}</select></label> : null}
-            {mode === "channel" ? <label>Mention <select aria-label="Mention a role or group" value="" disabled={editorDisabled} onChange={(event) => { if (event.target.value) insertText(`${event.target.value.startsWith("role:") ? roleMentionToken(event.target.value.slice(5)) : event.target.value} `); }}>
-              <option value="">Choose audience</option><option value="@everyone">Everyone</option><option value="@here">Online members</option>{Object.entries(mentionRoles).map(([id, name]) => <option key={id} value={`role:${id}`}>{name}</option>)}
-            </select></label> : null}
+            {Object.keys(channelNamesById).length > 0 ? <Button aria-label="Insert channel reference" title="Link a channel" aria-haspopup="menu" aria-expanded={insertMenu === "channel"} disabled={editorDisabled} onClick={() => { setComposerEmojiOpen(false); setInsertMenu((open) => open === "channel" ? null : "channel"); }}>
+              <HashGlyph size={16} />
+            </Button> : null}
+            {mode === "channel" ? <Button aria-label="Mention a role or group" title="Mention a role or group" aria-haspopup="menu" aria-expanded={insertMenu === "audience"} disabled={editorDisabled} onClick={() => { setComposerEmojiOpen(false); setInsertMenu((open) => open === "audience" ? null : "audience"); }}>
+              <AtGlyph size={16} />
+            </Button> : null}
             <Button aria-label="Insert link" title="Insert link" disabled={editorDisabled} onClick={insertLink}>
               <ExternalLinkGlyph size={16} />
             </Button>
-            <Button aria-label="Add emoji" title="Add emoji" disabled={editorDisabled} onClick={() => setComposerEmojiOpen((open) => !open)}>
+            <Button aria-label="Add emoji" title="Add emoji" disabled={editorDisabled} onClick={() => { setInsertMenu(null); setGifOpen(false); setComposerEmojiOpen((open) => !open); }}>
               <SmileGlyph size={16} />
+            </Button>
+            <Button aria-label="Send a GIF" title="Send a GIF" aria-haspopup="dialog" aria-expanded={gifOpen} disabled={editorDisabled || sending} onClick={() => { setInsertMenu(null); setComposerEmojiOpen(false); setGifOpen((open) => !open); }}>
+              <span aria-hidden="true" style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.04em" }}>GIF</span>
             </Button>
             {(onUploadFile || attachmentUnavailableReason || advancedPicker) && transfer ? <AttachmentPicker advancedPicker={advancedPicker} disabled={editorDisabled} onShareDrive={onShareDrive} onUpload={onUploadFile} transfer={transfer} unavailableReason={attachmentUnavailableReason} /> : null}
           </span>
@@ -655,6 +706,23 @@ export function MessageComposer({
           </Button>
         </div>
       </div>
+      {insertMenu ? (
+        <div className="composer-emoji-popover composer-insert-menu" role="menu" aria-label={insertMenu === "channel" ? "Link a channel" : "Mention a role or group"}>
+          <div className="composer-popover-head"><strong>{insertMenu === "channel" ? "Link a channel" : "Mention"}</strong></div>
+          {(insertMenu === "channel"
+            ? Object.entries(channelNamesById).map(([id, name]) => ({ key: id, label: `#${name}`, hint: "", insert: () => insertText(`#[${id}] `) }))
+            : groupMentions.map((group) => ({ key: group.id, label: `@${group.name}`, hint: group.hint || "", insert: () => insertMentionAtCaret(group) }))
+            ).map((item) => <button key={item.key} type="button" role="menuitem" onMouseDown={(event) => event.preventDefault()} onClick={() => { item.insert(); setInsertMenu(null); }}>
+              <span>{item.label}</span>{item.hint ? <small>{item.hint}</small> : null}
+            </button>)}
+        </div>
+      ) : null}
+      {gifOpen ? (
+        <GifPicker
+          onClose={() => { setGifOpen(false); editorRef.current?.focus(); }}
+          onSelect={(gif) => { setGifOpen(false); void sendGif(gif.url); }}
+        />
+      ) : null}
       {composerEmojiOpen ? (
         <div className="composer-emoji-popover">
           <div className="composer-popover-head">

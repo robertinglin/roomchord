@@ -81,15 +81,30 @@ function statusIconStyle(status: Status) {
   return styles.away;
 }
 
-export function StatusMenu({ onSetStatus }: { onSetStatus: (status: string, activity: string) => void }) {
+export function StatusMenu({ onSetStatus, onClose }: { onSetStatus: (status: string, activity: string) => void; onClose?: () => void }) {
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    return () => previous?.focus();
+  }, []);
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Escape") { event.preventDefault(); onClose?.(); return; }
+    if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length]?.focus(); return; }
+    if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length]?.focus(); return; }
+    if (event.key === "Home") { event.preventDefault(); items[0]?.focus(); return; }
+    if (event.key === "End") { event.preventDefault(); items[items.length - 1]?.focus(); }
+  }
   const options: Array<{ activity: string; hint: string; label: string; status: Status }> = [
     { activity: "available", hint: "Available to chat", label: "Online", status: "online" },
-    { activity: "in a room", hint: "Limit notifications", label: "Busy", status: "busy" },
+    { activity: "busy", hint: "Limit notifications", label: "Busy", status: "busy" },
     { activity: "away", hint: "Back later", label: "Away", status: "away" },
   ];
 
   return (
-    <div {...stylex.props(styles.menu)} role="menu" aria-label="Set status">
+    <div {...stylex.props(styles.menu)} ref={menuRef} role="menu" aria-label="Set status" onKeyDown={handleKeyDown}>
       {options.map((option) => (
         <button
           {...stylex.props(styles.item)}

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ContactsPanel } from "./ContactsPanel";
 
@@ -19,6 +19,7 @@ describe("account contacts and independent groups", () => {
     const social = socialFixture(); render(<ContactsPanel social={social} onMessage={vi.fn()} onOpenConversation={vi.fn()} />);
     const buttons = screen.getAllByRole("button", { name: "Remove friend" });
     expect(buttons[2]).not.toBeDisabled(); fireEvent.click(buttons[2]);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove friend" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
     await waitFor(() => expect(social.removeFriend).toHaveBeenCalledWith("former-root")); expect(social.removeFriend).toHaveBeenCalledWith("pending-root");
   });

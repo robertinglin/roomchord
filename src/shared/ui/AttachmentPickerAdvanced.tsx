@@ -217,7 +217,7 @@ export function AttachmentPickerAdvanced({
                 {connections.map((connection) => <option key={connection.connectionId} value={connection.connectionId}>{connection.accountLabel || connection.brokerIdentity}</option>)}
               </select>
             </label>
-            {folderStack.length ? <button type="button" onClick={() => { const parent = folderStack.length > 1 ? folderStack[folderStack.length - 2] : undefined; setFolderStack((stack) => stack.slice(0, -1)); setFolderId(parent?.id || "root"); }}>Back</button> : null}
+            {folderStack.length ? <button type="button" onClick={() => { const parent = folderStack[folderStack.length - 1]; setFolderStack((stack) => stack.slice(0, -1)); setFolderId(parent?.id || "root"); }}>Back</button> : null}
             <div className="attachment-picker-drive-list" role="tree" aria-label="Account file tree">
               {entries.map((entry) => (
                 <button

@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 const runtime = vi.hoisted(() => ({ value: {} as any }));
@@ -18,6 +18,7 @@ it("shows event Edit/Cancel from the permission API, not from a fixed role list"
       eventsForScope: vi.fn(async () => events), pollsForScope: vi.fn(async () => []), calendarNotificationsForMember: vi.fn(async () => []) } }
   };
   render(<CommunityParticipation />);
+  fireEvent.click(screen.getByRole("button", { name: /^Polls and events/ }));
   expect(await screen.findByRole("button", { name: "Edit event" })).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Edit event" })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: "Cancel event" })).toHaveLength(1);

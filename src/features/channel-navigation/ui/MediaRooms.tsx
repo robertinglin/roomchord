@@ -74,8 +74,9 @@ export function MediaRoomItem({ room, controller, dragProps, dragging, hideNames
 
   function voiceMemberActions(member: { memberId?: string; participantId: string }): MemberContextMenuAction[] {
     if (!controller.onToggleVoiceParticipantMute || member.memberId === controller.currentUserId) return [];
-    const muted = Boolean(controller.mutedVoiceParticipantIds?.[member.participantId]);
-    return [{ id: "voice-mute", label: muted ? "Unmute" : "Mute", onSelect: () => controller.onToggleVoiceParticipantMute?.(member.participantId) }];
+    const key = member.memberId || member.participantId;
+    const muted = Boolean(controller.mutedVoiceParticipantIds?.[key] || controller.mutedVoiceParticipantIds?.[member.participantId]);
+    return [{ id: "voice-mute", label: muted ? "Unmute for me" : "Mute for me", onSelect: () => controller.onToggleVoiceParticipantMute?.(key) }];
   }
 
   return (

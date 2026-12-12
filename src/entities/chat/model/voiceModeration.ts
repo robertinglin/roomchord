@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { friendlyError } from "@shared/lib/friendlyError";
 import type {
   MediaModerationController,
   MediaModerationResult
@@ -36,7 +37,7 @@ export type VoiceModerationHandlers = {
 };
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error || "Voice moderation failed.");
+  return friendlyError(error, "Voice moderation failed.");
 }
 
 export function useVoiceModerationState(media: Media): VoiceModerationState | undefined {

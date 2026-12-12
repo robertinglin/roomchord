@@ -567,10 +567,10 @@ describe("ChatApp", () => {
 
     fireEvent.contextMenu(voiceAvatar, { clientX: 80, clientY: 90 });
     expect(await screen.findByRole("menuitem", { name: "Send DM" })).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Mute" }));
+    await user.click(screen.getByRole("menuitem", { name: "Mute for me" }));
 
     fireEvent.contextMenu(voiceAvatar, { clientX: 80, clientY: 90 });
-    expect(await screen.findByRole("menuitem", { name: "Unmute" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Unmute for me" })).toBeInTheDocument();
   });
 
   it("adds text and voice channels from their sidebar group plus buttons", async () => {
@@ -1120,12 +1120,13 @@ describe("ChatApp", () => {
     await user.keyboard("{Backspace}");
     await user.type(composer, "@");
 
-    expect(await screen.findByRole("option", { name: "Alice" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("option", { name: "Lee" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("option", { name: "Alice" })).toBeNull();
     await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("option", { name: "Lee" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("option", { name: "Lee" })).toHaveAttribute("aria-selected", "false");
     await user.keyboard("{ArrowUp}");
-    expect(screen.getByRole("option", { name: "Alice" })).toHaveAttribute("aria-selected", "true");
-    await user.keyboard("{ArrowDown}{Enter}");
+    expect(screen.getByRole("option", { name: "Lee" })).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
 
     expect(sent).toHaveLength(0);
     expect(document.querySelector(".composer-mention[data-mention-id='lee']")).toHaveTextContent("@Lee");
@@ -2290,7 +2291,7 @@ describe("ChatApp", () => {
     await user.click(await screen.findByRole("button", { name: "Open status menu" }));
     await user.click(screen.getByRole("menuitem", { name: "Set busy" }));
 
-    await waitFor(() => expect(sendPresence).toHaveBeenCalledWith({ status: "busy", activity: "in a room", at: expect.any(Number) }));
+    await waitFor(() => expect(sendPresence).toHaveBeenCalledWith({ status: "busy", activity: "busy", at: expect.any(Number) }));
     expect(sendOperation).not.toHaveBeenCalledWith(expect.objectContaining({ schemaAction: "presenceUpdate" }));
   });
 
@@ -2310,6 +2311,7 @@ describe("ChatApp", () => {
     await user.click(within(manageDialog).getByRole("button", { name: "Manage" }));
     const editVoiceDialog = screen.getByRole("dialog", { name: "Manage Launch Room" });
     await user.click(within(editVoiceDialog).getByRole("button", { name: "Archive voice channel" }));
+    await user.click(within(await screen.findByRole("dialog", { name: /^Archive Launch Room/ })).getByRole("button", { name: "Archive" }));
 
     await waitFor(() => expect(sent.map((op) => op.schemaAction)).toEqual(["scopeParentSet", "mediaRoomCreateScoped", "voiceRoomPlacementCreate", "mediaRoomArchive"]));
     expect(sent[1]).toMatchObject({ type: "mediaRoomCreateScoped", schemaAction: "mediaRoomCreateScoped", payload: { name: "Design review", allowsVideo: true, parentScopeType: "category", parentScopeId: "voice-rooms" } });

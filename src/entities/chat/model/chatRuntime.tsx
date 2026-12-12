@@ -1,10 +1,11 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DirectCallDockOptions } from "@mtngg/sdk/browser/directCallDock";
 import { createMediaDeviceController, type MediaDeviceController, type MediaDeviceState } from "@mtngg/sdk/browser/mediaDevices";
 import { chatActionHandlers, type ChatActionHandlers } from "@entities/chat/model/chatActions";
 import type { CallSwitchDecision, CallSwitchPromptInput } from "@entities/chat/model/actions/types";
 import { useChatDirectCalls, type ChatDirectCalls } from "@entities/chat/model/useChatDirectCalls";
 import { useChatMediaRooms, type ChatMediaRooms } from "@entities/chat/model/useChatMediaRooms";
+import { useChatSounds } from "@entities/chat/model/useChatSounds";
 import { useChatNotifications } from "@entities/chat/model/useChatNotifications";
 import { useChatSyncEffects } from "@entities/chat/model/useChatSyncEffects";
 import { useChatViewData, type ChatViewData } from "@entities/chat/model/useChatViewData";
@@ -233,6 +234,20 @@ export function ChatRuntimeProvider({ children, live, roomName }: { children: Re
   }, [live.appContext, live.actor.memberId, roomName, view.channels, state.directThreads, state.commentThreads, ui]);
 
   useChatNotifications({ actions, live, ui });
+
+  const soundRoomParticipantIds = useMemo(() => Object.keys(state.rooms.find((room) => room.id === joinedMediaRoomId)?.participants || {}), [joinedMediaRoomId, state.rooms]);
+  const blockedForSounds = useMemo(() => Object.keys(memberPreferences).filter((memberId) => memberPreferences[memberId].blocked || memberPreferences[memberId].ignored), [memberPreferences]);
+  useChatSounds({
+    actorId: live.actor.memberId,
+    state,
+    joinedMediaRoomId,
+    joinedRoomParticipantIds: soundRoomParticipantIds,
+    muted: voicePreferences.muted,
+    deafened: voicePreferences.deafened,
+    callStatus: directCalls.state.status,
+    blockedMemberIds: blockedForSounds,
+    visibleMessageScope: view.showingDm ? view.currentThreadId : view.currentChannelId
+  });
 
   useChatSyncEffects({
     live,

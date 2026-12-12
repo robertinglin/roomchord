@@ -23,13 +23,13 @@ export function MemberAccessInspector({
         <h3 {...stylex.props(panel.h3)}>Access inspector</h3>
       </header>
       <div {...stylex.props(panel.body)}>
-        <p {...stylex.props(misc.hint)}>Configured role grants are shown below. Matterhorn remains the source of truth for effective access, overrides, and precedence.</p>
+        <p {...stylex.props(misc.hint)}>Roles this member has in each place. Channel overrides can still change what they can do.</p>
         <div {...stylex.props(layout.rowStack)}>
           {entries.map((entry) => (
             <div {...stylex.props(row.row)} key={`${entry.scope.scopeType}:${entry.scope.scopeId}`}>
               <span {...stylex.props(row.rowMain)}>
                 <span {...stylex.props(row.rowTitle)}>{entry.scope.label}</span>
-                <span {...stylex.props(row.rowSub)}>{entry.grants.length ? entry.grants.map((grant) => `${grant.roleName}${grant.operations.length ? ` · ${grant.operations.join(", ")}` : " · scope rule present"}`).join("; ") : "No configured role grant"}</span>
+                <span {...stylex.props(row.rowSub)}>{entry.grants.length ? entry.grants.map((grant) => `${grant.roleName}${grant.operations.length ? ` · ${grant.operations.join(", ")}` : " · custom permissions"}`).join("; ") : "No role"}</span>
               </span>
             </div>
           ))}

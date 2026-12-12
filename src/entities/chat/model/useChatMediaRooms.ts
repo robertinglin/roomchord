@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MeshRoomCallController, type MeshRoomParticipant } from "@mtngg/sdk/browser/meshRoomCalls";
+import { friendlyError } from "@shared/lib/friendlyError";
 import { SfuCallController } from "@mtngg/sdk/browser/sfuCalls";
 import { mediaStreamForTrackRole, mediaTrackRole, normalizeCallMediaSettings, publicCallMediaSettings, startScreenPreviewSnapshots } from "@mtngg/sdk/browser/mediaCapture";
 import type { CallMediaSettings, PeerJsMediaConnection, SfuCallState, ScreenPreviewSnapshot } from "@mtngg/sdk/browser/types";
@@ -249,7 +250,7 @@ export function useChatMediaRooms(input: Input) {
         sfu.destroy();
       };
     }).catch((error: unknown) => {
-      if (!disposed) logVoiceError(error instanceof Error ? error.message : "Could not load the call identity.");
+      if (!disposed) logVoiceError(friendlyError(error, "Could not load the call identity."));
     });
 
     return () => {
@@ -429,7 +430,7 @@ export function useChatMediaRooms(input: Input) {
     try {
       return await swapCameraFacing(state.localStream, input.mediaDeviceController);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to switch camera";
+      const message = friendlyError(error, "Couldn't switch camera.");
       setError(message);
       return false;
     }

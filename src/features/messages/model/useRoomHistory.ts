@@ -9,7 +9,6 @@ export type RoomHistoryState = {
   cursor?: string;
   hasMore?: boolean;
   loadOlder: () => Promise<void>;
-  jumpToCursor: (cursor: string) => Promise<void>;
 };
 export type RoomHistoryScopeType = "channel" | "thread" | "direct.thread";
 
@@ -51,9 +50,11 @@ export function useRoomHistory(live: Room<Mosh>, scopeId?: string, scopeType: Ro
       setRecords((current) => [...new Map([...(replace ? [] : current), ...nextRecords].map((record, index) => [String(record.id || record.operationId || index), record])).values()]);
       setCursor(response.nextBeforeHlc);
       setHasMore(Boolean(response.nextBeforeHlc));
-      if (response.events.length && !nextRecords.length) setError("The history was found but its authorized message records are not available yet. Reconnect and try again.");
+      if (response.events.length && !nextRecords.length) setError("Couldn't load older messages.");
     }).catch((reason: unknown) => {
-      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Encrypted room history failed.");
+      if (controller.signal.aborted) return;
+      console.warn("Loading room history failed:", reason);
+      setError("Couldn't load older messages.");
     }).finally(() => {
       if (request.current === controller) { request.current = undefined; setLoading(false); }
     });
@@ -69,17 +70,5 @@ export function useRoomHistory(live: Room<Mosh>, scopeId?: string, scopeType: Ro
     }));
   }
 
-  function jumpToCursor(nextCursor: string) {
-    const value = nextCursor.trim();
-    if (!value) return Promise.resolve();
-    return run((signal) => live.jumpRoomHistory({
-      scope: { scopeType, scopeId: scopeId! },
-      beforeHlc: value,
-      limit: 50,
-      timeoutMs: 10_000,
-      signal
-    }), true);
-  }
-
-  return { cursor, error, hasMore, loading, records, loadOlder, jumpToCursor };
+  return { cursor, error, hasMore, loading, records, loadOlder };
 }

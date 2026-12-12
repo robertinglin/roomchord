@@ -15,6 +15,8 @@ const CAPABILITY_INFO: Record<string, IntegrationCapabilityInfo> = {
   "webhooks.manage": { label: "Manage webhooks", description: "Create, update, and remove webhook policies and rate limits.", group: "Webhooks" }
 };
 
+export const INTEGRATION_CAPABILITIES = Object.keys(CAPABILITY_INFO);
+
 export function integrationCapabilityInfo(capability: string): IntegrationCapabilityInfo {
   return CAPABILITY_INFO[capability] || {
     label: capability.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),

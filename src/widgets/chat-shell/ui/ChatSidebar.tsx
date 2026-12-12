@@ -12,18 +12,16 @@ import { UserControls } from "@features/user-controls/ui/UserControls";
 import { MtnHome } from "@mtngg/sdk/react";
 import type { ChatProps } from "@entities/chat/model/types";
 import chordIconSvg from "../../../../icon.svg?raw";
-import { Button, Sidebar } from "@shared/ui/design";
-import { CloseGlyph, GearGlyph } from "@shared/ui/design/icons";
+import { Button, NavRow, Sidebar } from "@shared/ui/design";
+import { CloseGlyph, GearGlyph, PeopleGlyph, UserPlusGlyph } from "@shared/ui/design/icons";
 import { useIsMobile } from "@shared/ui/useIsMobile";
 import { SearchResults, type SearchResultTarget } from "@features/search/ui/SearchResults";
 import type { SearchFilters, SearchScope } from "@features/search/model/search";
 import { useRoomSearch } from "@features/search/model/useRoomSearch";
 import { PersonalProductivityPanel } from "@features/personal-productivity/ui/PersonalProductivityPanel";
 import type { MediaRoom } from "@entities/chat/model/types";
-import { CommunityParticipation } from "@features/community/ui/CommunityParticipation";
-import { ConversationCommands } from "@features/community/ui/ConversationCommands";
 import { InviteDialog, type InviteTarget } from "@features/management/ui/InviteDialog";
-import { Modal } from "@features/management/ui/Modal";
+import { Modal } from "@shared/ui/Modal";
 import { ContactsPanel } from "@features/contacts/ui/ContactsPanel";
 import { CallHistoryPanel } from "@features/voice-room/ui/CallHistoryPanel";
 import { ActivityInbox } from "@features/notifications/ui/ActivityInbox";
@@ -33,6 +31,13 @@ import { openSearchAsset } from "@features/search/model/openSearchAsset";
 import { markChannelRead as markChannelReadCursor } from "@entities/chat/model/channelRead";
 
 const styles = stylex.create({
+  tools: {
+    display: "grid",
+    gap: "1px",
+    padding: "6px 0 10px",
+    marginBottom: "8px",
+    borderBottom: "1px solid var(--border-soft)",
+  },
   compactDetails: {
     display: "none",
     marginTop: "16px",
@@ -44,7 +49,9 @@ const styles = stylex.create({
 /** Map the live connection status to the design kit's dot tone. */
 function statusTone(status: string): "on" | "warn" | "off" {
   if (status === "connected" || status === "online") return "on";
-  if (status === "reconnecting" || status === "connecting" || status === "joining") return "warn";
+  // An action failure used to leave "error" here. The SDK now keeps the connection status, so only
+  // a real relay loss turns the pill red.
+  if (status === "reconnecting" || status === "connecting" || status === "joining" || status === "saving") return "warn";
   return "off";
 }
 
@@ -112,12 +119,17 @@ export function ChatSidebar({
     onClose?.();
   }
 
+  function failNavigation(cause: unknown) {
+    console.warn("Opening conversation failed:", cause);
+    setNavigationError("That couldn't be opened. Try again.");
+  }
+
   function handleNavigate() {
     onNavigate?.();
   }
 
   function markChannelRead(channelId: string) {
-    void markChannelReadCursor(live, Object.values(live.state.messages || {}), channelId);
+    void Promise.resolve(markChannelReadCursor(live, Object.values(live.state.messages || {}), channelId)).catch((cause: unknown) => console.warn("Marking channel read failed:", cause));
   }
 
   function openResult(target: SearchResultTarget) {
@@ -219,8 +231,9 @@ export function ChatSidebar({
             onOpenResult={openResult}
           />
           {navigationError || linkedNavigationError ? <p role="alert">{navigationError || linkedNavigationError}</p> : null}
-          <div style={{ padding: 8, display: "flex", flexWrap: "wrap", gap: 8 }}><Button onClick={() => setInvite({})}>Invite people</Button><Button onClick={() => setContactsOpen(true)}>Friends and contacts</Button></div>
+          <nav aria-label="Personal" {...stylex.props(styles.tools)}>
           <ActivityInbox onOpen={openResult} />
+          <NavRow icon={<PeopleGlyph size={18} />} label="Friends" aria-haspopup="dialog" onClick={() => setContactsOpen(true)} />
           <CallHistoryPanel history={directCalls.history} error={directCalls.historyError} currentUserId={live.actor.memberId} memberName={(id) => view.memberNamesById[id] || id}
             onRedial={(record) => { void actions.startGroupDirectCall(record.memberIds, record.mode, record.threadId); }}
             onOpenConversation={(record) => {
@@ -243,8 +256,8 @@ export function ChatSidebar({
             }
             openResult({ messageId: target.messageId, scope: { scopeType: target.scopeType as "channel" | "thread" | "direct.thread", scopeId: target.scopeId } });
           }} />
-          <CommunityParticipation />
-          <ConversationCommands />
+          <NavRow icon={<UserPlusGlyph size={18} />} label="Invite people" aria-haspopup="dialog" onClick={() => setInvite({})} />
+          </nav>
           <ChannelSidebar
             channels={sidebarChannels}
             categories={sidebarCategories}
@@ -270,7 +283,7 @@ export function ChatSidebar({
               onCreate: async (input) => { await actions.createMediaRoom({ name: input.name, categoryId: input.categoryId, position: input.position, allowsVideo: true }); },
               onArchive: actions.archiveMediaRoom,
               onDirectMessage: view.actorCanDirectMessage ? (memberId) => {
-                actions.openDirectThreadForMember(memberId);
+                void Promise.resolve(actions.openDirectThreadForMember(memberId)).catch(failNavigation);
                 handleNavigate();
               } : undefined,
               onJoin: async (room, media) => {
@@ -290,7 +303,7 @@ export function ChatSidebar({
             onOpenChannelSettings={(channelId) => ui.openManageDialog("channels", channelId)}
             onMarkRead={markChannelRead}
             onTogglePin={(kind, channelId, pinned) => actions.setChannelPinned(kind, channelId, pinned)}
-            onOpenVoiceChat={live.can("channelVoiceTextBind") && view.actorCanCreateChannels ? (room, categoryId) => { void openVoiceChat(room, categoryId).catch(() => undefined); } : undefined}
+            onOpenVoiceChat={live.can("channelVoiceTextBind") && view.actorCanCreateChannels ? (room, categoryId) => { void openVoiceChat(room, categoryId).catch(failNavigation); } : undefined}
             onReorderCategory={actions.reorderCategory}
             onReorderChannel={actions.reorderTextChannel}
             onSelect={(channelId) => {
@@ -366,10 +379,10 @@ export function ChatSidebar({
     />
     {invite ? <InviteDialog target={invite.target} onClose={() => setInvite(undefined)} /> : null}
     {contactsOpen ? <Modal open title="Friends and contacts" description="Manage account contacts and private conversations." icon={<span aria-hidden="true">@</span>} onClose={() => setContactsOpen(false)} footer={<Button onClick={() => setContactsOpen(false)}>Close</Button>}>
-      <ContactsPanel social={social} onMessage={(memberId) => { void actions.openDirectThreadForMember(memberId); setContactsOpen(false); handleNavigate(); }}
-        onOpenRoom={(id) => { void social.openRoom(id).catch(() => undefined); }}
+      <ContactsPanel social={social} onMessage={(memberId) => { void Promise.resolve(actions.openDirectThreadForMember(memberId)).catch(failNavigation); setContactsOpen(false); handleNavigate(); }}
+        onOpenRoom={(id) => { void social.openRoom(id).catch(failNavigation); }}
         onOpenConversation={(conversation) => {
-          if (conversation.roomId !== roomName) { void social.openConversation(conversation.id).catch(() => undefined); return; }
+          if (conversation.roomId !== roomName) { void social.openConversation(conversation.id).catch(failNavigation); return; }
           if (conversation.independent) { if (conversation.scopeType === "channel" && conversation.scopeId) ui.selectChannel(conversation.scopeId); }
           else ui.selectDirectThread(conversation.threadId);
           setContactsOpen(false); handleNavigate();

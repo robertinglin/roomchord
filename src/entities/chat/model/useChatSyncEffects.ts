@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { MESSAGE_NAVIGATION_EVENT, messageIdFromHash } from "@entities/chat/model/messageLinks";
+import { friendlyError } from "@shared/lib/friendlyError";
 import { VOICE_RECONNECT_WINDOW_MS, type RecentVoiceJoin } from "@entities/chat/model/localVoiceReconnect";
 import type { ChatUiActions } from "@entities/chat/model/chatUiStore";
 import type { ChatState, DirectThread, Message } from "@entities/chat/model/types";
@@ -94,7 +95,7 @@ export function useChatSyncEffects(input: ChatSyncEffectsInput) {
       current.ui.openLinkedMessage(location, hash);
     }).catch(error => {
       if (controller.signal.aborted) return;
-      current.ui.setNavigationError?.(error instanceof Error ? error.message : "The message link could not be opened.");
+      current.ui.setNavigationError?.(friendlyError(error, "The message link could not be opened."));
       current.ui.setPendingScrollMessageId(undefined);
     });
   };

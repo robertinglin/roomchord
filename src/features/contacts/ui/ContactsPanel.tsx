@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useConfirm } from "@shared/ui/ConfirmDialog";
 import * as stylex from "@stylexjs/stylex";
 import type { IncomingContactPolicy, SocialConversation } from "@mtngg/sdk/browser/socialContacts";
 import type { SocialContactsController } from "@entities/chat/model/useSocialContacts";
@@ -32,7 +33,8 @@ export function ContactsPanel({ social, onMessage, onOpenConversation, onOpenRoo
   const friends = contacts.filter((contact) => contact.relationship === "friend" && !contact.blocked);
   const friendRequests = contacts.filter((contact) => ["incoming", "outgoing"].includes(contact.relationship) && !contact.blocked);
   const controls = (label: string, action: () => void, disabled = false) => <button type="button" disabled={pending || disabled} onClick={action} {...stylex.props(styles.control, styles.button)}>{label}</button>;
-  return <section aria-label="Friends and contacts" {...stylex.props(styles.root)}>
+  const [confirmDialog, confirm] = useConfirm();
+  return <>{confirmDialog}<section aria-label="Friends and contacts" {...stylex.props(styles.root)}>
     <h2 {...stylex.props(styles.heading)}>Friends and contacts</h2>
     {social.error && <p role="alert" {...stylex.props(styles.error)}>{social.error}</p>}
     {!state && <p role="status">{social.error ? "Contact settings are unavailable." : "Loading contacts…"}</p>}
@@ -51,7 +53,7 @@ export function ContactsPanel({ social, onMessage, onOpenConversation, onOpenRoo
         <span {...stylex.props(styles.label)}>{contact.nickname || contact.displayName}</span>
         {contact.memberIds[roomId] ? controls("Message", () => onMessage(contact.memberIds[roomId])) : contact.requestRoomId && onOpenRoom && controls("Open shared room", () => onOpenRoom(contact.requestRoomId!))}
         {contact.memberIds[roomId] && controls("Private conversation", () => act(async () => onOpenConversation(await social.createConversation(contact.memberIds[roomId]))))}
-        {controls("Remove friend", () => act(() => social.removeFriend(contact.id)))}
+        {controls("Remove friend", () => { void confirm({ title: `Remove ${contact.nickname || contact.displayName}?`, description: "You can send a new friend request later.", confirmLabel: "Remove friend" }).then((ok) => { if (ok) act(() => social.removeFriend(contact.id)); }); })}
       </div>)}
     </section>
     <section aria-labelledby="new-private-group-heading" {...stylex.props(styles.section)}>
@@ -104,5 +106,5 @@ export function ContactsPanel({ social, onMessage, onOpenConversation, onOpenRoo
         {controls(contact.blocked ? "Unblock" : "Stop ignoring", () => act(() => social.setContact(contact.id, contact.blocked ? { blocked: false } : { ignored: false })))}
       </div>)}
     </section>
-  </section>;
+  </section></>;
 }

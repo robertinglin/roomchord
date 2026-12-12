@@ -21,7 +21,8 @@ it("routes exact group messages, keeps opening separate from reading, and filter
   fireEvent.click(screen.getByRole("button", { name: /Activity 2/ }));
   expect(onOpen).toHaveBeenCalledWith({ scope: { scopeType: "direct.thread", scopeId: "group" }, messageId: "2" });
   expect(fixture.markRead).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("Inbox filter"), { target: { value: "mentions" } });
+  fireEvent.click(screen.getByRole("button", { name: "Inbox (2)" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Inbox filter" })).getByRole("button", { name: "Mentions" }));
   expect(screen.queryByText("Activity 1")).not.toBeInTheDocument();
   expect(screen.getByText("Activity 2")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Mark read" }));
@@ -43,14 +44,16 @@ it("keeps room identity, mentions and mark-read ownership separate across a stac
     notifications: { inbox: () => ({ entries: [otherEntry], unread: 1, status: "ready", truncated: false }), getReadCursor: () => undefined, markRead: markOtherRead } });
   const onOpen = vi.fn(); render(<ActivityInbox onOpen={onOpen} />);
   fireEvent.click(screen.getByRole("button", { name: "Inbox (3)" }));
-  fireEvent.change(screen.getByLabelText("Inbox filter"), { target: { value: "mentions" } });
+  fireEvent.click(within(screen.getByRole("group", { name: "Inbox filter" })).getByRole("button", { name: "Mentions" }));
   expect(screen.getByText("Second-room message")).toBeInTheDocument();
   expect(screen.queryByText("Activity 1")).not.toBeInTheDocument();
   const row = screen.getByText("Second-room message").closest("li")!;
   fireEvent.click(within(row).getByRole("button", { name: /Second-room message/ }));
   await waitFor(() => expect(fixture.openRoom).toHaveBeenCalledWith("room-two", { view: "dm", threadId: "group", messageId: "2" }));
   expect(onOpen).not.toHaveBeenCalled();
-  fireEvent.click(within(row).getByRole("button", { name: "Mark read" }));
+  fireEvent.click(screen.getByRole("button", { name: "Inbox (3)" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Inbox filter" })).getByRole("button", { name: "Mentions" }));
+  fireEvent.click(within(screen.getByText("Second-room message").closest("li")!).getByRole("button", { name: "Mark read" }));
   await waitFor(() => expect(markOtherRead).toHaveBeenCalledWith("direct.thread:group", { createdAt: 2, operationId: "2" }, { source: "manual" }));
   expect(fixture.markRead).not.toHaveBeenCalled();
 });

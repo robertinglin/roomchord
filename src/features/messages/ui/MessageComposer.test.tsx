@@ -220,6 +220,28 @@ describe("MessageComposer attachment-only send gates", () => {
     expect(onSend).toHaveBeenCalledWith("@[lee]", undefined, expect.anything());
   });
 
+  it("never offers yourself in the @ list", async () => {
+    const user = userEvent.setup();
+    render(<MessageComposer memberNamesById={{ me: "User 795", other: "User 796" }} currentUserId="me" mode="channel" onCancelReply={vi.fn()} onSend={vi.fn()} title="# general" />);
+    await user.type(screen.getByRole("textbox", { name: "Message # general" }), "@User");
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["User 796"]);
+  });
+
+  it("turns roles and group audiences into mention pills, typed or picked from the @ menu", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<MessageComposer memberNamesById={{ bob: "Bob" }} mentionRoles={{ admin: "admin" }} mode="channel" onCancelReply={vi.fn()} onSend={onSend} title="# general" />);
+    const editor = screen.getByRole("textbox", { name: "Message # general" });
+    await user.type(editor, "@adm");
+    await user.click(screen.getByRole("option", { name: /admin/ }));
+    expect(editor.querySelector(".composer-mention")).toHaveTextContent("@admin");
+    await user.click(screen.getByRole("button", { name: "Mention a role or group" }));
+    await user.click(screen.getByRole("menuitem", { name: /@everyone/ }));
+    expect(editor.querySelectorAll(".composer-mention")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    expect(onSend.mock.calls[0][0].split(/\s+/).sort()).toEqual(["@everyone", "@role[admin]"]);
+  });
+
   it("handles disabled controls and the link insertion action", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();

@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MessageSendOptions } from "@shared/lib/draftStorage";
+import { renderMentionNames } from "@entities/chat/model/mentions";
+import { previewText } from "@features/messages/model/messageDisplay";
 import * as stylex from "@stylexjs/stylex";
 import type { Message } from "@entities/chat/model/types";
 import type { CommentThread, ThreadComment } from "@entities/chat/model/types";
@@ -14,9 +16,10 @@ import {
   EmptyState,
   MessageList,
   NewMessagesButton,
+  ToolButton,
 } from "@shared/ui/design";
 import { sectionShell } from "@shared/ui/design/sectionShell";
-import { HashGlyph, MenuGlyph } from "@shared/ui/design/icons";
+import { CloseGlyph, DirectMessageGlyph, HashGlyph, MenuGlyph, PinGlyph } from "@shared/ui/design/icons";
 import type { AttachmentPreviewLoader, AttachmentRecord, AttachmentTransferState, EncryptedFileRecord, PendingAttachmentPreview } from "@shared/model/attachments";
 import type { AttachmentPickerConfig } from "@shared/model/attachmentPicker";
 import { ThreadPanel } from "@shared/ui/ThreadPanel";
@@ -66,6 +69,8 @@ export type MessageFeedProps = {
   onVisibleMessage?: (message: Message) => void;
   onTypingChange?: (typing: boolean) => void;
   onOpenCommands?: () => void;
+  /** Conversation-scoped tools shown as icon buttons in the header. */
+  headerActions?: React.ReactNode;
   typingNames?: string[];
   onReport?: (message: Message) => void;
   renderThread?: (thread: CommentThread, onClose: () => void, onOpenSource: () => void) => React.ReactNode;
@@ -156,6 +161,7 @@ export function MessageFeed({
   onVisibleMessage,
   onTypingChange,
   onOpenCommands,
+  headerActions,
   typingNames = [],
   onReport,
   renderThread,
@@ -211,8 +217,6 @@ export function MessageFeed({
   const [activeCommentThreadId, setActiveCommentThreadId] = useState<string | undefined>();
   const [recentReactions, setRecentReactions] = useState(loadRecentReactions);
   const [showNewMessages, setShowNewMessages] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyCursor, setHistoryCursor] = useState("");
   const [pinsOpen, setPinsOpen] = useState(false);
   const [pinsPage, setPinsPage] = useState(0);
   const [windowStart, setWindowStart] = useState<number | undefined>(undefined);
@@ -397,21 +401,34 @@ export function MessageFeed({
             <MenuGlyph size={16} />
           </Button>
         }
-        icon={<HashGlyph size={22} />}
+        icon={mode === "dm" ? <DirectMessageGlyph size={22} /> : <HashGlyph size={22} />}
         title={channelName}
         topic={subtitle}
+        actions={<>
+          {headerActions}
+          <ToolButton icon={<PinGlyph size={19} />} label="Pinned messages" count={pins.length} title={`Pinned messages (${pins.length})`} aria-expanded={pinsOpen} active={pinsOpen} onClick={() => setPinsOpen((open) => !open)} />
+        </>}
       />
 
       {forumMode ? <ForumPostFilter query={forumQuery} postCount={visibleMessages.length} onQueryChange={setForumQuery} tags={forumTags} selectedTagId={forumTagFilter} onTagChange={setForumTagFilter} layout={forumLayout} onLayoutChange={onForumLayoutChange} onCreateTag={onCreateForumTag} onUpdateTag={onUpdateForumTag} onArchiveTag={onArchiveForumTag} /> : null}
 
+      {pinsOpen ? <aside aria-label="Pinned messages" className="pins-popover">
+        <header className="pins-popover-head"><strong>Pinned messages</strong><Button size="sm" aria-label="Close pins" title="Close" onClick={() => setPinsOpen(false)}><CloseGlyph size={14} /></Button></header>
+        {pins.length ? <>
+          {pins.length > 50 ? <p className="pins-popover-range">{pinsStart + 1}–{Math.min(pinsStart + 50, pins.length)} of {pins.length} pinned messages</p> : null}
+          <div className="pins-popover-list">{pins.slice(pinsStart, pinsStart + 50).map((message) => <article key={message.id}>
+            <strong>{memberNamesById[message.authorId] || "Unavailable member"}</strong>
+            <p>{hiddenAuthorIds.includes(message.authorId) ? "Hidden message" : previewText(renderMentionNames(message.body, memberNamesById)) || "File attachment"}</p>
+            <div className="pins-popover-actions"><button type="button" onClick={() => { setPinsOpen(false); ui.setPendingScrollMessageId(message.id); }}>Jump to message</button>{onUnpin ? <button type="button" onClick={() => onUnpin(message.id)}>Unpin</button> : null}</div>
+          </article>)}</div>
+          {pins.length > 50 ? <div className="pins-popover-pager">
+            <button type="button" disabled={pinsStart === 0} onClick={() => setPinsPage(Math.max(0, pinsStart / 50 - 1))}>Previous pins</button>
+            <button type="button" disabled={pinsStart + 50 >= pins.length} onClick={() => setPinsPage(pinsStart / 50 + 1)}>Next pins</button>
+          </div> : null}
+        </> : <p className="pins-popover-empty">No pinned messages in this conversation.</p>}
+      </aside> : null}
+
       <div className="conversation-tools">
-        <button type="button" aria-expanded={pinsOpen} onClick={() => setPinsOpen((open) => !open)}>Pinned messages ({pins.length})</button>
-        {pinsOpen ? <aside aria-label="Pinned messages"><button type="button" onClick={() => setPinsOpen(false)}>Close pins</button>{pins.length ? <>
-          <p>{pinsStart + 1}–{Math.min(pinsStart + 50, pins.length)} of {pins.length} pinned messages</p>
-          {pins.slice(pinsStart, pinsStart + 50).map((message) => <article key={message.id}><strong>{memberNamesById[message.authorId] || "Unavailable member"}</strong><p>{hiddenAuthorIds.includes(message.authorId) ? "Hidden message" : message.body || "File attachment"}</p><button type="button" onClick={() => { setPinsOpen(false); ui.setPendingScrollMessageId(message.id); }}>Jump to message</button>{onUnpin ? <button type="button" onClick={() => onUnpin(message.id)}>Unpin</button> : null}</article>)}
-          <button type="button" disabled={pinsStart === 0} onClick={() => setPinsPage(Math.max(0, pinsStart / 50 - 1))}>Previous pins</button>
-          <button type="button" disabled={pinsStart + 50 >= pins.length} onClick={() => setPinsPage(pinsStart / 50 + 1)}>Next pins</button>
-        </> : <p>No pinned messages in this conversation.</p>}</aside> : null}
         {mode === "channel" && commentThreads.length > 0 ? (
           <details className="channel-threads" aria-label="Channel threads" open={!isMobile}>
             <summary>
@@ -439,25 +456,14 @@ export function MessageFeed({
           </details>
         ) : null}
 
-        <details className="conversation-history" open={!isMobile}>
-          <summary>History</summary>
-          <div className="message-history" role="group" aria-label="Message history controls">
-            <button type="button" aria-label="Load older messages" disabled={!history || history.loading || history.hasMore === false} onClick={() => { rememberScrollAnchor(); void history?.loadOlder(); }} title="Load older encrypted messages">Load older</button>
-            <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} disabled={!history}>History options</button>
-            {historyOpen && history ? <div className="message-history-options">
-              <label>Open a saved position<input aria-label="History cursor" value={historyCursor} placeholder="Paste a message position" onChange={(event) => setHistoryCursor(event.currentTarget.value)} /></label>
-              <button type="button" disabled={history.loading || !historyCursor.trim()} title="Jump to encrypted history position" onClick={() => history.jumpToCursor(historyCursor.trim())}>Open position</button>
-              <p>Use a position shared by this room. This does not search or expose other rooms.</p>
-            </div> : null}
-            {history?.loading ? <span role="status">Loading encrypted history…</span> : null}
-            {history?.error ? <span role="alert">{history.error}</span> : null}
-            {history?.records.length ? <span role="status">Loaded {history.records.length} archived message records.</span> : null}
-          </div>
-        </details>
       </div>
       {forwardStatus ? <div className="message-forward-status" role={forwardStatus.kind === "error" ? "alert" : "status"}>{forwardStatus.message}{forwardStatus.actionLabel && forwardStatus.onAction ? <button type="button" onClick={forwardStatus.onAction}>{forwardStatus.actionLabel}</button> : null}</div> : null}
 
       <MessageList listRef={listRef} onScroll={updateScrollPosition} aria-label={`${title} messages`}>
+        <div className="message-history" role="group" aria-label="Message history controls">
+            {history && history.hasMore !== false ? <button type="button" aria-label="Load older messages" disabled={history.loading} onClick={() => { rememberScrollAnchor(); void history.loadOlder(); }}>{history.loading ? "Loading…" : history.error ? "Retry" : "Load older messages"}</button> : null}
+            {history?.error ? <span role="alert">{history.error}</span> : null}
+          </div>
         {start > 0 ? <button type="button" onClick={() => { rememberScrollAnchor(); setWindowStart(Math.max(0, start - 100)); }}>Show earlier messages</button> : null}
         {visibleMessages.length === 0 ? (
           <EmptyState
@@ -591,6 +597,7 @@ export function MessageFeed({
         memberKindsById={memberKindsById}
         mentionRoles={mentionRoles}
         channelNamesById={channelNamesById}
+        currentUserId={currentUserId}
         mode={mode}
         onCancelReply={() => setReplyTo(undefined)}
         onShareDrive={onShareDrive}

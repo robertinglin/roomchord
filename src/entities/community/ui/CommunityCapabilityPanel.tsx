@@ -26,10 +26,10 @@ type Props = {
   canModerate?: boolean;
   canCreatePoll?: boolean;
   canScheduleEvent?: boolean;
-  onScheduleEvent?: (input: { scopeType: string; scopeId: string; title: string; startsAt: number; location?: string }) => void;
+  onScheduleEvent?: (input: { scopeType: string; scopeId: string; title: string; startsAt: number; location?: string }) => Promise<unknown> | void;
   polls?: Record<string, CommunityPoll> | CommunityPoll[];
   notifications?: Record<string, CommunityNotification> | CommunityNotification[];
-  onCreatePoll?: (input: { scopeType: string; scopeId: string; question: string; options: string[]; kind?: "single" | "multiple"; maxSelections?: number }) => void;
+  onCreatePoll?: (input: { scopeType: string; scopeId: string; question: string; options: string[]; kind?: "single" | "multiple"; maxSelections?: number }) => Promise<unknown> | void;
   onVotePoll?: (pollId: string, optionIds: string[]) => void;
   onClosePoll?: (pollId: string) => void;
   onRsvpEvent?: (eventId: string, status: "going" | "maybe" | "declined") => void;
@@ -63,8 +63,8 @@ export function CommunityCapabilityPanel({ channelId, events = [], moderation, c
   const [channelName, setChannelName] = useState("");
   const [channelKind, setChannelKind] = useState<CommunityChannelKind>("forum");
   const [mediaRoomId, setMediaRoomId] = useState("");
-  const [forumTagName, setForumTagName] = useState("");
-  const [forumTagColor, setForumTagColor] = useState("");
+  const [formError, setFormError] = useState("");
+  const [forumTagDrafts, setForumTagDrafts] = useState<Record<string, { name: string; color: string }>>({});
   const [editingForumTagId, setEditingForumTagId] = useState<string>();
   const [editingForumTagName, setEditingForumTagName] = useState("");
   const [editingForumTagColor, setEditingForumTagColor] = useState("");
@@ -73,24 +73,36 @@ export function CommunityCapabilityPanel({ channelId, events = [], moderation, c
   const visibleNotifications = useMemo(() => records(notifications), [notifications]);
   const moderationLabels = activeModeration(moderation);
 
-  function submitEvent(event: React.FormEvent) {
+  async function submitEvent(event: React.FormEvent) {
     event.preventDefault();
     const startsAt = Date.parse(eventStartsAt);
     if (!onScheduleEvent || !eventTitle.trim() || !Number.isFinite(startsAt)) return;
-    onScheduleEvent({ scopeType: "channel", scopeId: channelId, title: eventTitle.trim(), startsAt, location: eventLocation.trim() || undefined });
-    setEventTitle("");
-    setEventStartsAt("");
-    setEventLocation("");
+    setFormError("");
+    try {
+      await onScheduleEvent({ scopeType: "channel", scopeId: channelId, title: eventTitle.trim(), startsAt, location: eventLocation.trim() || undefined });
+      setEventTitle("");
+      setEventStartsAt("");
+      setEventLocation("");
+    } catch (cause) {
+      console.warn("Scheduling event failed:", cause);
+      setFormError("The event couldn't be scheduled. Try again.");
+    }
   }
 
-  function submitPoll(event: React.FormEvent) {
+  async function submitPoll(event: React.FormEvent) {
     event.preventDefault();
     const options = pollOptions.split(",").map((option) => option.trim()).filter(Boolean);
     if (!onCreatePoll || !pollQuestion.trim() || options.length < 2) return;
-    onCreatePoll({ scopeType: "channel", scopeId: channelId, question: pollQuestion.trim(), options, kind: pollKind });
-    setPollQuestion("");
-    setPollOptions("");
-    setPollKind("single");
+    setFormError("");
+    try {
+      await onCreatePoll({ scopeType: "channel", scopeId: channelId, question: pollQuestion.trim(), options, kind: pollKind });
+      setPollQuestion("");
+      setPollOptions("");
+      setPollKind("single");
+    } catch (cause) {
+      console.warn("Creating poll failed:", cause);
+      setFormError("The poll couldn't be created. Try again.");
+    }
   }
 
   function togglePollOption(poll: CommunityPoll, optionId: string) {
@@ -121,9 +133,10 @@ export function CommunityCapabilityPanel({ channelId, events = [], moderation, c
 
       <section className="community-section" aria-label="Participation">
         <header className="community-section-head"><h3>Participation</h3><p>Run lightweight decisions and keep the room’s calendar visible.</p></header>
+        {formError ? <p role="alert">{formError}</p> : null}
         <div className="community-grid">
       {onCreatePoll && canCreatePoll ? (
-        <form className="community-card" onSubmit={submitPoll} aria-label="Create a poll">
+        <form className="community-card" onSubmit={(event) => void submitPoll(event)} aria-label="Create a poll">
           <strong>Create a poll</strong>
           <small>Polls are encrypted and reduced by Matterhorn.</small>
           <input aria-label="Poll question" value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Ask a question" maxLength={500} />
@@ -137,7 +150,7 @@ export function CommunityCapabilityPanel({ channelId, events = [], moderation, c
       ) : null}
 
       {onScheduleEvent && canScheduleEvent ? (
-        <form className="community-card" onSubmit={submitEvent} aria-label="Schedule an event">
+        <form className="community-card" onSubmit={(event) => void submitEvent(event)} aria-label="Schedule an event">
           <strong>Schedule an event</strong>
           <small>Publish a calendar entry for this channel. Attendees can RSVP below.</small>
           <input value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} placeholder="Event title" maxLength={180} />
@@ -249,7 +262,7 @@ export function CommunityCapabilityPanel({ channelId, events = [], moderation, c
                   ) : (
                     <div key={tag.id}><span>{tag.name}</span>{canModerate && onUpdateForumTag ? <button type="button" onClick={() => { setEditingForumTagId(tag.id); setEditingForumTagName(tag.name); setEditingForumTagColor(tag.color || ""); }}>Edit tag</button> : null}{canModerate && onArchiveForumTag ? <button type="button" onClick={() => onArchiveForumTag(channel.id, tag.id)}>Archive tag</button> : null}</div>
                   ))}
-                  {canModerate && onCreateForumTag ? <form onSubmit={(event) => { event.preventDefault(); if (!forumTagName.trim()) return; onCreateForumTag(channel.id, forumTagName.trim(), forumTagColor.trim() || undefined); setForumTagName(""); setForumTagColor(""); }}><input aria-label={`New forum tag for ${channel.name}`} value={forumTagName} onChange={(event) => setForumTagName(event.target.value)} placeholder="New tag" /><input aria-label={`New forum tag color for ${channel.name}`} value={forumTagColor} onChange={(event) => setForumTagColor(event.target.value)} placeholder="Color" /><button type="submit" disabled={!forumTagName.trim()}>Create tag</button></form> : null}
+                  {canModerate && onCreateForumTag ? (() => { const draft = forumTagDrafts[channel.id] || { name: "", color: "" }; const setDraft = (next: Partial<typeof draft>) => setForumTagDrafts((current) => ({ ...current, [channel.id]: { ...draft, ...next } })); return <form onSubmit={(event) => { event.preventDefault(); if (!draft.name.trim()) return; onCreateForumTag(channel.id, draft.name.trim(), draft.color.trim() || undefined); setForumTagDrafts((current) => ({ ...current, [channel.id]: { name: "", color: "" } })); }}><input aria-label={`New forum tag for ${channel.name}`} value={draft.name} onChange={(event) => setDraft({ name: event.target.value })} placeholder="New tag" /><input aria-label={`New forum tag color for ${channel.name}`} type="color" value={draft.color || "#5865f2"} onChange={(event) => setDraft({ color: event.target.value })} /><button type="submit" disabled={!draft.name.trim()}>Create tag</button></form>; })() : null}
                 </div>
               ) : null}
             </div>

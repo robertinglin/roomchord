@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { friendlyError } from "@shared/lib/friendlyError";
 import * as stylex from "@stylexjs/stylex";
 import { messageAnchorId, messageHref } from "@entities/chat/model/messageLinks";
 import type { Message } from "@entities/chat/model/types";
 import { Avatar } from "@shared/ui/Avatar";
-import { ForwardIcon, MoreIcon, ReplyIcon, SmileIcon } from "@shared/ui/Icons";
+import { ForwardIcon, MoreIcon, PeopleIcon, ReplyIcon, SmileIcon } from "@shared/ui/Icons";
 import { MarkdownMessage } from "@features/messages/ui/MarkdownMessage";
 import { MemberContextMenu } from "@shared/ui/MemberContextMenu";
 import { BotBadge } from "@shared/ui/BotBadge";
@@ -294,7 +295,7 @@ export function MessageRow({
   const messageMenuRef = useRef<HTMLSpanElement>(null);
   const [actionsActive, setActionsActive] = useState(false);
   const [optimisticReactions, setOptimisticReactions] = useState<Record<string, boolean>>({});
-  const [reactionRoster, setReactionRoster] = useState<string>();
+  const [reactionRoster, setReactionRoster] = useState(false);
   const [actionError, setActionError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const reactionRequests = useRef(new Set<string>());
@@ -368,9 +369,10 @@ export function MessageRow({
   }, [messageMenuPosition]);
 
   useEffect(() => {
-    if (!messageMenuPosition && !reactionPickerOpen && !forwardMenuOpen) return;
+    if (!messageMenuPosition && !reactionPickerOpen && !forwardMenuOpen && !reactionRoster) return;
     function dismiss(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        setReactionRoster(false);
         setReactionPickerOpen(false);
         setForwardMenuOpen(false);
         setMessageMenuPosition(undefined);
@@ -379,7 +381,7 @@ export function MessageRow({
     }
     document.addEventListener("keydown", dismiss);
     return () => document.removeEventListener("keydown", dismiss);
-  }, [messageMenuPosition, reactionPickerOpen, forwardMenuOpen]);
+  }, [messageMenuPosition, reactionPickerOpen, forwardMenuOpen, reactionRoster]);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -415,7 +417,7 @@ export function MessageRow({
     if (!editing || !editing.body.trim() || !onEdit || savingEdit) return;
     setSavingEdit(true); setActionError("");
     try { await onEdit(editing.id, editing.body.trim()); setEditing(undefined); }
-    catch (error) { setActionError(error instanceof Error ? error.message : "The edit was not saved. Retry your change."); }
+    catch (error) { setActionError(friendlyError(error, "The edit was not saved. Retry your change.")); }
     finally { setSavingEdit(false); }
   }
 
@@ -434,7 +436,7 @@ export function MessageRow({
     try { result = onReact(messageId, emoji); } catch (error) { result = Promise.reject(error); }
     void Promise.resolve(result).catch((error: unknown) => {
       setOptimisticReactions((current) => { const next = { ...current }; delete next[emoji]; return next; });
-      setActionError(error instanceof Error ? error.message : "The reaction was not saved.");
+      setActionError(friendlyError(error, "The reaction was not saved."));
     }).finally(() => reactionRequests.current.delete(emoji));
   }
 
@@ -471,13 +473,13 @@ export function MessageRow({
       onSelect: () => onReply?.(message)
     },
     {
-      disabled: !onForward,
+      disabled: !onForward || !forwardable,
       icon: "↪",
       id: "forward",
       label: "Forward",
       onSelect: () => setForwardMenuOpen(true)
     },
-    { disabled: !onCreateThread, icon: "▥", id: "create-thread", label: "Create Thread", onSelect: () => onCreateThread?.(message), section: "message", unavailableReason: "Threads are unavailable because this room has not granted comment-thread creation." },
+    { disabled: !onCreateThread, icon: "▥", id: "create-thread", label: "Create Thread", onSelect: () => onCreateThread?.(message), section: "message", unavailableReason: "You can't start threads here." },
     { icon: "⧉", id: "copy-text", label: "Copy Text", onSelect: () => copyText(message.body), sectionBefore: true, section: "more" },
     {
       ariaLabel: canPin ? (message.pinnedAt ? "Unpin Message" : "Pin Message") : undefined,
@@ -488,7 +490,6 @@ export function MessageRow({
       onSelect: () => message.pinnedAt ? onUnpin?.(message.id) : onPin?.(message.id),
       section: "more"
     },
-    { disabled: true, icon: "›", id: "apps", label: "Apps", section: "more", unavailableReason: "No message apps are available in this room." },
     {
       disabled: bookmark ? !onRemoveBookmark : !onAddBookmark,
       icon: "🔖",
@@ -517,7 +518,6 @@ export function MessageRow({
     },
     { icon: "🔗", id: "copy-link", label: "Copy Message Link", onSelect: () => copyText(messageLink()), section: "more" },
     { disabled: !onReport, icon: "⚑", id: "report", label: "Report Message", onSelect: () => onReport?.(message), section: "more" },
-    { disabled: true, icon: "◉", id: "speak", label: "Speak Message", section: "more", unavailableReason: "Read-aloud is not available in this room." },
     {
       ariaLabel: canDelete ? "Delete Message" : undefined,
       disabled: !canDelete,
@@ -598,7 +598,7 @@ export function MessageRow({
             data-forwarded-scope-id={message.forwardedFrom.scopeId}
             data-forwarded-message-id={message.forwardedFrom.messageId}
           >
-            Forwarded from {message.forwardedFrom.kind === "channel" ? `# ${message.forwardedFrom.scopeId}` : "a direct message"}
+            Forwarded from {message.forwardedFrom.kind === "channel" ? `#${channelNamesById[message.forwardedFrom.scopeId] || "a channel"}` : "a direct message"}
           </small>
         ) : null}
         {isDeleted ? (
@@ -636,8 +636,13 @@ export function MessageRow({
         {!isDeleted && reactions.length > 0 ? (
           <div className="reactions">
             {reactions.map(([emoji, members]) => (
-              <span key={emoji}><button className={`react${currentUserId && members.some((memberId) => String(memberId) === currentUserId) ? " mine" : ""}`} type="button" disabled={!canReact} title={members.map(reactorName).join(", ")} onClick={() => reactWith(message.id, emoji)}>{emoji} {members.length}</button><button type="button" aria-label={`Show members who reacted ${emoji}`} onClick={() => setReactionRoster(emoji)}>Who reacted</button></span>
+              <button key={emoji} className={`react${currentUserId && members.some((memberId) => String(memberId) === currentUserId) ? " mine" : ""}`} type="button" disabled={!canReact} aria-label={`${emoji} ${members.length}`} title={members.map(reactorName).join(", ")} onClick={() => reactWith(message.id, emoji)}>
+                <span className="react-emoji">{emoji}</span><span className="react-count">{members.length}</span>
+              </button>
             ))}
+            <button className="react react-roster" type="button" aria-label="Show who reacted" title="Who reacted" onClick={() => setReactionRoster(true)}>
+              <PeopleIcon className="ico" />
+            </button>
           </div>
         ) : null}
         {!isDeleted ? (
@@ -744,7 +749,18 @@ export function MessageRow({
               />
           </MessageActionDialog>
         ) : null}
-        {reactionRoster ? <MessageActionDialog title={`Reactions ${reactionRoster}`} onClose={() => setReactionRoster(undefined)}><ul>{(displayedReactions[reactionRoster] || []).map((memberId) => <li key={memberId}>{reactorName(memberId)}{memberId === currentUserId ? " (you)" : ""}</li>)}</ul></MessageActionDialog> : null}
+        {reactionRoster ? (
+          <MessageActionDialog title="Reactions" onClose={() => setReactionRoster(false)}>
+            <div className="reaction-roster">
+              {reactions.map(([emoji, members]) => (
+                <section key={emoji} aria-label={`Reacted ${emoji}`}>
+                  <h3><span>{emoji}</span><span className="react-count">{members.length}</span></h3>
+                  <ul>{members.map((memberId) => <li key={memberId}>{reactorName(memberId)}{String(memberId) === currentUserId ? " (you)" : ""}</li>)}</ul>
+                </section>
+              ))}
+            </div>
+          </MessageActionDialog>
+        ) : null}
         {!isDeleted && forwardMenuOpen ? (
           <MessageActionDialog title="Forward message" onClose={closeMenus}>
               <div className="message-forward-list">

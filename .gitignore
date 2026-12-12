@@ -12,3 +12,6 @@ types/mtn.types.d.ts
 .mtn-live/
 .mtn-live-objects/
 .mtn/
+
+.env
+.env.local

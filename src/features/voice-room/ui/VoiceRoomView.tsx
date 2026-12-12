@@ -116,11 +116,12 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
     return !watchedShares[share.participant.id] || !share.stream;
   });
   const remoteAudioStreams = remoteRoomAudioStreams(props);
+  const headingId = React.useId();
   const stageOpen = props.room.kind === "stage" && props.room.stage?.open === true;
   const localParticipant = participants.find((participant) => participant.isLocal);
   const moderationStatus = props.voiceModeration?.error
-    || (props.voiceModeration?.relayStatus === "reconnecting" ? "Voice moderation reconnecting; actions are paused." : undefined)
-    || (props.voiceModeration?.relayStatus === "closed" ? "Voice moderation relay is closed." : undefined)
+    || (props.voiceModeration?.relayStatus === "reconnecting" ? "Reconnecting voice moderation…" : undefined)
+    || (props.voiceModeration?.relayStatus === "closed" ? "Voice moderation is offline." : undefined)
     || (props.voiceModeration?.pending ? "Applying voice moderation…" : undefined)
     || moderationOperationLabel(props.voiceModeration?.lastResult?.operationType);
 
@@ -147,7 +148,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
   /> : undefined;
 
   return (
-    <section {...stylex.props(styles.stage)} aria-labelledby="active-room-heading">
+    <section {...stylex.props(styles.stage)} aria-labelledby={headingId}>
       {!props.disableAudio ? <RemoteAudioSink mediaDeviceController={props.mediaDeviceController} muted={props.voicePreferences.deafened} streams={remoteAudioStreams} /> : null}
       <header {...stylex.props(styles.head)}>
         {props.showSidebarMenu ? (
@@ -162,7 +163,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
           </span>
         ) : null}
         <span {...stylex.props(styles.icon)}><MicGlyph size={16} /></span>
-        <h2 {...stylex.props(styles.title)} id="active-room-heading">{props.room.name}</h2>
+        <h2 {...stylex.props(styles.title)} id={headingId}>{props.room.name}</h2>
         <span {...stylex.props(styles.subtitle)}>
           {participants.length} {participants.length === 1 ? "participant" : "participants"} · {props.room.allowsVideo === false ? "audio only" : "camera allowed"}
         </span>

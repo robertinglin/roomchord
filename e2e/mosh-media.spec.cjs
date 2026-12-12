@@ -63,7 +63,7 @@ test.describe("Mosh voice, camera, screen share, and calls", () => {
     const reconnectRecord = await frame.evaluate((key) => JSON.parse(window.localStorage.getItem(key)), reconnectKey);
     expect(reconnectRecord.roomId).toBeTruthy();
     expect(Date.now() - reconnectRecord.joinedAt).toBeLessThan(30_000);
-    await frame.getByRole("button", { name: "Mute mic" }).click();
+    await frame.getByRole("button", { name: "Mute mic", exact: true }).click();
     await frame.getByRole("button", { name: "Open voice settings" }).click();
     const audioSettings = frame.getByRole("dialog", { name: "Manage" });
     await expect(audioSettings).toBeVisible();
@@ -82,6 +82,6 @@ test.describe("Mosh voice, camera, screen share, and calls", () => {
     const reconnect = reloaded.getByRole("region", { name: "Voice reconnect prompt" });
     await expect(reconnect).toBeVisible();
     await reconnect.getByRole("button", { name: "Reconnect" }).click();
-    await expect(reloaded.getByRole("button", { name: "Unmute mic" })).toBeVisible();
+    await expect(reloaded.getByRole("button", { name: "Unmute mic", exact: true })).toBeVisible();
   });
 });

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useConfirm } from "@shared/ui/ConfirmDialog";
 import type { ManagementAction, ManagementRole, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 import { cleanRoleId } from "@entities/chat/model/roles";
 import type { RoleDefinition } from "@entities/chat/model/types";
@@ -36,8 +37,8 @@ export function ManageRolesTab({
   permissionActions?: ManagementAction[];
   permissionScopes?: ManagementScope[];
   onArchiveRole: (roleId: string) => void;
-  onCreateRole: (input: RoleInput) => void;
-  onUpdateRole: (roleId: string, input: RoleUpdateInput) => void;
+  onCreateRole: (input: RoleInput) => Promise<void> | void;
+  onUpdateRole: (roleId: string, input: RoleUpdateInput) => Promise<void> | void;
 }) {
   const [roleName, setRoleName] = useState("");
   const [roleDescription, setRoleDescription] = useState("");
@@ -68,7 +69,7 @@ export function ManageRolesTab({
     setRoleColor("#38bdf8");
     setRoleRules([]);
     setRoleManagers([]);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "The role could not be created."); } finally { setBusy(false); }
+    } catch (cause) { console.warn("Creating role failed:", cause); setError("The role couldn't be created. Try again."); } finally { setBusy(false); }
   }
 
   function openRoleEditor(role: RoleDefinition) {
@@ -89,7 +90,7 @@ export function ManageRolesTab({
     try {
     await onUpdateRole(editingRoleId, { name: editRoleName.trim(), description: editRoleDescription.trim(), color: editRoleColor.trim(), position: editRolePosition, assignmentManagerRoleIds: editRoleManagers, rules: cloneRoleRules(editRoleRules) });
     setEditingRoleId(undefined);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "The role could not be saved."); } finally { setBusy(false); }
+    } catch (cause) { console.warn("Saving role failed:", cause); setError("The role couldn't be saved. Try again."); } finally { setBusy(false); }
   }
 
   function orderingFields(position: number, changePosition: (value: number) => void, managers: string[], changeManagers: (value: string[]) => void, roleId?: string) {
@@ -99,7 +100,9 @@ export function ManageRolesTab({
       <p {...stylex.props(misc.hint)}>Only members with a selected higher role can assign this role to lower members. Delegates cannot edit permissions, assign manager roles, or change room roles. Clear the selection to revoke delegation.</p></>;
   }
 
+  const [confirmDialog, confirm] = useConfirm();
   return (
+    <>{confirmDialog}
     <div {...stylex.props(layout.section)}>
       {error ? <p role="alert" {...stylex.props(misc.hint)}>{error}</p> : null}
       {canManageRoles ? (
@@ -199,7 +202,7 @@ export function ManageRolesTab({
             {!editingRole.systemRole ? (
               <button
                 type="button"
-                onClick={() => { onArchiveRole(editingRole.id); setEditingRoleId(undefined); }}
+                onClick={() => { const role = editingRole; void confirm({ title: `Archive ${role.name}?`, description: "Members lose the permissions this role gives them.", confirmLabel: "Archive role" }).then((ok) => { if (!ok) return; onArchiveRole(role.id); setEditingRoleId(undefined); }); }}
                 {...stylex.props(button.btn, button.danger, button.sm, button.fullWidth)}
               >
                 Archive role
@@ -209,5 +212,6 @@ export function ManageRolesTab({
         </form>
       ) : null}
     </div>
+    </>
   );
 }

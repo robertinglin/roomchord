@@ -77,8 +77,7 @@ describe("MessageFeed scrolling", () => {
   it("keeps defensive history controls inert without a controller", () => {
     renderFeed([]);
     expect(screen.getByRole("group", { name: "Message history controls" })).not.toContainElement(screen.queryByRole("status"));
-    expect(screen.getByRole("button", { name: "Load older messages" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "History options" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Load older messages" })).not.toBeInTheDocument();
   });
 
   it("shows authoritative forwarding success and failure status", () => {
@@ -92,14 +91,13 @@ describe("MessageFeed scrolling", () => {
     expect(screen.getByText("Message forwarded with encrypted file provenance.")).toBeInTheDocument();
   });
 
-  it("renders encrypted history states and jumps to a supplied cursor", async () => {
+  it("renders encrypted history states and loads older messages", async () => {
     const user = userEvent.setup();
     const history = {
       loading: true,
       error: "History unavailable",
       records: [{ id: "archived-1", body: "archived", authorId: "alice", channelId: "general", createdAt: 1, reactions: {} }],
-      loadOlder: vi.fn(),
-      jumpToCursor: vi.fn()
+      loadOlder: vi.fn()
     } as any;
     const { rerender } = render(
       <ChatUiStoreProvider storageKeys={storageKeys()}>
@@ -107,7 +105,7 @@ describe("MessageFeed scrolling", () => {
       </ChatUiStoreProvider>
     );
     expect(screen.getByRole("alert")).toHaveTextContent("History unavailable");
-    expect(screen.getByText("Loading encrypted history…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load older messages" })).toHaveTextContent("Loading…");
     expect(screen.getByText("archived")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load older messages" }));
     expect(history.loadOlder).not.toHaveBeenCalled();
@@ -120,12 +118,6 @@ describe("MessageFeed scrolling", () => {
     );
     await user.click(screen.getByRole("button", { name: "Load older messages" }));
     expect(history.loadOlder).toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "History options" }));
-    await user.click(screen.getByRole("button", { name: "Open position" }));
-    expect(history.jumpToCursor).toHaveBeenCalledTimes(0);
-    await user.type(screen.getByRole("textbox", { name: "History cursor" }), "cursor-1");
-    await user.click(screen.getByRole("button", { name: "Open position" }));
-    expect(history.jumpToCursor).toHaveBeenCalledWith("cursor-1");
   });
 
   beforeEach(() => {
@@ -460,14 +452,14 @@ describe("MessageFeed scrolling", () => {
       source.scrollIntoView = scrollToSource;
 
       await user.click(screen.getByRole("button", { name: "Open thread Follow-up" }));
-      await user.click(screen.getByRole("button", { name: "Open source message" }));
+      await user.click(screen.getByRole("button", { name: "Go to original message" }));
       expect(scrollToSource).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
       expect(source).toHaveFocus();
       act(() => onResize?.([], {} as ResizeObserver));
       expect(list.scrollTop).toBe(300);
 
       await user.click(screen.getByRole("button", { name: "Open thread Unavailable source" }));
-      await user.click(screen.getByRole("button", { name: "Open source message" }));
+      await user.click(screen.getByRole("button", { name: "Go to original message" }));
       expect(screen.getByRole("complementary", { name: "Unavailable source discussion" })).toBeInTheDocument();
       expect(scrollToSource).toHaveBeenCalledTimes(1);
     } finally {

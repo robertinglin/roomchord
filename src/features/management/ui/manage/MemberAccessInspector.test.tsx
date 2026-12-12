@@ -22,7 +22,7 @@ describe("MemberAccessInspector", () => {
 
     expect(screen.getByRole("region", { name: "Effective access for Lee" })).toBeInTheDocument();
     expect(screen.getByText("Reviewer · message.send")).toBeInTheDocument();
-    expect(screen.getByText("No configured role grant")).toBeInTheDocument();
-    expect(screen.getByText(/Matterhorn remains the source of truth/)).toBeInTheDocument();
+    expect(screen.getByText("No role")).toBeInTheDocument();
+    expect(screen.getByText(/Roles this member has in each place/)).toBeInTheDocument();
   });
 });

@@ -25,8 +25,10 @@ export function RolePermissionEditor({
     onChange(setPermissionDecision(value, scope, action.operationType, decision));
   }
 
+  const unusedScope = scopes.find((scope) => !value.some((rule) => rule.scopeType === scope.scopeType && rule.scopeId === scope.scopeId));
+
   if (!actions.length || !scopes.length) {
-    return <p {...stylex.props(misc.hint)}>Permission catalog unavailable. Reload the room before editing scoped access.</p>;
+    return <p {...stylex.props(misc.hint)}>Permissions couldn't be loaded. Reopen this dialog to try again.</p>;
   }
 
   return (
@@ -40,12 +42,12 @@ export function RolePermissionEditor({
         <div {...stylex.props(layout.rowStack)}>
           {value.map((rule, index) => {
             const scope = scopes.find((item) => item.scopeType === rule.scopeType && item.scopeId === rule.scopeId);
-            const resolvedScope = scope || { scopeType: rule.scopeType, scopeId: rule.scopeId, label: `${rule.scopeType}: ${rule.scopeId}` };
+            const resolvedScope = scope || { scopeType: rule.scopeType, scopeId: rule.scopeId, label: rule.scopeType === "room" ? "Whole room" : "Unknown channel" };
             return (
               <div {...stylex.props(panel.panel)} key={`${rule.scopeType}:${rule.scopeId}`}>
                 <div {...stylex.props(button.actions)}>
                   <label {...stylex.props(field.field)}>
-                    <span {...stylex.props(field.label)}>Scope {index + 1}</span>
+                    <span {...stylex.props(field.label)}>Applies to</span>
                     <select aria-label={`Scope ${index + 1}`} value={`${resolvedScope.scopeType}\u0000${resolvedScope.scopeId}`} onChange={(event) => {
                       const [scopeType, scopeId] = event.target.value.split("\u0000");
                       const next = value.filter((_item, itemIndex) => itemIndex !== index);
@@ -76,7 +78,7 @@ export function RolePermissionEditor({
           })}
         </div>
         <div {...stylex.props(button.actions, button.actionsEnd)}>
-          <button type="button" onClick={() => onChange([...value, { scopeType: scopes[0].scopeType, scopeId: scopes[0].scopeId, allowOperations: [], denyOperations: [] }])} {...stylex.props(button.btn, button.ghost, button.sm)}>Add scope</button>
+          <button type="button" disabled={!unusedScope} onClick={() => { if (unusedScope) onChange([...value, { scopeType: unusedScope.scopeType, scopeId: unusedScope.scopeId, allowOperations: [], denyOperations: [] }]); }} {...stylex.props(button.btn, button.ghost, button.sm)}>Add scope</button>
         </div>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FilesPublicRecord } from "@mtngg/sdk/browser";
+import { friendlyError } from "@shared/lib/friendlyError";
 import { DriveRoomUploadPartialError } from "@mtngg/sdk/file-picker";
 import type { Room } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
@@ -43,7 +44,7 @@ function restoredDraft(draft: StoredAttachmentDraft): PendingAttachmentDraft {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+  return friendlyError(error, "The file couldn't be sent. Try again.");
 }
 
 const UPLOAD_INACTIVITY_TIMEOUT_MS = 20_000;

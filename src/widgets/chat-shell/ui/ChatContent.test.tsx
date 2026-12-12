@@ -15,7 +15,7 @@ const actions: any = {
 const directCalls: any = { clientId: "client-1", endCall: vi.fn(), error: undefined, memberIds: ["alice", "bob"], state: { directRoomId: undefined, remoteName: "Bob", status: "idle", room: undefined }, stopWatchingScreenShare: vi.fn(), updateMedia: vi.fn(), watchScreenShare: vi.fn() };
 const media: any = { canSwapCamera: true, error: undefined, sfu: { mediaRoomId: undefined, status: "idle", media: { audio: true, video: false, screen: false } }, stopWatchingScreenShare: vi.fn(), toggleCameraFacing: vi.fn(), updateRoomMedia: vi.fn(), voiceTokens: [] };
 const live: any = { dispatch: vi.fn(async () => ({})), actor: { memberId: "alice", role: "member" }, can: vi.fn(() => true), driveManagement: {}, state: { members: {}, comments: {}, directThreads: {}, files: {}, rooms: [], roleDefinitions: {} } };
-const history = { loading: false, error: undefined, records: [], loadOlder: vi.fn(), jumpToCursor: vi.fn() };
+const history = { loading: false, error: undefined, records: [], loadOlder: vi.fn() };
 const personalUnread = { marker: undefined as any, clear: vi.fn(), mark: vi.fn() };
 const productivity = { bookmarks: [], reminders: [], addBookmark: vi.fn(), removeBookmark: vi.fn(), scheduleReminder: vi.fn(), removeReminder: vi.fn() };
 const attachments: any = { advancedPicker: undefined, attachments: [], clearPendingAttachments: vi.fn(), consumePendingAttachmentIds: vi.fn(() => ["file-1"]), downloadFile: vi.fn(), drivePickerAdapter: undefined, files: [], openAttachment: vi.fn(), pendingAttachmentCount: 0, pendingAttachments: [], publishPendingAttachments: vi.fn(async () => attachments.pendingAttachmentCount ? ["file-1"] : []), removePendingAttachment: vi.fn(), scope: { scopeType: "channel", scopeId: "general" }, shareToGoogleDrive: vi.fn(), transfer: { phase: "idle" }, uploadFile: vi.fn() };
@@ -54,7 +54,7 @@ vi.mock("@features/messages/ui/MessageFeed", () => ({
     <button onClick={() => props.onAddThreadComment?.("thread-1", "comment")}>add comment</button><button onClick={() => props.onResolveThread?.("thread-1", true)}>resolve thread</button>
     <button onClick={() => props.onDownloadFile?.("file-1")}>download</button><button onClick={() => props.onOpenAttachment?.("file-1")}>open attachment</button>
     <button onClick={() => props.onUploadFile?.(new File(["file"], "notes.txt", { type: "text/plain" }))}>upload attachment</button>
-    <button onClick={() => props.history?.loadOlder?.()}>load older</button><button onClick={() => props.history?.jumpToCursor?.("cursor-1")}>jump history</button>
+    <button onClick={() => props.history?.loadOlder?.()}>load older</button>
     <span data-can-delete={String(props.canDeleteMessage?.(props.messages[0]))} data-can-edit={String(props.canEditMessage?.(props.messages[0]))} />
     <span role={props.forwardStatus?.kind === "error" ? "alert" : "status"}>{props.forwardStatus?.message || ""}</span>
     {props.forwardStatus?.actionLabel ? <button onClick={props.forwardStatus.onAction}>{props.forwardStatus.actionLabel}</button> : null}
@@ -82,7 +82,7 @@ function reset() {
   live.actor.role = "member";
   live.can.mockImplementation(() => true);
   Object.values(actions).forEach((value) => { if (typeof value?.mockClear === "function") value.mockClear(); });
-  ui.toggleVoiceParticipantMute.mockClear(); ui.clearDirectCallHold.mockClear(); ui.clearMediaRoomHold.mockClear(); history.loadOlder.mockClear(); history.jumpToCursor.mockClear(); personalUnread.clear.mockClear(); personalUnread.mark.mockClear();
+  ui.toggleVoiceParticipantMute.mockClear(); ui.clearDirectCallHold.mockClear(); ui.clearMediaRoomHold.mockClear(); history.loadOlder.mockClear(); personalUnread.clear.mockClear(); personalUnread.mark.mockClear();
   Object.values(productivity).forEach((value) => { if (typeof value?.mockClear === "function") value.mockClear(); });
   Object.values(attachments).forEach((value) => { if (typeof value?.mockClear === "function") value.mockClear(); });
   directCalls.endCall.mockClear(); directCalls.updateMedia.mockClear(); media.updateRoomMedia.mockClear(); media.stopWatchingScreenShare.mockClear();
@@ -107,7 +107,6 @@ describe("ChatContent composition", () => {
     fireEvent.click(screen.getByRole("button", { name: "download" }));
     fireEvent.click(screen.getByRole("button", { name: "open attachment" }));
     fireEvent.click(screen.getByRole("button", { name: "load older" }));
-    fireEvent.click(screen.getByRole("button", { name: "jump history" }));
     await waitFor(() => expect(actions.sendChannelMessage).toHaveBeenCalledWith("body", [], [], undefined));
     await waitFor(() => expect(actions.replyToMessage).toHaveBeenCalledWith("message-1", "reply", [], [], undefined));
     expect(personalUnread.mark).toHaveBeenCalled();
@@ -119,7 +118,6 @@ describe("ChatContent composition", () => {
     expect(attachments.downloadFile).toHaveBeenCalledWith("file-1");
     expect(attachments.openAttachment).toHaveBeenCalledWith("file-1");
     expect(history.loadOlder).toHaveBeenCalled();
-    expect(history.jumpToCursor).toHaveBeenCalledWith("cursor-1");
   });
 
   it("queues an upload without sending until the composer is submitted", async () => {
@@ -161,7 +159,7 @@ describe("ChatContent composition", () => {
     });
     render(<ChatContent />);
     fireEvent.click(screen.getByRole("button", { name: "forward" }));
-    await waitFor(() => expect(screen.getByText("Message forwarded with encrypted file provenance.", { exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Message forwarded.", { exact: true })).toBeInTheDocument());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -169,8 +167,8 @@ describe("ChatContent composition", () => {
     actions.forwardMessage.mockResolvedValueOnce({ replacements: [], forward: { ok: false, reason: "denied" } });
     render(<ChatContent />);
     fireEvent.click(screen.getByRole("button", { name: "forward" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Message forwarding was rejected by the authorized host"));
-    expect(screen.queryByText("Message forwarded with encrypted file provenance.", { exact: true })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't forward the message."));
+    expect(screen.queryByText("Message forwarded.", { exact: true })).not.toBeInTheDocument();
   });
 
   it("uses the DM scope and direct-call controls", async () => {
@@ -266,11 +264,11 @@ describe("ChatContent composition", () => {
     expect(actions.reactToMessage).toHaveBeenCalledWith("message-1", "👍");
     expect(actions.openDirectThreadForMember).toHaveBeenCalledWith("bob");
     expect(screen.getByRole("dialog", { name: "Create thread" })).toBeInTheDocument();
-    fireEvent.submit(screen.getByRole("dialog", { name: "Create thread" }));
+    fireEvent.submit(screen.getByRole("form", { name: "Create thread" }));
     await waitFor(() => expect(actions.createCommentThread).toHaveBeenCalledWith("channel", "general", "hello", expect.objectContaining({ source: { kind: "channel", scopeId: "general", messageId: "message-1" } })));
     expect(actions.addThreadComment).toHaveBeenCalledWith("thread-1", "comment");
     expect(actions.resolveCommentThread).toHaveBeenCalledWith("thread-1", true);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Rejected by policy"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't forward the message."));
   });
 
   it("explains unconfirmed deletion and offers an explicit retry", async () => {

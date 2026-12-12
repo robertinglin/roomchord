@@ -8,7 +8,7 @@ export function ChatPresenceRail({ compact = false }: { compact?: boolean }) {
   const ui = useChatUiActions();
   const localPreferences = useChatUiStore((value) => value.memberPreferences);
   const memberPreferences = { ...localPreferences, ...social.memberPreferences };
-  const act = (work: Promise<unknown>) => { void work.catch(() => undefined); };
+  const act = (work: Promise<unknown>) => { void work.catch((cause: unknown) => console.warn("Member action failed:", cause)); };
   return (
     <>
     {social.error ? <p role="alert">{social.error}</p> : null}
@@ -28,7 +28,7 @@ export function ChatPresenceRail({ compact = false }: { compact?: boolean }) {
       canManageRoles={view.actorCanManageRoles}
       canStartCall={directCalls.canCallMember}
       onDirectMessage={view.actorCanDirectMessage ? (memberId) => {
-        actions.openDirectThreadForMember(memberId);
+        act(Promise.resolve(actions.openDirectThreadForMember(memberId)));
         if (compact) ui.closeSidebar();
       } : undefined}
       onMention={(text) => {
@@ -47,7 +47,7 @@ export function ChatPresenceRail({ compact = false }: { compact?: boolean }) {
         if (compact) ui.closeSidebar();
       }}
       onStartCall={view.actorCanDirectMessage ? (memberId) => {
-        actions.startDirectCall(memberId);
+        act(Promise.resolve(actions.startDirectCall(memberId)));
         if (compact) ui.closeSidebar();
       } : undefined}
     />

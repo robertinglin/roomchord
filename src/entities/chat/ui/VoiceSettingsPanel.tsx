@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { MediaDeviceController, MediaDeviceState } from "@mtngg/sdk/browser/mediaDevices";
+import { friendlyError } from "@shared/lib/friendlyError";
 import * as stylex from "@stylexjs/stylex";
 import { runVoiceProcessingPipelineDiagnostic, type VoicePipelineDiagnosticResult } from "@mtngg/sdk/browser/voicePipelineDiagnostics";
 import {
@@ -14,6 +15,7 @@ import { Switch } from "@shared/ui/SettingsControls";
 import { range, button, misc } from "@shared/ui/manage.styles";
 import { voiceSettingsStyles as vs } from "@entities/chat/ui/voiceSettings.styles";
 import { CameraDeviceControls } from "./CameraDeviceControls";
+import { SoundSettings } from "./SoundSettings";
 
 const MIN_POSITIVE_INPUT_GAIN = 0.01;
 const MAX_INPUT_GAIN = 3;
@@ -210,7 +212,7 @@ export function VoiceSettingsPanel({
     try {
       await mediaDeviceController.setInputDevice(deviceId || undefined);
     } catch (error) {
-      setMediaDeviceError(error instanceof Error ? error.message : "Could not select microphone.");
+      setMediaDeviceError(friendlyError(error, "Could not select microphone."));
     }
   }
 
@@ -220,7 +222,7 @@ export function VoiceSettingsPanel({
     try {
       await mediaDeviceController.setOutputDevice(deviceId || undefined);
     } catch (error) {
-      setMediaDeviceError(error instanceof Error ? error.message : "Could not select speakers.");
+      setMediaDeviceError(friendlyError(error, "Could not select speakers."));
     }
   }
 
@@ -237,6 +239,8 @@ export function VoiceSettingsPanel({
           <p {...stylex.props(vs.notice)}>{mediaDeviceState.outputSelectionSupported ? "Device choices are saved locally for this browser." : "Speaker selection depends on browser output-routing support."}</p>
           {mediaDeviceError ? <p {...stylex.props(vs.error)}>{mediaDeviceError}</p> : null}
         </section>
+
+        <SoundSettings />
 
         <section {...stylex.props(vs.section)} aria-labelledby="voice-output-volume-heading">
           <header {...stylex.props(vs.sectionHead)}><strong id="voice-output-volume-heading" {...stylex.props(vs.eyebrow)}>Output volume</strong><span {...stylex.props(vs.sectionDesc)}>Adjust how loud voice audio is for you.</span></header>

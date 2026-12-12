@@ -11,15 +11,21 @@ export function Modal({
   title,
   description,
   children,
-  footer
+  footer,
+  wide,
+  closeLabel = "Close dialog"
 }: {
   open: boolean;
   onClose: () => void;
   icon: React.ReactNode;
   title: string;
-  description: string;
+  description?: string;
   children: React.ReactNode;
-  footer: React.ReactNode;
+  footer?: React.ReactNode;
+  /** Wider dialog for list-heavy tools such as the inbox. */
+  wide?: boolean;
+  /** Accessible name for the close button, e.g. "Close group DM dialog". */
+  closeLabel?: string;
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -47,9 +53,14 @@ export function Modal({
       return;
     }
     if (event.key !== "Tab") return;
+    // Skip controls that aren't rendered (collapsed <details>, display:none);
+    // environments without layout report no boxes for anything.
+    const hasLayout = event.currentTarget.getClientRects().length > 0;
     const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
-    )).filter((element) => element.getClientRects().length > 0);
+    )).filter((element) => !hasLayout || element.getClientRects().length > 0)
+      // Some selector engines return grouped-selector matches out of DOM order.
+      .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
     const first = controls[0];
     const last = controls[controls.length - 1];
     if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
@@ -71,7 +82,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        {...stylex.props(modal.dialog)}
+        {...stylex.props(modal.dialog, wide && modal.wide)}
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -79,14 +90,14 @@ export function Modal({
           <div {...stylex.props(modal.mhIc)}>{icon}</div>
           <div {...stylex.props(modal.titleWrap)}>
             <h3 id={titleId} {...stylex.props(modal.title)}>{title}</h3>
-            <p {...stylex.props(modal.description)}>{description}</p>
+            {description ? <p {...stylex.props(modal.description)}>{description}</p> : null}
           </div>
-          <button type="button" aria-label="Close dialog" title="Close" onClick={onClose} {...stylex.props(button.btn, button.ghost, button.sm)}>
+          <button type="button" aria-label={closeLabel} title="Close" onClick={onClose} {...stylex.props(button.btn, button.ghost, button.sm)}>
             <Glyph size={16}><><path d="M6 6l12 12M18 6 6 18" /></></Glyph>
           </button>
         </header>
         <div {...stylex.props(modal.body)}>{children}</div>
-        <footer {...stylex.props(modal.foot)}>{footer}</footer>
+        {footer ? <footer {...stylex.props(modal.foot)}>{footer}</footer> : null}
       </div>
     </div>,
     document.body

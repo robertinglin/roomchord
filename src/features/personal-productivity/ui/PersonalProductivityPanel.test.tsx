@@ -30,7 +30,7 @@ describe("PersonalProductivityPanel", () => {
     const { live, personal } = fixture();
     render(<TestPanel live={live} />);
 
-    await user.click(screen.getByText("Bookmarks & reminders"));
+    await user.click(screen.getByRole("button", { name: /^Saved/ }));
     await waitFor(() => expect(screen.getByText("Saved message")).toBeInTheDocument());
     await waitFor(() => expect(personal.bookmarks.mock.calls.length).toBeGreaterThan(1));
     await user.click(screen.getByRole("button", { name: "Remove bookmark" }));
@@ -52,7 +52,7 @@ describe("PersonalProductivityPanel", () => {
     personal.bookmarks.mockRejectedValue(new Error("personal data unavailable"));
     render(<TestPanel live={live} />);
 
-    await user.click(screen.getByText("Bookmarks & reminders"));
+    await user.click(screen.getByRole("button", { name: /^Saved/ }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("personal data unavailable"));
     expect(screen.getByText("No bookmarks yet.")).toBeInTheDocument();
   });
@@ -61,8 +61,9 @@ describe("PersonalProductivityPanel", () => {
     const bookmark = { id: "b", roomId: "private-room", scopeType: "direct.thread", scopeId: "group-2", messageId: "old" };
     const reminder = { ...bookmark, id: "r", scopeType: "thread", scopeId: "discussion" };
     render(<PersonalProductivityPanel productivity={{ bookmarks: [bookmark], reminders: [reminder], refresh: vi.fn() } as any} onOpen={onOpen} />);
-    await user.click(screen.getByText("Bookmarks & reminders"));
+    await user.click(screen.getByRole("button", { name: /^Saved/ }));
     await user.click(screen.getByRole("button", { name: "Open saved message" }));
+    await user.click(screen.getByRole("button", { name: /^Saved/ }));
     await user.click(screen.getByRole("button", { name: "Open reminder message" }));
     expect(onOpen).toHaveBeenNthCalledWith(1, bookmark); expect(onOpen).toHaveBeenNthCalledWith(2, reminder);
   });

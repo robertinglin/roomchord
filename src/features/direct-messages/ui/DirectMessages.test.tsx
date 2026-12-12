@@ -41,7 +41,7 @@ describe("DirectMessages direct-thread controls", () => {
     expect(onCreateGroup).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox", { name: "Bob" }));
     await user.click(screen.getByRole("button", { name: "Create group DM" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("creation denied");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The group couldn't be created. Try again.");
   });
 
   it("keeps keyboard focus in the group dialog and returns it to its trigger", async () => {

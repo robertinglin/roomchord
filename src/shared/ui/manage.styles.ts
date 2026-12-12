@@ -334,6 +334,7 @@ export const modal = stylex.create({
     overflowWrap: "anywhere",
     "@media (prefers-reduced-motion: reduce)": { animationName: "none" },
   },
+  wide: { width: "min(680px, 100%)" },
   head: {
     minWidth: 0,
     flex: "0 0 auto",

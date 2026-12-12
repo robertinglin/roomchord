@@ -12,8 +12,10 @@ it("opens the recorded conversation and returns a call with its participant and 
   expect(screen.getByText(/12 seconds/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Open conversation" }));
   expect(open).toHaveBeenCalledWith(record);
+  fireEvent.click(screen.getByRole("button", { name: "Call history" }));
   fireEvent.click(screen.getByRole("button", { name: "Call again bob, carol" }));
   expect(redial).toHaveBeenCalledWith(record);
+  fireEvent.click(screen.getByRole("button", { name: "Call history" }));
   fireEvent.click(screen.getByRole("button", { name: "Remove call record" }));
   expect(remove).toHaveBeenCalledWith("session");
 });

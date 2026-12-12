@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { EncryptedSearchResult, Room } from "@mtngg/sdk/client";
+import { friendlyError } from "@shared/lib/friendlyError";
 import type { Mosh } from "../../../../types";
 import { matterhornSearchInput, type SearchFilters } from "./search";
 
@@ -26,7 +27,7 @@ export function useRoomSearch(live: Room<Mosh>, filters: SearchFilters, scopeId?
         if (!controller.signal.aborted) setState({ loading: false, result });
       }).catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        setState({ loading: false, error: error instanceof Error ? error.message : "Encrypted room search failed." });
+        setState({ loading: false, error: friendlyError(error, "Encrypted room search failed.") });
       });
     }, 220);
     return () => {

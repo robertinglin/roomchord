@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { ManagementSnapshot, RoomAdmissionPolicy } from "@mtngg/sdk/browser/management";
+import { friendlyError } from "@shared/lib/friendlyError";
 import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, ManagementRole, MemberModerationStatus, ModerationAuditEntry, ModerationReport } from "@mtngg/sdk/browser";
 import { joinRequestsForState, memberModerationFor, publicInvitesForState } from "@entities/chat/model/state";
 import { memberOptions } from "@entities/chat/model/roles";
@@ -24,6 +25,7 @@ type AdminMember = {
 const USED_INVITE_STATUSES = new Set(["consumed", "expired", "exhausted"]);
 
 type Props = {
+  roleOptions?: { id: string; name: string }[];
   actor: Actor;
   canManageMembers: boolean;
   managementSnapshot?: ManagementSnapshot;
@@ -87,6 +89,7 @@ function statusLabel(member: AdminMember) {
 }
 
 export function ManageAdminTab({
+  roleOptions = [],
   actor,
   canManageMembers,
   managementSnapshot,
@@ -129,7 +132,7 @@ export function ManageAdminTab({
   const [moderatingId, setModeratingId] = useState<string>();
   async function memberAction(memberId: string, action: () => void | Promise<void>) {
     setModeratingId(memberId); setModerationError("");
-    try { await action(); } catch (error) { setModerationError(error instanceof Error ? error.message : "The action did not complete."); }
+    try { await action(); setModerationReason(""); } catch (error) { console.warn("Member moderation failed:", error); setModerationError("That didn't work. Try again."); }
     finally { setModeratingId(undefined); }
   }
   const [inviteRoleId, setInviteRoleId] = useState("member");
@@ -172,7 +175,7 @@ export function ManageAdminTab({
       setInviteMaxUses("");
       setInviteMessage("Invite created.");
     } catch (error) {
-      setInviteError(error instanceof Error ? error.message : "Unable to create invite.");
+      setInviteError(friendlyError(error, "Unable to create invite."));
     }
   }
 
@@ -187,6 +190,12 @@ export function ManageAdminTab({
           <h3 {...stylex.props(panel.h3)}>Members</h3>
           <span {...stylex.props(panel.meta)}>{members.length} visible</span>
         </header>
+        {members.length ? (
+          <div {...stylex.props(panel.body)}>
+            <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Reason for kick or ban (optional)</span><textarea {...stylex.props(field.input)} rows={2} value={moderationReason} onChange={(event) => setModerationReason(event.target.value)} /></label>
+            {moderationError ? <p role="alert" {...stylex.props(notice.warning)}>{moderationError}</p> : null}
+          </div>
+        ) : null}
         {members.length ? (
           <div {...stylex.props(panel.bodyFlush)}>
             <div {...stylex.props(layout.rowStack)}>
@@ -231,6 +240,7 @@ export function ManageAdminTab({
         <p {...stylex.props(notice.warning)}>These actions affect member access and room visibility. Add a clear reason before acting so the audit trail is useful.</p>
       </div>
       <SafetyControls
+        currentMemberId={actor.memberId}
         members={members.map((member) => ({ id: member.id, name: member.name, roleIds: member.role ? [member.role] : [], status: "online" }))}
         channels={(state.channels || []).filter((channel) => !channel.archivedAt).map((channel) => ({ id: channel.id, name: channel.name }))}
         canModerate={canModerateSafety}
@@ -251,8 +261,9 @@ export function ManageAdminTab({
         onAuditQuery={onAuditQuery}
       />
 
-      <AdmissionControls policy={managementSnapshot?.admissionPolicy} onUpdate={onUpdateAdmissionPolicy} />
+      <AdmissionControls policy={managementSnapshot?.admissionPolicy} onUpdate={onUpdateAdmissionPolicy} roleOptions={roleOptions} />
       <AutoModControls
+        roleOptions={roleOptions}
         heldMessages={Object.entries((state as any).moderation?.automod?.quarantinedMessages || {}).filter(([, value]: [string, any]) => !value.reviewed).map(([id, value]: [string, any]) => ({ id,
           memberId: value.operation?.actor?.memberId || value.record?.value?.createdBy || value.record?.value?.authorId || "Unknown member",
           scopeId: value.operation?.payload?.channelId || value.operation?.payload?.scopeId || value.record?.value?.channelId || value.record?.value?.scopeId,

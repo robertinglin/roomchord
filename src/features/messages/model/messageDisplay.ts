@@ -2,7 +2,7 @@ import { messageAnchorId, requestMessageNavigation } from "@entities/chat/model/
 import type { Message } from "@entities/chat/model/types";
 
 export function authorName(message: Message, memberNamesById: Record<string, string>) {
-  return (message.authorId ? memberNamesById[message.authorId] : undefined) || message.authorName || message.authorId || "Member";
+  return (message.authorId ? memberNamesById[message.authorId] : undefined) || message.authorName || "Former member";
 }
 
 export function messageAvatar(message: Message, memberAvatarsById: Record<string, string>) {
@@ -16,7 +16,7 @@ export function formatMessageTime(value?: number) {
 
 export function previewText(body: string) {
   const normalized = body.replace(/\s+/g, " ").trim();
-  if (!normalized) return "Message has no text";
+  if (!normalized) return "";
   return normalized.length > 160 ? `${normalized.slice(0, 157)}...` : normalized;
 }
 

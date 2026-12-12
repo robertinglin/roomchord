@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useConfirm } from "@shared/ui/ConfirmDialog";
 import type { ManagementAction, ManagementScope, RoleRule } from "@mtngg/sdk/browser";
 import { scopedRoomAccessSummary } from "@entities/chat/model/roles";
 import type { ChannelCategory, MediaRoom, RoleDefinition, RoomRoleAccess, VoiceRoomPlacement } from "@entities/chat/model/types";
@@ -6,7 +7,7 @@ import { RoleAccessEditor } from "@features/management/ui/manage/RoleFields";
 import type { RoomSettings } from "@entities/chat/model/managementTypes";
 import { Glyph } from "@shared/ui/design";
 import { Switch } from "@shared/ui/SettingsControls";
-import { Modal } from "@features/management/ui/Modal";
+import { Modal } from "@shared/ui/Modal";
 import { panel, field, button, row, option, layout, misc, section as sectionStyle } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
 
@@ -93,7 +94,7 @@ export function ManageVoiceTab({
     if (!initialRoomId) return;
     const room = rooms.find((candidate) => candidate.id === initialRoomId);
     if (room) openRoomEditor(room);
-  }, [initialRoomId]);
+  }, [initialRoomId, rooms.length > 0]);
 
   function closeRoomModal() {
     setModalMode(undefined);
@@ -104,6 +105,10 @@ export function ManageVoiceTab({
     event.preventDefault();
     if (!editingRoomId || !editRoomName.trim()) return;
     onUpdateRoom(editingRoomId, { name: editRoomName.trim(), allowsVideo: editRoomAllowsVideo, locked: editRoomLocked, roleAccess: editRoomRoleAccess });
+    const savedRules = scopedRulesByRoom[editingRoomId] || {};
+    for (const [roleId, rules] of Object.entries(editScopedRulesByRole)) {
+      if (JSON.stringify(savedRules[roleId] || []) !== JSON.stringify(rules)) onScopedRulesChange?.(editingRoomId, roleId, rules);
+    }
     const currentCategoryId = placements.find((placement) => placement.roomId === editingRoomId)?.categoryId;
     if (editRoomCategoryId && editRoomCategoryId !== currentCategoryId) {
       const position = placements.filter((placement) => placement.categoryId === editRoomCategoryId).length;
@@ -112,7 +117,9 @@ export function ManageVoiceTab({
     closeRoomModal();
   }
 
+  const [confirmDialog, confirm] = useConfirm();
   return (
+    <>{confirmDialog}
     <div {...stylex.props(layout.section)}>
       <section {...stylex.props(panel.panel)}>
         <header {...stylex.props(panel.head)}>
@@ -200,7 +207,7 @@ export function ManageVoiceTab({
           <>
             <button
               type="button"
-              onClick={() => { onArchiveRoom(editingRoom.id); closeRoomModal(); }}
+              onClick={() => { const room = editingRoom; void confirm({ title: `Archive ${room.name}?`, description: "People can no longer join this voice channel.", confirmLabel: "Archive" }).then((ok) => { if (!ok) return; onArchiveRoom(room.id); closeRoomModal(); }); }}
               {...stylex.props(button.btn, button.danger, button.pushLeft)}
             >
               Archive voice channel
@@ -250,11 +257,11 @@ export function ManageVoiceTab({
             scopedPermissionScope={editingRoom ? { scopeType: editingRoom.scopeType || "media-room", scopeId: editingRoom.scopeId || editingRoom.id, label: editingRoom.name } : undefined}
             onScopedRulesChange={(roleId, rules) => {
               setEditScopedRulesByRole((current) => ({ ...current, [roleId]: rules }));
-              if (editingRoomId) onScopedRulesChange?.(editingRoomId, roleId, rules);
             }}
           />
         </form>
       </Modal>
     </div>
+    </>
   );
 }

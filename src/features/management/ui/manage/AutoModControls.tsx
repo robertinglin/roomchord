@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ChipPicker, type ChipOption } from "@shared/ui/ChipPicker";
 import type {
   AutoModDecision,
   AutoModOverrideInput,
@@ -10,6 +11,7 @@ import * as stylex from "@stylexjs/stylex";
 
 type Props = {
   canModerate: boolean;
+  roleOptions?: ChipOption[];
   heldMessages?: Array<{ id: string; memberId: string; scopeId?: string; body: string; createdAt: number; revision: number }>;
   onActive?: () => Promise<AutoModPolicy | undefined>;
   onPublish?: (input: AutoModPolicy & { reason?: string }) => Promise<void>;
@@ -27,7 +29,7 @@ function policyRuleFromForm(id: string, action: AutoModRule["action"], match: No
   return rule;
 }
 
-export function AutoModControls({ canModerate, heldMessages = [], onActive, onPublish, onOverride, onRedact, onQuarantine, onEvaluate }: Props) {
+export function AutoModControls({ canModerate, heldMessages = [], roleOptions = [], onActive, onPublish, onOverride, onRedact, onQuarantine, onEvaluate }: Props) {
   const [policy, setPolicy] = useState<AutoModPolicy>();
   const [ruleId, setRuleId] = useState("mosh-rule");
   const [ruleAction, setRuleAction] = useState<AutoModRule["action"]>("block");
@@ -121,27 +123,24 @@ export function AutoModControls({ canModerate, heldMessages = [], onActive, onPu
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Match</span><select {...stylex.props(field.input)} value={ruleMatch} onChange={(event) => setRuleMatch(event.target.value as NonNullable<AutoModRule["match"]>)}><option value="contains">Contains</option><option value="exact">Exactly matches</option><option value="mention-count">Mention count</option><option value="links">Links or blocked domains</option><option value="message-rate">Message rate</option><option value="duplicate">Repeated messages</option></select></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Terms (one per line)</span><textarea {...stylex.props(field.input)} rows={3} value={ruleTerms} onChange={(event) => setRuleTerms(event.target.value)} /></label>
           {["mention-count", "message-rate", "duplicate"].includes(ruleMatch) ? <><label>Trigger count <input type="number" min={1} max={1000} value={threshold} onChange={event => setThreshold(event.target.value)} /></label><label>Window (seconds) <input type="number" min={1} max={3600} value={windowSeconds} onChange={event => setWindowSeconds(event.target.value)} /></label></> : null}
-          <label>Exempt role IDs (comma separated) <input value={exemptRoles} onChange={event => setExemptRoles(event.target.value)} /></label>
-          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Channel scope (optional)</span><input {...stylex.props(field.input)} value={ruleScope} onChange={(event) => setRuleScope(event.target.value)} /></label>
+          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Roles this rule ignores</span><ChipPicker label="Roles this rule ignores" options={roleOptions} value={exemptRoles.split(",").map(value => value.trim()).filter(Boolean)} onChange={ids => setExemptRoles(ids.join(", "))} placeholder="Add a role" emptyText="No more roles." /></label>
+          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Channel (optional)</span><input {...stylex.props(field.input)} value={ruleScope} onChange={(event) => setRuleScope(event.target.value)} /></label>
           <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Quarantine duration (seconds, optional)</span><input {...stylex.props(field.input)} inputMode="numeric" value={ruleDuration} onChange={(event) => setRuleDuration(event.target.value)} /></label>
           <button type="submit" {...stylex.props(button.btn, button.secondary)}>Publish AutoMod policy</button>
         </form> : null}
         {onEvaluate ? <form onSubmit={(event) => { event.preventDefault(); void run(async () => setDecision(await onEvaluate({ body: evaluationBody, ...(evaluationScope.trim() ? { scopeId: evaluationScope.trim() } : {}) })), "Message evaluated."); }}>
           <h4 {...stylex.props(section.heading)}>Check a message</h4>
           <textarea aria-label="Message to check" {...stylex.props(field.input)} rows={2} value={evaluationBody} onChange={(event) => setEvaluationBody(event.target.value)} placeholder="Paste a message to check" />
-          <input aria-label="Evaluation channel" {...stylex.props(field.input)} value={evaluationScope} onChange={(event) => setEvaluationScope(event.target.value)} placeholder="Channel scope (optional)" />
+          <input aria-label="Evaluation channel" {...stylex.props(field.input)} value={evaluationScope} onChange={(event) => setEvaluationScope(event.target.value)} placeholder="Channel (optional)" />
           <button type="submit" {...stylex.props(button.btn, button.secondary)}>Evaluate message</button>
           {decision ? <p role="status" {...stylex.props(misc.hint)}>Result: {decision.action}{decision.ruleId ? ` (${decision.ruleId})` : ""}.</p> : null}
         </form> : null}
-        {onOverride && onRedact && onQuarantine ? <form onSubmit={(event) => { event.preventDefault(); void run(() => onOverride({ ...overrideInput(), action: "allow" }), "AutoMod override applied."); }}>
+        {onOverride && onRedact && onQuarantine && messageId ? <form aria-label="Review a flagged message" onSubmit={(event) => { event.preventDefault(); void run(() => onOverride({ ...overrideInput(), action: "allow" }), "AutoMod override applied."); }}>
           <h4 {...stylex.props(section.heading)}>Review a flagged message</h4>
-          <p {...stylex.props(notice.warning)}>Redaction and quarantine are immediate actions. Verify the message reference and reason first.</p>
-          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Message reference</span><input {...stylex.props(field.input)} value={messageId} onChange={(event) => setMessageId(event.target.value)} /></label>
-          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Policy version</span><input {...stylex.props(field.input)} inputMode="numeric" value={overridePolicyVersion} onChange={(event) => setOverridePolicyVersion(event.target.value)} /></label>
-          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Revision</span><input {...stylex.props(field.input)} inputMode="numeric" value={overrideRevision} onChange={(event) => setOverrideRevision(event.target.value)} /></label>
-          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Channel scope (optional)</span><input {...stylex.props(field.input)} value={overrideScope} onChange={(event) => setOverrideScope(event.target.value)} /></label>
-          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Reason</span><textarea {...stylex.props(field.input)} rows={2} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} placeholder="Only authorized moderators can view this reason" /></label>
-          <div {...stylex.props(button.actions)}><button type="submit" {...stylex.props(button.btn, button.secondary)}>Allow message</button><button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onRedact(overrideInput()), "Message redacted.")}>Redact message</button><button type="button" {...stylex.props(button.btn, button.danger)} onClick={() => void run(() => onQuarantine(overrideInput()), "Message quarantined.")}>Quarantine message</button></div>
+          {(() => { const held = heldMessages.find((item) => item.id === messageId); return held ? <blockquote>{held.body || "Message content unavailable"}</blockquote> : null; })()}
+          <p {...stylex.props(notice.warning)}>Redaction and quarantine take effect immediately.</p>
+          <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Reason</span><textarea {...stylex.props(field.input)} rows={2} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} placeholder="Only moderators can see this reason" /></label>
+          <div {...stylex.props(button.actions)}><button type="submit" {...stylex.props(button.btn, button.secondary)}>Allow message</button><button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onRedact(overrideInput()), "Message redacted.")}>Redact message</button><button type="button" {...stylex.props(button.btn, button.danger)} onClick={() => void run(() => onQuarantine(overrideInput()), "Message quarantined.")}>Quarantine message</button><button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => setMessageId("")}>Cancel</button></div>
         </form> : null}
         {message ? <p role="status" {...stylex.props(misc.hint)}>{message}</p> : null}
         {error ? <p role="alert" {...stylex.props(misc.hint)}>{error}</p> : null}

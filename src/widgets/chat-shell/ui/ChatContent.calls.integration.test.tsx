@@ -17,10 +17,11 @@ vi.mock("@features/messages/model/useRoomHistory", () => ({ useRoomHistory: () =
 vi.mock("@entities/chat/model/usePersonalUnread", () => ({ usePersonalUnread: () => ({}) }));
 vi.mock("@entities/chat/model/useTyping", () => ({ useTyping: () => ({ names: [], setTyping: vi.fn() }) }));
 vi.mock("@features/community/ui/RoomRulesGate", () => ({ RoomRulesGate: () => null }));
+vi.mock("@features/community/ui/CommunityParticipation", () => ({ CommunityParticipation: () => null }));
 vi.mock("@features/management/ui/ReportMessageDialog", () => ({ ReportMessageDialog: () => null }));
 vi.mock("@features/messages/ui/ThreadCreateDialog", () => ({ ThreadCreateDialog: () => null }));
 vi.mock("@widgets/chat-shell/ui/ChatThreadConversation", () => ({ ChatThreadConversation: () => null }));
-vi.mock("@features/messages/ui/MessageFeed", () => ({ MessageFeed: (props: any) => <section aria-label="Message feed"><h2>{props.title}</h2><textarea aria-label="Message" /><button onClick={() => { void props.onSend("hello during call"); }}>Send message</button></section> }));
+vi.mock("@features/messages/ui/MessageFeed", () => ({ MessageFeed: (props: any) => <section aria-label="Message feed"><h2>{props.title}</h2>{props.headerActions}<textarea aria-label="Message" /><button onClick={() => { void props.onSend("hello during call"); }}>Send message</button></section> }));
 class TestStream {
   constructor(readonly tracks: any[] = []) {}
   getTracks() { return this.tracks; }

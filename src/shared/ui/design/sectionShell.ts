@@ -50,6 +50,7 @@ export const sectionShell = stylex.create({
     },
   },
   chat: {
+    flex: "1 1 auto",
     minWidth: 0,
     minHeight: 0,
     display: "flex",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DirectCallOrchestrator } from "@mtngg/sdk/browser/directCalls";
+import { friendlyError } from "@shared/lib/friendlyError";
 import type { DirectCallDockOptions } from "@mtngg/sdk/browser/directCallDock";
 import { MeshRoomCallController } from "@mtngg/sdk/browser/meshRoomCalls";
 import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
@@ -137,6 +138,7 @@ export function useChatDirectCalls(input: Input) {
   const incomingActionsRef = useRef(input.incomingActions);
   const onBeforeAcceptRef = useRef(input.onBeforeAccept);
   const publishedKeyRef = useRef("");
+  const routeRetryRef = useRef({ delayMs: 0, notBefore: 0 });
   const getParticipantRef = useRef(participantResolverForState(input.state));
   const isConversationMember = useCallback((conversationId: string, participantId: string) => {
     const latest = currentInput.current;
@@ -258,7 +260,7 @@ export function useChatDirectCalls(input: Input) {
         direct.destroy();
       };
     }).catch((error: unknown) => {
-      if (!disposed) setError(error instanceof Error ? error.message : "Could not load the call identity.");
+      if (!disposed) setError(friendlyError(error, "Could not load the call identity."));
     });
     return () => {
       disposed = true;
@@ -291,6 +293,9 @@ export function useChatDirectCalls(input: Input) {
     if (publishedKeyRef.current === nextKey) {
       return;
     }
+    if (Date.now() < routeRetryRef.current.notBefore) {
+      return;
+    }
     publishedKeyRef.current = nextKey;
     // This route can be retried after recovery instead of holding an idle page open.
     void input.live.actions.updateMemberCall({
@@ -300,9 +305,14 @@ export function useChatDirectCalls(input: Input) {
       callPubkey,
       name: actorDisplayName,
       avatar: actorProfileAvatar
-    }, { requireCurrentAuthority: true }).catch((publishError: unknown) => {
+    }, { requireCurrentAuthority: true }).then(() => {
+      routeRetryRef.current = { delayMs: 0, notBefore: 0 };
+    }, (publishError: unknown) => {
       publishedKeyRef.current = "";
-      setError(publishError instanceof Error ? publishError.message : "Could not publish call route.");
+      const delayMs = Math.min(60_000, routeRetryRef.current.delayMs ? routeRetryRef.current.delayMs * 2 : 5_000);
+      routeRetryRef.current = { delayMs, notBefore: Date.now() + delayMs };
+      console.warn("Publishing call route failed:", publishError);
+      if (delayMs === 5_000) setError("Calls aren't available right now. Retrying…");
     });
   }, [actorDisplayName, actorMemberId, actorProfileAvatar, bridge, canPublishCallRoute, clientId, input.live, input.state]);
 

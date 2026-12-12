@@ -22,7 +22,7 @@ describe("SearchResults", () => {
     const onScopeChange = vi.fn();
     const loading: RoomSearchState = { loading: true };
     const { rerender } = render(<SearchResults filters={{ query: "launch", scope: "messages" }} state={loading} onScopeChange={onScopeChange} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Searching encrypted room history");
+    expect(screen.getByRole("status")).toHaveTextContent("Searching…");
     const messages = screen.getByRole("button", { name: "Messages" });
     expect(messages).not.toBeDisabled();
     messages.click();
@@ -30,15 +30,15 @@ describe("SearchResults", () => {
     expect(screen.getByRole("button", { name: "All" })).not.toBeDisabled();
 
     rerender(<SearchResults filters={{ query: "launch", scope: "messages" }} state={{ loading: false, error: "search failed" }} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("search failed");
+    expect(screen.getByRole("alert")).toHaveTextContent("Search couldn't be completed");
     rerender(<SearchResults filters={{ query: "launch", scope: "messages" }} state={{ loading: false, result: { events: [], matches: [], records: [{ id: "1", body: "launch now" }], total: 1, queryTokenCount: 1 } }} />);
     expect(screen.getByRole("region", { name: "Search results" })).toHaveTextContent("launch now");
-    expect(screen.getByText("1 encrypted result")).toBeInTheDocument();
+    expect(screen.getByText("1 result")).toBeInTheDocument();
   });
 
   it("does not expose browser transport internals as search copy", () => {
     render(<SearchResults filters={{ query: "launch", scope: "all" }} state={{ loading: false, error: "DataCloneError: AbortSignal object could not be cloned." }} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Encrypted search could not be completed. Try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Search couldn't be completed. Try again.");
     expect(screen.getByRole("alert")).not.toHaveTextContent("DataCloneError");
   });
 
@@ -49,20 +49,20 @@ describe("SearchResults", () => {
       total: 1,
       queryTokenCount: 1
     } }} />);
-    expect(screen.getByRole("listitem")).toHaveTextContent("Encrypted match 1 · channel:general");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Matching message");
     rerender(<SearchResults filters={{ query: "launch", scope: "all" }} state={{ loading: false, result: {
       events: [{ id: "event-1" }], matches: [], total: 1, queryTokenCount: 1
     } }} />);
-    expect(screen.getByRole("listitem")).toHaveTextContent("Encrypted event event-1");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Matching message");
     rerender(<SearchResults filters={{ query: "launch", scope: "all" }} state={{ loading: false, result: {
       events: [], matches: [], records: [{ id: "record-1" }], total: 1, queryTokenCount: 1
     } }} />);
-    expect(screen.getByRole("listitem")).toHaveTextContent("Encrypted result 1");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Matching message");
   });
 
   it("reports unavailable state only when the room controller is absent", () => {
     render(<SearchResults filters={{ query: "launch", scope: "all" }} />);
-    expect(screen.getByRole("region", { name: "Search unavailable" })).toHaveTextContent("room connection");
+    expect(screen.getByRole("region", { name: "Search unavailable" })).toHaveTextContent("finishes connecting");
   });
 
   it("keeps filtered-search controls authorized", () => {

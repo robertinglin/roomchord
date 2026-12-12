@@ -224,3 +224,94 @@ export function ScreenGlyph({ size = 16, ...rest }: IconProps) {
     </Glyph>
   );
 }
+
+export function AtGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+    </Glyph>
+  );
+}
+
+export function AppsGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <rect x="4" y="4" width="6" height="6" rx="1.5" />
+      <rect x="14" y="4" width="6" height="6" rx="1.5" />
+      <rect x="4" y="14" width="6" height="6" rx="1.5" />
+      <rect x="14" y="14" width="6" height="6" rx="1.5" />
+    </Glyph>
+  );
+}
+
+export function InboxGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path d="M3 13h5l1.5 3h5L16 13h5" />
+      <path d="M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Z" />
+    </Glyph>
+  );
+}
+
+export function PeopleGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4a6.5 6.5 0 0 1 3.5 5.6" />
+    </Glyph>
+  );
+}
+
+export function BookmarkGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path d="M6 3h12v18l-6-4.5L6 21Z" />
+    </Glyph>
+  );
+}
+
+export function PhoneGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path d="M5 3h3.5l2 5-2.5 1.5a11 11 0 0 0 6.5 6.5l1.5-2.5 5 2V19a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2Z" />
+    </Glyph>
+  );
+}
+
+export function UserPlusGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6" />
+    </Glyph>
+  );
+}
+
+export function CalendarGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </Glyph>
+  );
+}
+
+export function MegaphoneGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path d="M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1Z" />
+      <path d="M7 15l1.5 5M19.5 9.5a3.5 3.5 0 0 1 0 5" />
+    </Glyph>
+  );
+}
+
+export function ThreadGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path d="M4 5h16v10H9l-5 4Z" />
+      <path d="M8 9h8M8 12h5" />
+    </Glyph>
+  );
+}

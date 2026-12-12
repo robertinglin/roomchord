@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, within, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Message } from "@entities/chat/model/types";
@@ -24,8 +24,10 @@ describe("MessageRow personal-state actions", () => {
     const current = { ...message(), reactions: { "👍": ["mina", "hidden-identity"] } } as Message;
     render(<MessageRow forwardTargets={[]} instanceKey={current.id} memberAvatarsById={{}} memberNamesById={{ mina: "Mina" }} message={current} messagesById={new Map([[current.id, current]])} onRememberReaction={vi.fn()} pinnedCopy={false} recentReactions={[]} />);
     expect(screen.getByRole("button", { name: "👍 2" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Show members who reacted 👍" }));
-    expect(await screen.findByRole("dialog", { name: "Reactions 👍" })).toHaveTextContent("Mina");
+    expect(screen.queryByText("Who reacted")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show who reacted" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reactions" });
+    expect(within(dialog).getByRole("region", { name: "Reacted 👍" })).toHaveTextContent("Mina");
     expect(screen.getByText("Unavailable member")).toBeInTheDocument();
     expect(screen.queryByText("hidden-identity")).not.toBeInTheDocument();
   });
@@ -422,6 +424,7 @@ describe("MessageRow personal-state actions", () => {
         instanceKey={current.id}
         memberAvatarsById={{}}
         memberNamesById={{ mina: "Mina" }}
+        channelNamesById={{ source: "launch" }}
         message={current}
         messagesById={new Map([[current.id, current]])}
         onRememberReaction={vi.fn()}
@@ -429,7 +432,7 @@ describe("MessageRow personal-state actions", () => {
         recentReactions={[]}
       />
     );
-    const provenance = screen.getByText("Forwarded from # source");
+    const provenance = screen.getByText("Forwarded from #launch");
     expect(provenance).toBeInTheDocument();
     expect(provenance).toHaveAttribute("data-forwarded-kind", "channel");
     expect(provenance).toHaveAttribute("data-forwarded-scope-id", "source");

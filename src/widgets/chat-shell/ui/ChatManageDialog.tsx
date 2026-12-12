@@ -120,10 +120,10 @@ export function ChatManageDialog() {
     }
   }, [live, roomName, view.currentChannelId]);
 
-  React.useEffect(() => { void loadCommunityProjection(); }, [loadCommunityProjection]);
+  React.useEffect(() => { if (manageDialog) void loadCommunityProjection(); }, [Boolean(manageDialog), loadCommunityProjection]);
 
   function refreshAfter(task: () => Promise<void>) {
-    void task().catch(() => undefined).finally(() => { void loadCommunityProjection(); });
+    void task().catch((cause: unknown) => console.warn("Community action failed:", cause)).finally(() => { void loadCommunityProjection(); });
   }
 
   function updateVoicePreferences(preferences: VoicePreferences) {

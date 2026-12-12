@@ -205,7 +205,7 @@ export function UserControls({
       {statusMenuOpen ? (
         <>
           <span {...stylex.props(styles.statusShroud)} role="presentation" onMouseDown={() => setStatusMenuOpen(false)} />
-          <StatusMenu onSetStatus={setStatus} />
+          <StatusMenu onSetStatus={setStatus} onClose={() => setStatusMenuOpen(false)} />
         </>
       ) : null}
 

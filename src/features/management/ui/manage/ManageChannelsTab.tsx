@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { useConfirm } from "@shared/ui/ConfirmDialog";
 import { optionalChannelGroup, orderedChannelCategories } from "@entities/chat/model/channelGroups";
 import type { Channel, ChannelCategory, ChannelVisibility } from "@entities/chat/model/types";
 import { Glyph, HashGlyph } from "@shared/ui/design";
-import { Modal } from "@features/management/ui/Modal";
+import { Modal } from "@shared/ui/Modal";
+import { ChipPicker, type ChipOption } from "@shared/ui/ChipPicker";
 import { panel, field, button, row, layout, misc } from "@shared/ui/manage.styles";
 import * as stylex from "@stylexjs/stylex";
 
@@ -23,6 +25,8 @@ function accessIds(visibility: ChannelVisibility, roleIds: string, memberIds: st
 export function ManageChannelsTab({
   initialChannelId,
   canCreateChannels,
+  roleOptions = [],
+  memberOptions = [],
   canManageCategories = false,
   accessScopes = {},
   categories = [],
@@ -37,6 +41,8 @@ export function ManageChannelsTab({
 }: {
   initialChannelId?: string;
   canCreateChannels: boolean;
+  roleOptions?: ChipOption[];
+  memberOptions?: ChipOption[];
   canManageCategories?: boolean;
   accessScopes?: Record<string, { source?: string; inheritedFrom?: { scopeType: string; scopeId: string } }>;
   categories?: ChannelCategory[];
@@ -119,7 +125,7 @@ export function ManageChannelsTab({
     if (!initialChannelId) return;
     const channel = channels.find((candidate) => candidate.id === initialChannelId);
     if (channel) openChannelEditor(channel);
-  }, [initialChannelId]);
+  }, [initialChannelId, channels.length > 0]);
 
   function closeChannelModal() {
     setModalMode(undefined);
@@ -175,7 +181,9 @@ export function ManageChannelsTab({
     onReorderCategory(ordered[next].id, category.position);
   }
 
+  const [confirmDialog, confirm] = useConfirm();
   return (
+    <>{confirmDialog}
     <div {...stylex.props(layout.section)}>
       {canManageCategories && (onCreateCategory || categories.length) ? (
         <section {...stylex.props(panel.panel)}>
@@ -203,7 +211,7 @@ export function ManageChannelsTab({
                         <button type="button" aria-label={`Move ${category.name} up`} disabled={index === 0} onClick={() => moveCategory(category, -1)} {...stylex.props(button.btn, button.ghost, button.sm)}>↑</button>
                         <button type="button" aria-label={`Move ${category.name} down`} disabled={index === ordered.length - 1} onClick={() => moveCategory(category, 1)} {...stylex.props(button.btn, button.ghost, button.sm)}>↓</button>
                         {onUpdateCategory ? <button type="button" onClick={() => openCategoryEditor(category)} {...stylex.props(button.btn, button.ghost, button.sm)}>Manage</button> : null}
-                        {onArchiveCategory ? <button type="button" onClick={() => onArchiveCategory(category.id)} {...stylex.props(button.btn, button.danger, button.sm)}>Archive</button> : null}
+                        {onArchiveCategory ? <button type="button" onClick={() => { void confirm({ title: `Archive ${category.name}?`, description: "Its channels move out of the category.", confirmLabel: "Archive category" }).then((ok) => { if (ok) onArchiveCategory(category.id); }); }} {...stylex.props(button.btn, button.danger, button.sm)}>Archive</button> : null}
                       </span>
                     ) : null}
                   </div>
@@ -215,7 +223,10 @@ export function ManageChannelsTab({
             <form onSubmit={saveCategory} {...stylex.props(panel.body)}>
               <input aria-label="Manage category name" value={editCategoryName} onChange={(event) => setEditCategoryName(event.target.value)} {...stylex.props(field.input)} />
               <label>Category visibility <select aria-label="Category visibility" value={categoryVisibility} onChange={event => setCategoryVisibility(event.target.value as ChannelVisibility)} {...stylex.props(field.select)}><option value="public">Public</option><option value="private">Private</option></select></label>
-              {categoryVisibility === "private" ? <><label>Allowed role IDs <input value={categoryRoleIds} onChange={event => setCategoryRoleIds(event.target.value)} {...stylex.props(field.input)} /></label><label>Allowed member IDs <input value={categoryMemberIds} onChange={event => setCategoryMemberIds(event.target.value)} {...stylex.props(field.input)} /></label></> : null}
+              {categoryVisibility === "private" ? <>
+                <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Roles with access</span><ChipPicker label="Category roles with access" options={roleOptions} value={csvValues(categoryRoleIds)} onChange={(ids) => setCategoryRoleIds(ids.join(", "))} placeholder="Add a role" emptyText="No more roles." /></label>
+                <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>People with access</span><ChipPicker label="Category people with access" options={memberOptions} value={csvValues(categoryMemberIds)} onChange={(ids) => setCategoryMemberIds(ids.join(", "))} placeholder="Add a person" emptyText="No one else matches." /></label>
+              </> : null}
               <button type="submit" disabled={!editCategoryName.trim()} {...stylex.props(button.btn, button.primary, button.sm)}>Save category</button>
               <button type="button" onClick={() => setEditingCategoryId(undefined)} {...stylex.props(button.btn, button.ghost, button.sm)}>Cancel</button>
             </form>
@@ -310,14 +321,14 @@ export function ManageChannelsTab({
           {channelVisibility === "private" ? (
             <>
               <label {...stylex.props(field.field)}>
-                <span {...stylex.props(field.label)}>Allowed role IDs</span>
-                <input aria-label="Allowed role IDs" value={channelAllowedRoleIds} onChange={(event) => setChannelAllowedRoleIds(event.target.value)} placeholder="role-id, another-role" {...stylex.props(field.input)} />
+                <span {...stylex.props(field.label)}>Roles with access</span>
+                <ChipPicker label="Roles with access" options={roleOptions} locked={["owner", "admin"].filter((id) => roleOptions.some((role) => role.id === id))} value={csvValues(channelAllowedRoleIds).filter((id) => id !== "owner" && id !== "admin")} onChange={(ids) => setChannelAllowedRoleIds(ids.join(", "))} placeholder="Add a role" emptyText="No more roles." />
               </label>
               <label {...stylex.props(field.field, field.fieldLast)}>
-                <span {...stylex.props(field.label)}>Allowed member IDs</span>
-                <input aria-label="Allowed member IDs" value={channelAllowedMemberIds} onChange={(event) => setChannelAllowedMemberIds(event.target.value)} placeholder="member-id, another-member" {...stylex.props(field.input)} />
+                <span {...stylex.props(field.label)}>People with access</span>
+                <ChipPicker label="People with access" options={memberOptions} value={csvValues(channelAllowedMemberIds)} onChange={(ids) => setChannelAllowedMemberIds(ids.join(", "))} placeholder="Add a person" emptyText="No one else matches." />
               </label>
-              <p {...stylex.props(misc.hint)}>Members matching an allowed role or member ID can view this channel. Administrators retain access automatically.</p>
+              <p {...stylex.props(misc.hint)}>Only these roles and people can see this channel. Owners and admins always can.</p>
             </>
           ) : null}
         </form>
@@ -333,7 +344,7 @@ export function ManageChannelsTab({
           <>
             <button
               type="button"
-              onClick={() => { onArchiveChannel(editingChannel.id); closeChannelModal(); }}
+              onClick={() => { const channel = editingChannel; void confirm({ title: `Archive #${channel.name}?`, description: "The channel is hidden and no one can post in it.", confirmLabel: "Archive channel" }).then((ok) => { if (!ok) return; onArchiveChannel(channel.id); closeChannelModal(); }); }}
               {...stylex.props(button.btn, button.danger, button.pushLeft)}
             >
               Archive channel
@@ -375,18 +386,19 @@ export function ManageChannelsTab({
           {editChannelVisibility === "private" ? (
             <>
               <label {...stylex.props(field.field)}>
-                <span {...stylex.props(field.label)}>Allowed role IDs</span>
-                <input aria-label="Manage allowed role IDs" value={editChannelAllowedRoleIds} onChange={(event) => setEditChannelAllowedRoleIds(event.target.value)} placeholder="role-id, another-role" {...stylex.props(field.input)} />
+                <span {...stylex.props(field.label)}>Roles with access</span>
+                <ChipPicker label="Manage Roles with access" options={roleOptions} locked={["owner", "admin"].filter((id) => roleOptions.some((role) => role.id === id))} value={csvValues(editChannelAllowedRoleIds).filter((id) => id !== "owner" && id !== "admin")} onChange={(ids) => setEditChannelAllowedRoleIds(ids.join(", "))} placeholder="Add a role" emptyText="No more roles." />
               </label>
               <label {...stylex.props(field.field, field.fieldLast)}>
-                <span {...stylex.props(field.label)}>Allowed member IDs</span>
-                <input aria-label="Manage allowed member IDs" value={editChannelAllowedMemberIds} onChange={(event) => setEditChannelAllowedMemberIds(event.target.value)} placeholder="member-id, another-member" {...stylex.props(field.input)} />
+                <span {...stylex.props(field.label)}>People with access</span>
+                <ChipPicker label="Manage People with access" options={memberOptions} value={csvValues(editChannelAllowedMemberIds)} onChange={(ids) => setEditChannelAllowedMemberIds(ids.join(", "))} placeholder="Add a person" emptyText="No one else matches." />
               </label>
-              <p {...stylex.props(misc.hint)}>Members matching an allowed role or member ID can view this channel. Administrators retain access automatically.</p>
+              <p {...stylex.props(misc.hint)}>Only these roles and people can see this channel. Owners and admins always can.</p>
             </>
           ) : null}
         </form>
       </Modal>
     </div>
+    </>
   );
 }

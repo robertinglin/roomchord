@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { ActiveRules, ManagementRole, ManagementScope, MemberModerationStatus, ModerationAuditEntry } from "@mtngg/sdk/browser";
+import { friendlyError } from "@shared/lib/friendlyError";
 import { roleNames, primaryRoleFor, roleChipFor, presenceStatus, type MemberOption } from "@entities/chat/model/roles";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import type { ChatState, RoleDefinition } from "@entities/chat/model/types";
@@ -15,6 +16,7 @@ import * as stylex from "@stylexjs/stylex";
 export function ManageMembersTab({
   canManageRoles,
   initialMemberId,
+  currentMemberId,
   memberPreferences,
   members,
   profileOnly,
@@ -38,6 +40,7 @@ export function ManageMembersTab({
 }: {
   canManageRoles: boolean;
   initialMemberId?: string;
+  currentMemberId?: string;
   memberPreferences?: Record<string, MemberPreference>;
   members: MemberOption[];
   profileOnly?: boolean;
@@ -60,7 +63,7 @@ export function ManageMembersTab({
   onAuditQuery?: () => Promise<ModerationAuditEntry[]>;
 }) {
   const [selectedMemberId, setSelectedMemberId] = useState<string | undefined>(initialMemberId);
-  const selectedMember = members.find((member) => member.id === selectedMemberId) || members[0];
+  const selectedMember = selectedMemberId ? members.find((member) => member.id === selectedMemberId) : members[0];
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>(selectedMember?.roleIds || []);
   const selectedPreference = selectedMember ? memberPreferences?.[selectedMember.id] : undefined;
   const [nickname, setNickname] = useState("");
@@ -90,7 +93,7 @@ export function ManageMembersTab({
     try {
       await onAssignMemberRoles(selectedMember.id, selectedRoleIds, selectedMember.name);
     } catch (error) {
-      setRoleSaveError(error instanceof Error ? error.message : "Unable to save roles.");
+      setRoleSaveError(friendlyError(error, "Unable to save roles."));
     } finally {
       setSavingRoles(false);
     }
@@ -230,7 +233,7 @@ export function ManageMembersTab({
               </form>
             ) : null}
             {managementRoles && managementScopes ? <MemberAccessInspector memberName={selectedMember.name} roleIds={selectedMember.roleIds} roles={managementRoles} scopes={managementScopes} /> : null}
-            {profileOnly && (canReport || onGetStatus || onActiveRules) ? <SafetyControls initialMemberId={selectedMember.id} members={members} canModerate={false} canReport={Boolean(canReport)} onReportMember={onReportMember} onGetStatus={onGetStatus} onClearTimeout={onClearTimeout} onClearQuarantine={onClearQuarantine} onActiveRules={onActiveRules} onAcceptRules={onAcceptRules} onAuditQuery={onAuditQuery} /> : null}
+            {profileOnly && (canReport || onGetStatus || onActiveRules) ? <SafetyControls initialMemberId={selectedMember.id} currentMemberId={currentMemberId} members={members} canModerate={false} canReport={Boolean(canReport)} onReportMember={onReportMember} onGetStatus={onGetStatus} onClearTimeout={onClearTimeout} onClearQuarantine={onClearQuarantine} onActiveRules={onActiveRules} onAcceptRules={onAcceptRules} onAuditQuery={onAuditQuery} /> : null}
           </div>
         ) : null}
       </div>

@@ -29,6 +29,8 @@ export { ChannelRow } from "./ChannelRow";
 export { VoiceMember } from "./VoiceMember";
 export { VoiceMembers } from "./VoiceMembers";
 export { DirectMessageRow } from "./DirectMessageRow";
+export { NavRow } from "./NavRow";
+export { ToolButton } from "./ToolButton";
 export { UserFoot } from "./UserFoot";
 
 // Generic controls

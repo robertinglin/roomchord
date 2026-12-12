@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { ManagementSnapshot } from "@mtngg/sdk/browser";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
-import { Modal } from "./Modal";
+import { Modal } from "@shared/ui/Modal";
 
 export type InviteTarget = { scopeType: "channel" | "media-room"; scopeId: string };
 

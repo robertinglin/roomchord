@@ -75,7 +75,7 @@ export function ThreadPanel({
     <aside className="thread-panel" aria-label={`${thread.title || "Thread"} discussion`}>
       <NotificationControlsMenu
         label="Thread"
-        inheritLabel="Use Parent Default"
+        inheritLabel="Same as channel"
         muted={muted}
         notificationMode={notificationMode}
         notificationSummary={notificationSummary}
@@ -87,12 +87,11 @@ export function ThreadPanel({
           <div>
             <strong>{thread.title || "Thread"}</strong>
             <small>{status}</small>
-            {thread.source ? <small>Source message: {thread.source.messageId}</small> : null}
           </div>
           <div className="thread-panel-actions">
-            {thread.source && onOpenSource ? <button type="button" onClick={onOpenSource}>Open source message</button> : null}
-            {!archived && !locked && onResolve ? <button type="button" onClick={() => onResolve(!thread.resolved)}>{thread.resolved ? "Reopen" : "Resolve"}</button> : null}
-            {archived ? (onReopen ? <button type="button" onClick={onReopen}>Reopen thread</button> : null) : (onArchive ? <button type="button" onClick={onArchive}>Archive thread</button> : null)}
+            {thread.source && onOpenSource ? <button type="button" onClick={onOpenSource}>Go to original message</button> : null}
+            {!archived && !locked && onResolve ? <button type="button" onClick={() => onResolve(!thread.resolved)}>{thread.resolved ? "Mark unresolved" : "Resolve"}</button> : null}
+            {archived ? (onReopen ? <button type="button" onClick={onReopen}>Unarchive</button> : null) : (onArchive ? <button type="button" onClick={onArchive}>Archive thread</button> : null)}
             {locked ? (onUnlock ? <button type="button" onClick={onUnlock}>Unlock thread</button> : null) : (!archived && onLock ? <button type="button" onClick={onLock}>Lock thread</button> : null)}
             {currentUserId && (followed ? (onUnfollow ? <button type="button" onClick={onUnfollow}>Unfollow</button> : null) : (onFollow ? <button type="button" onClick={onFollow}>Follow</button> : null))}
             <button type="button" onClick={onClose} aria-label="Close thread">×</button>
@@ -103,7 +102,7 @@ export function ThreadPanel({
         <section aria-label="Private thread members" className="thread-panel-members">
           <strong>Private members</strong>
           {privateMemberIds.length ? privateMemberIds.map((id) => (
-            <div key={id}><span>{memberNamesById[id] || id}</span>{onRemoveMember ? <button type="button" onClick={() => onRemoveMember(id)}>Remove {memberNamesById[id] || id}</button> : null}</div>
+            <div key={id}><span>{memberNamesById[id] || "Former member"}</span>{onRemoveMember ? <button type="button" onClick={() => onRemoveMember(id)}>Remove {memberNamesById[id] || "member"}</button> : null}</div>
           )) : <small>No additional members.</small>}
           {onAddMember && memberOptions.length ? (
             <form onSubmit={(event) => { event.preventDefault(); if (!memberId) return; onAddMember(memberId); setMemberId(""); }}>
@@ -122,7 +121,7 @@ export function ThreadPanel({
         {comments.map((comment) => (
           renderComment ? <React.Fragment key={comment.id}>{renderComment(comment)}</React.Fragment> :
           <article key={comment.id} className="thread-comment">
-            <strong>{memberNamesById[comment.authorId] || comment.authorName || comment.authorId}</strong>
+            <strong>{memberNamesById[comment.authorId] || comment.authorName || "Former member"}</strong>
             {comment.authorId === currentUserId ? <small>You</small> : null}
             <p>{comment.body}</p>
           </article>

@@ -42,6 +42,7 @@ describe("ManageBotsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save channel access" }));
     await waitFor(() => expect(onSetChannelAccess).toHaveBeenCalledWith("bot-member", ["general"]));
     fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove bot" }));
     await waitFor(() => expect(onRemove).toHaveBeenCalledWith("bot-member"));
   });
 

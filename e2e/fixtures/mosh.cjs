@@ -108,7 +108,11 @@ function copyProject(usePrebuilt = true) {
     recursive: true,
     filter(item) {
       const relative = path.relative(PROJECT_ROOT, item);
-      return relative !== ".matterhorn"
+      // .mtn holds this checkout's dev room id and relay data. A copy would
+      // reuse the room id of a developer's running `mtn dev` and publish to it.
+      return relative !== ".mtn"
+        && !relative.startsWith(`.mtn${path.sep}`)
+        && relative !== ".matterhorn"
         && !relative.startsWith(`.matterhorn${path.sep}`)
         && relative !== ".git"
         && !relative.startsWith(`.git${path.sep}`)
@@ -252,7 +256,7 @@ async function createEnvironment(testInfo) {
   const project = copyProject(!developmentReloadProof);
   const output = { text: "" };
   const signalingPort = await freePort();
-  const child = spawn(process.execPath, [matterhornCli(), "dev", "--local", "--no-install", "--no-emit", "--no-doctor"], {
+  const child = spawn(process.execPath, [matterhornCli(), "dev", "--local", "--verbose", "--no-install", "--no-emit", "--no-doctor"], {
     cwd: project,
     detached: process.platform !== "win32",
     env: {

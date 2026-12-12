@@ -84,8 +84,8 @@ describe("VoiceRoomView authoritative stage controls", () => {
       lastResult: { operationType: "media.stage.close" },
       clearError: vi.fn()
     }} />);
-    expect(screen.getByRole("status")).toHaveTextContent("reconnecting");
-    expect(screen.getByRole("status")).not.toHaveTextContent("Stage closed");
+    expect(screen.getByText("Reconnecting voice moderation…")).toBeInTheDocument();
+    expect(screen.queryByText(/Stage closed/)).not.toBeInTheDocument();
   });
 
   it("invokes stage lifecycle controls and provides a generic acknowledgement label", () => {

@@ -1,6 +1,6 @@
 import React, { useId, useState } from "react";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
-import { Modal } from "@features/management/ui/Modal";
+import { Modal } from "@shared/ui/Modal";
 
 export type ReportMessageDialogProps = {
   targetMemberId: string;

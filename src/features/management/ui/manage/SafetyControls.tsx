@@ -11,6 +11,7 @@ type Props = {
   canModerate: boolean;
   canReport: boolean;
   initialMemberId?: string;
+  currentMemberId?: string;
   onTimeoutMember?: (memberId: string, input: { durationMs?: number; permanent?: boolean; reason?: string }) => Promise<void>;
   onQuarantineMember?: (memberId: string, input: { durationMs?: number; permanent?: boolean; scopeId?: string; reason?: string }) => Promise<void>;
   onSetSlowmode?: (scopeId: string, intervalMs: number, input?: { reason?: string }) => Promise<void>;
@@ -27,7 +28,7 @@ type Props = {
   onAuditQuery?: (query?: ModerationAuditQuery) => Promise<ModerationAuditEntry[]>;
 };
 
-export function SafetyControls({ initialMemberId, members, channels = [], canModerate, canReport, onTimeoutMember, onQuarantineMember, onSetSlowmode, onReportMember, onGetStatus, onClearTimeout, onClearQuarantine, onActiveRules, onPublishRules, onAcceptRules, onReportInbox, onOpenReportContext, onResolveReport, onAuditQuery }: Props) {
+export function SafetyControls({ initialMemberId, currentMemberId, members, channels = [], canModerate, canReport, onTimeoutMember, onQuarantineMember, onSetSlowmode, onReportMember, onGetStatus, onClearTimeout, onClearQuarantine, onActiveRules, onPublishRules, onAcceptRules, onReportInbox, onOpenReportContext, onResolveReport, onAuditQuery }: Props) {
   const [memberId, setMemberId] = useState(initialMemberId || members[0]?.id || "");
   const [duration, setDuration] = useState("60");
   const [reason, setReason] = useState("");
@@ -55,7 +56,7 @@ export function SafetyControls({ initialMemberId, members, channels = [], canMod
     return { limit: 50, ...(afterSequence === undefined ? {} : { afterSequence }), ...(auditAction.trim() ? { action: auditAction.trim() } : {}), ...(auditTarget.trim() ? { targetMemberId: auditTarget.trim() } : {}),
       ...(auditActor.trim() ? { actorMemberId: auditActor.trim() } : {}), ...(auditAfter ? { afterAt: new Date(auditAfter).getTime() } : {}), ...(auditBefore ? { beforeAt: new Date(auditBefore).getTime() } : {}) };
   }
-  const memberName = (id: string) => members.find((member) => member.id === id)?.name || id;
+  const memberName = (id: string) => members.find((member) => member.id === id)?.name || "Former member";
   const validReportMember = members.some((member) => member.id === memberId);
   useEffect(() => { if (initialMemberId) setMemberId(initialMemberId); }, [initialMemberId]);
 
@@ -99,7 +100,14 @@ export function SafetyControls({ initialMemberId, members, channels = [], canMod
   useEffect(() => { void refreshRules(); }, [onActiveRules]);
 
   if (!canModerate && !canReport && !onActiveRules) return null;
-  const durationMs = Math.max(1, Number(duration || 0)) * 60 * 1000;
+  const durationMinutes = Number(duration);
+  const durationValid = Number.isFinite(durationMinutes) && durationMinutes > 0;
+  const durationMs = durationValid ? durationMinutes * 60 * 1000 : 0;
+  const slowmodeValue = Number(slowmodeSeconds || 0);
+  const slowmodeValid = Number.isFinite(slowmodeValue) && slowmodeValue >= 0;
+  const viewingSelf = Boolean(currentMemberId) && memberId === currentMemberId;
+  const subject = viewingSelf ? "You are" : `${memberName(memberId)} is`;
+  const channelName = (id: string) => channels.find((channel) => channel.id === id)?.name || "a channel";
 
   return (
     <section {...stylex.props(panel.panel)} aria-label="Safety controls">
@@ -113,21 +121,21 @@ export function SafetyControls({ initialMemberId, members, channels = [], canMod
             <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Duration (minutes)</span><input {...stylex.props(field.input)} inputMode="numeric" value={duration} onChange={(event) => setDuration(event.target.value)} /></label>
             <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Reason</span><textarea {...stylex.props(field.input)} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Only authorized moderators can view this reason" /></label>
             <div {...stylex.props(button.actions)}>
-              {onTimeoutMember ? <button type="button" disabled={!memberId} {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onTimeoutMember(memberId, { durationMs, reason }), "Member timed out.")}>Timeout member</button> : null}
-              {onQuarantineMember ? <button type="button" disabled={!memberId} {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onQuarantineMember(memberId, { durationMs, scopeId, reason }), "Member quarantined.")}>Quarantine member</button> : null}
+              {onTimeoutMember ? <button type="button" disabled={!memberId || !durationValid} {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onTimeoutMember(memberId, { durationMs, reason }), "Member timed out.")}>Timeout member</button> : null}
+              {onQuarantineMember ? <button type="button" disabled={!memberId || !durationValid} {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onQuarantineMember(memberId, { durationMs, scopeId, reason }), "Member quarantined.")}>Quarantine member</button> : null}
             </div>
             {status?.timeout ? <div><p {...stylex.props(misc.hint)}>Timed out{status.timeout.expiresAt ? ` until ${new Date(status.timeout.expiresAt).toLocaleString()}` : " indefinitely"}.</p>{onClearTimeout ? <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onClearTimeout(memberId, status.timeout!.revision, reason), "Timeout cleared.")}>Clear timeout</button> : null}</div> : null}
-            {status?.quarantine ? <div><p {...stylex.props(misc.hint)}>Quarantined{status.quarantine.scopeId ? ` in ${status.quarantine.scopeId}` : ""}{status.quarantine.expiresAt ? ` until ${new Date(status.quarantine.expiresAt).toLocaleString()}` : " indefinitely"}.</p>{onClearQuarantine ? <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onClearQuarantine(memberId, status.quarantine!.revision, reason), "Quarantine cleared.")}>Clear quarantine</button> : null}</div> : null}
+            {status?.quarantine ? <div><p {...stylex.props(misc.hint)}>Quarantined{status.quarantine.scopeId ? ` in #${channelName(status.quarantine.scopeId)}` : ""}{status.quarantine.expiresAt ? ` until ${new Date(status.quarantine.expiresAt).toLocaleString()}` : " indefinitely"}.</p>{onClearQuarantine ? <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onClearQuarantine(memberId, status.quarantine!.revision, reason), "Quarantine cleared.")}>Clear quarantine</button> : null}</div> : null}
             {channels.length ? <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Channel</span><select {...stylex.props(field.input)} value={scopeId} onChange={(event) => setScopeId(event.target.value)}>{channels.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}</select></label> : null}
-            {channels.length && onSetSlowmode ? <form onSubmit={(event) => { event.preventDefault(); void run(() => onSetSlowmode(scopeId, Math.max(0, Number(slowmodeSeconds || 0)) * 1000, { reason }), "Slow mode updated."); }}>
+            {channels.length && onSetSlowmode ? <form onSubmit={(event) => { event.preventDefault(); if (!slowmodeValid) return; void run(() => onSetSlowmode(scopeId, slowmodeValue * 1000, { reason }), "Slow mode updated."); }}>
               <h4 {...stylex.props(section.heading)}>Channel pacing</h4>
               <label {...stylex.props(field.field)}><span {...stylex.props(field.label)}>Slow mode (seconds)</span><input {...stylex.props(field.input)} inputMode="numeric" value={slowmodeSeconds} onChange={(event) => setSlowmodeSeconds(event.target.value)} /></label>
-              <button type="submit" {...stylex.props(button.btn, button.secondary)}>Set slow mode</button>
+              <button type="submit" disabled={!slowmodeValid} {...stylex.props(button.btn, button.secondary)}>Set slow mode</button>
             </form> : null}
           </>
         ) : null}
-        {!canModerate && status?.timeout ? <p {...stylex.props(misc.hint)}>You are timed out{status.timeout.expiresAt ? ` until ${new Date(status.timeout.expiresAt).toLocaleString()}` : " indefinitely"}.</p> : null}
-        {!canModerate && status?.quarantine ? <p {...stylex.props(misc.hint)}>You are quarantined{status.quarantine.scopeId ? ` in ${status.quarantine.scopeId}` : ""}{status.quarantine.expiresAt ? ` until ${new Date(status.quarantine.expiresAt).toLocaleString()}` : " indefinitely"}.</p> : null}
+        {!canModerate && status?.timeout ? <p {...stylex.props(misc.hint)}>{subject} timed out{status.timeout.expiresAt ? ` until ${new Date(status.timeout.expiresAt).toLocaleString()}` : " indefinitely"}.</p> : null}
+        {!canModerate && status?.quarantine ? <p {...stylex.props(misc.hint)}>{subject} quarantined{status.quarantine.scopeId ? ` in #${channelName(status.quarantine.scopeId)}` : ""}{status.quarantine.expiresAt ? ` until ${new Date(status.quarantine.expiresAt).toLocaleString()}` : " indefinitely"}.</p> : null}
         {onActiveRules ? <section aria-label="Room rules">
           <h4 {...stylex.props(section.heading)}>Room rules</h4>
           {rules ? <><p {...stylex.props(misc.hint)}>{rules.text}</p><p {...stylex.props(misc.hint)}>{rules.accepted ? "You accepted the current rules." : "You have not accepted the current rules."}</p>{onAcceptRules && !rules.accepted ? <button type="button" {...stylex.props(button.btn, button.secondary)} onClick={() => void run(() => onAcceptRules(rules.version), "Rules accepted.")}>Accept rules</button> : null}</> : <p {...stylex.props(misc.hint)}>No active rules.</p>}
