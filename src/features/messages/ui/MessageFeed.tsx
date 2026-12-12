@@ -213,6 +213,7 @@ export function MessageFeed({
   onAddReminder,
   onRemoveReminder,
 }: MessageFeedProps) {
+  const [editRequest, setEditRequest] = useState<{ id: string; nonce: number }>();
   const [replyTo, setReplyTo] = useState<Message | undefined>();
   const [activeCommentThreadId, setActiveCommentThreadId] = useState<string | undefined>();
   const [recentReactions, setRecentReactions] = useState(loadRecentReactions);
@@ -475,6 +476,7 @@ export function MessageFeed({
         {displayMessages.map(({ message, pinnedCopy, instanceKey }) => (
           <div key={instanceKey} data-visible-message-id={message.id}>
           <MessageRow
+            editRequest={editRequest?.id === message.id && !pinnedCopy ? editRequest.nonce : undefined}
             canDeleteMessage={canDeleteMessage}
             canEditMessage={canEditMessage}
             currentUserId={currentUserId}
@@ -584,6 +586,12 @@ export function MessageFeed({
       {typingNames.length ? <small role="status">{typingNames.slice(0, 3).join(", ")}{typingNames.length > 3 ? ` and ${typingNames.length - 3} others` : ""} {typingNames.length === 1 ? "is" : "are"} typing…</small> : null}
 
       <MessageComposer
+        onEditLast={canEditMessage ? () => {
+          const own = [...displayMessages].reverse().find(({ message, pinnedCopy }) => !pinnedCopy && message.authorId === currentUserId && !("deletedAt" in message && message.deletedAt) && canEditMessage(message));
+          if (!own) return false;
+          setEditRequest((current) => ({ id: own.message.id, nonce: (current?.nonce || 0) + 1 }));
+          return true;
+        } : undefined}
         key={draftKey || activeFeedKey}
         draftKey={draftKey}
         draftOwner={draftOwner}

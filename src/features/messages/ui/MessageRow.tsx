@@ -219,6 +219,7 @@ function MessageActionDialog({ title, onClose, children }: React.PropsWithChildr
 export function MessageRow({
   canDeleteMessage,
   canEditMessage,
+  editRequest,
   currentUserId,
   forwardTargets,
   instanceKey,
@@ -262,6 +263,8 @@ export function MessageRow({
 }: {
   canDeleteMessage?: (message: Message) => boolean;
   canEditMessage?: (message: Message) => boolean;
+  /** Changes each time the feed asks this row to open its editor (Up arrow in an empty composer). */
+  editRequest?: number;
   currentUserId?: string;
   forwardTargets: MessageForwardTarget[];
   instanceKey: string;
@@ -304,6 +307,9 @@ export function MessageRow({
   onRemoveReminder?: (reminderId: string) => void;
 }) {
   const [editing, setEditing] = useState<{ id: string; body: string } | undefined>();
+  useEffect(() => {
+    if (editRequest) setEditing({ id: message.id, body: message.body });
+  }, [editRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const [forwardMenuOpen, setForwardMenuOpen] = useState(false);
   const [messageMenuPosition, setMessageMenuPosition] = useState<MessageMenuPosition | undefined>();

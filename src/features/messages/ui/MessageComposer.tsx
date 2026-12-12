@@ -265,6 +265,7 @@ export function MessageComposer({
   canSendWithoutText,
   pendingText,
   onSend,
+  onEditLast,
   replyTo,
   title,
   transfer,
@@ -297,6 +298,8 @@ export function MessageComposer({
   canSendWithoutText?: boolean;
   pendingText?: PendingComposerText;
   onSend: (body: string, forumTagIds?: string[], options?: MessageSendOptions) => void | Promise<unknown>;
+  /** Up arrow in an empty composer edits your latest message; returns false when there is none. */
+  onEditLast?: () => boolean;
   replyTo?: Message;
   title: string;
   transfer?: AttachmentTransferState;
@@ -597,6 +600,10 @@ export function MessageComposer({
     if (formatMarker) {
       event.preventDefault();
       wrapSelection(formatMarker);
+      return;
+    }
+    if (event.key === "ArrowUp" && !mentionMenuOpen && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !hasContent && onEditLast?.()) {
+      event.preventDefault();
       return;
     }
     if (mentionMenuOpen) {
