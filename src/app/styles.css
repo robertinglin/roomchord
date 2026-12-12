@@ -4174,3 +4174,4 @@ textarea {
 .status-custom { display: flex; gap: 6px; padding: 8px 6px 4px; border-top: 1px solid var(--line, color-mix(in oklab, currentColor 12%, transparent)); margin-top: 4px; }
 .status-custom input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid color-mix(in oklab, currentColor 18%, transparent); background: transparent; color: inherit; font: inherit; font-size: 13px; }
 .status-custom button { padding: 6px 10px; border-radius: 6px; border: 0; background: var(--accent, #5865f2); color: white; cursor: pointer; font-size: 13px; }
+.message-timestamp { padding: 0 3px; border-radius: 4px; background: color-mix(in oklab, currentColor 10%, transparent); }

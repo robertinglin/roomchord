@@ -21,6 +21,7 @@ import { CloseIcon, MaximizeIcon } from "@shared/ui/Icons";
 import { MemberContextMenu } from "@shared/ui/MemberContextMenu";
 import { BotBadge } from "@shared/ui/BotBadge";
 import { highlightCode } from "@features/messages/model/codeHighlight";
+import { formatTimestamp, splitTimestamps } from "@features/messages/model/timestampTokens";
 import { customEmojiSegments, useCustomMediaContext } from "@entities/chat/model/customMedia";
 import { CustomMediaImage } from "@entities/chat/ui/CustomMediaImage";
 import { hasInlineFormat, parseInlineFormat, type InlineFormatNode } from "@features/messages/model/inlineFormat";
@@ -37,11 +38,18 @@ function EmojiText({ value }: { value: string }) {
     : <React.Fragment key={index}>{part.text}</React.Fragment>)}</>;
 }
 
+function TimestampText({ value }: { value: string }) {
+  if (!value.includes("<t:")) return <EmojiText value={value} />;
+  return <>{splitTimestamps(value).map((part, index) => typeof part === "string"
+    ? <EmojiText key={index} value={part} />
+    : <time key={index} className="message-timestamp" dateTime={new Date(part.seconds * 1000).toISOString()} title={formatTimestamp(part.seconds, "F")}>{formatTimestamp(part.seconds, part.style)}</time>)}</>;
+}
+
 function ChannelText({ value }: { value: string }) {
   const channels = useContext(ChannelReferences);
   return <>{value.split(/(#\[[^\]\s]+\])/g).map((part, index) => {
     const id = /^#\[([^\]\s]+)\]$/.exec(part)?.[1];
-    if (!id) return <EmojiText key={index} value={part} />;
+    if (!id) return <TimestampText key={index} value={part} />;
     const name = channels.names[id];
     if (!name) return <span key={index}>#unavailable-channel</span>;
     return channels.open ? <button type="button" key={index} className="channel-reference" onClick={() => channels.open?.(id)} aria-label={`Open channel ${name}`}>#{name}</button> : <span key={index}>#{name}</span>;
