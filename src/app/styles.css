@@ -4097,3 +4097,32 @@ textarea {
   font: inherit;
   font-size: 11px;
 }
+
+/* Room custom emoji and stickers */
+.custom-media { display: inline-block; vertical-align: middle; object-fit: contain; }
+.custom-media-emoji { width: 1.375em; height: 1.375em; margin: -0.2em 0.05em 0; }
+.custom-media-loading.custom-media-emoji { width: auto; height: auto; margin: 0; color: var(--muted); }
+.custom-media-sticker { width: 160px; height: 160px; border-radius: 8px; }
+.custom-media-loading.custom-media-sticker { background: var(--surface); }
+.custom-media-tile { width: 100%; height: 100%; }
+.message-stickers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.message-sticker-missing { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-style: italic; }
+.custom-media-picker { display: grid; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.custom-media-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.custom-media-picker-head [role="tablist"] { display: flex; gap: 4px; }
+.custom-media-picker-head button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.custom-media-picker-head button[aria-selected="true"], .custom-media-picker-head button:hover { color: inherit; background: var(--surface); }
+.custom-media-picker-head .custom-media-add { color: var(--accent); }
+.custom-media-form { display: grid; gap: 6px; }
+.custom-media-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.custom-media-form input:not([type="file"]) { min-height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; }
+.custom-media-form small { color: var(--muted); font-size: 11px; }
+.custom-media-form button[type="submit"] { justify-self: end; min-height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--accent); color: #111; font-weight: 650; cursor: pointer; }
+.custom-media-form button[type="submit"]:disabled { opacity: 0.5; cursor: not-allowed; }
+.custom-media-grid { display: grid; gap: 4px; max-height: 168px; overflow-y: auto; }
+.custom-media-grid-emoji { grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); }
+.custom-media-grid-sticker { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.custom-media-grid button { aspect-ratio: 1; padding: 4px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+.custom-media-grid button:hover, .custom-media-grid button:focus-visible { background: var(--surface); outline: none; }
+.custom-media-empty, .custom-media-error { margin: 0; font-size: 12px; color: var(--muted); }
+.custom-media-error { color: var(--danger, #f87171); }

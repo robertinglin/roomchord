@@ -15,6 +15,22 @@ import type { MessageForwardTarget } from "@entities/chat/model/messageForwardin
 import { parseMentionedMemberIds, renderMentionNames, renderRoleMentionNames } from "@entities/chat/model/mentions";
 import { tokens } from "../../../shared/ui/theme.stylex";
 import { AttachmentList } from "@shared/ui/AttachmentList";
+import { useCustomMediaContext } from "@entities/chat/model/customMedia";
+import { CustomMediaImage } from "@entities/chat/ui/CustomMediaImage";
+
+// Direct messages don't carry custom media yet; only channel messages do.
+function stickerRefs(message: object): Array<{ mediaId: string; mediaType: string }> {
+  const refs = (message as { customMediaRefs?: Array<{ mediaId: string; mediaType: string }> }).customMediaRefs;
+  return Array.isArray(refs) ? refs : [];
+}
+
+function MessageStickers({ refs }: { refs: Array<{ mediaId: string; mediaType: string }> }) {
+  const media = useCustomMediaContext();
+  const items = refs.map((ref) => media?.byId.get(ref.mediaId)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  if (!refs.length) return null;
+  if (!items.length) return <p className="message-sticker-missing">Sticker unavailable</p>;
+  return <div className="message-stickers">{items.map((item) => <CustomMediaImage key={item.id} item={item} size="sticker" />)}</div>;
+}
 import type { AttachmentPreviewLoader, AttachmentRecord, EncryptedFileRecord } from "@shared/model/attachments";
 import type { Bookmark, Reminder } from "@mtngg/sdk/browser";
 
@@ -152,7 +168,7 @@ function ReplyPreview({
   }
   const name = authorName(message, memberNamesById);
   if (hidden) return <a className="reply-preview" href={messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onFollow(message.id); }}>Replying to a hidden message from {name}</a>;
-  const preview = previewText(renderMentionNames(message.body, memberNamesById)) || (message.attachmentIds?.length ? "File attachment" : "Message");
+  const preview = previewText(renderMentionNames(message.body, memberNamesById)) || (message.attachmentIds?.length ? "File attachment" : stickerRefs(message).length ? "Sticker" : "Message");
   return (
     <a className="reply-preview" href={messageHref(message.id, { channelId: "channelId" in message ? message.channelId : undefined, directThreadId: message.threadId, threadId: message.commentThreadId })} aria-label={`Replying to ${name}: ${preview}`} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onFollow(message.id); }}>
       <span>Replying to {name}</span>
@@ -624,6 +640,7 @@ export function MessageRow({
             onDirectMessage={onDirectMessage}
           />
         )}
+        {!isDeleted && stickerRefs(message).length ? <MessageStickers refs={stickerRefs(message)} /> : null}
         {!isDeleted && message.attachmentIds?.length ? (
           <AttachmentList
             attachments={attachmentRecords.filter((attachment) => message.attachmentIds?.includes(attachment.id) || message.attachmentIds?.includes(attachment.assetId || ""))}

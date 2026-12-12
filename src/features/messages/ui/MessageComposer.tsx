@@ -4,6 +4,8 @@ import { friendlyError } from "@shared/lib/friendlyError";
 import type { Message } from "@entities/chat/model/types";
 import { InlineEmojiPicker } from "@features/messages/ui/InlineEmojiPicker";
 import { GifPicker } from "@features/messages/ui/GifPicker";
+import { CustomMediaPicker } from "@features/messages/ui/CustomMediaPicker";
+import { customMediaRef } from "@entities/chat/model/customMedia";
 import { authorName, previewText } from "@features/messages/model/messageDisplay";
 import { ambiguousMentionNames, canonicalMentions, memberNameIndex, mentionToken, renderMentionNames, roleMentionToken } from "@entities/chat/model/mentions";
 import type { PendingComposerText } from "@entities/chat/model/chatUiStore";
@@ -504,6 +506,21 @@ export function MessageComposer({
     }
   }
 
+  async function sendSticker(item: Parameters<typeof customMediaRef>[0]) {
+    if (disabled || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setSendError("");
+    try {
+      await onSend("", undefined, { clientOperationId: messageOperationId(), replyToId: replyTo?.id || restoredReplyToId, notifyReply, customMediaRefs: [customMediaRef(item)] });
+    } catch {
+      if (mountedRef.current) setSendError("The sticker didn't send. Try again.");
+    } finally {
+      sendingRef.current = false;
+      if (mountedRef.current) setSending(false);
+    }
+  }
+
   async function submitMessage() {
     const editor = editorRef.current;
     if (!editor || disabled || sendingRef.current || !draftReady) return;
@@ -755,6 +772,10 @@ export function MessageComposer({
             <strong>Emoji</strong>
             <button type="button" aria-label="Close emoji picker" onClick={() => { setComposerEmojiOpen(false); editorRef.current?.focus(); }}>×</button>
           </div>
+          <CustomMediaPicker
+            onEmoji={(item) => { insertText(`:${item.name}: `); setComposerEmojiOpen(false); }}
+            onSticker={mode === "dm" ? undefined : (item) => { setComposerEmojiOpen(false); void sendSticker(item); }}
+          />
           <InlineEmojiPicker
             ariaLabel="Message emoji picker"
             searchPlaceholder="Search emoji"

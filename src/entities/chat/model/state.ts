@@ -10,6 +10,7 @@ export function emptyChatState(): ChatState {
     channels: [],
     callRoutes: {},
     messages: {},
+    media: {},
     attachments: {},
     files: {},
     calendarEvents: {},

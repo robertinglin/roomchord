@@ -107,6 +107,8 @@ export type MessageSendOptions = {
   clientOperationId?: string;
   replyToId?: string;
   notifyReply?: boolean;
+  /** Room custom stickers attached to the message (channel messages only). */
+  customMediaRefs?: Array<{ mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }>;
 };
 
 export function messageOperationId(): string {

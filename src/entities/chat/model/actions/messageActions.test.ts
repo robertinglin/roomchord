@@ -58,6 +58,14 @@ describe("authoritative DM operations", () => {
     expect(live.dispatch).toHaveBeenCalledWith("directMessageReply", expect.not.objectContaining({ customMediaRefs: expect.anything() }), expect.objectContaining({ clientOperationId: expect.any(String), optimistic: false, requireCurrentAuthority: true }));
   });
 
+  it("sends a sticker-only channel message with its custom media reference", async () => {
+    const { actions, live } = setup();
+    live.state.directMessages = {};
+    const ref = { mediaId: "media_1", scopeType: "room", scopeId: "room", mediaType: "sticker" as const };
+    await actions.sendChannelMessage("", [], [], { customMediaRefs: [ref] });
+    expect(live.dispatch).toHaveBeenCalledWith("messageSend", expect.objectContaining({ body: "", customMediaRefs: [ref] }), expect.anything());
+  });
+
   it("allows attachment-only sends and rejects truly empty messages", async () => {
     const { actions, live } = setup();
     live.state.directMessages = {};

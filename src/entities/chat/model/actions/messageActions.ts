@@ -30,8 +30,8 @@ async function withDeleteTimeout<T>(operation: Promise<T>, message: string) {
   }
 }
 
-function hasMessageContent(body: string, attachmentIds: string[]) {
-  return body.trim().length > 0 || attachmentIds.length > 0;
+function hasMessageContent(body: string, attachmentIds: string[], options: MessageSendOptions = {}) {
+  return body.trim().length > 0 || attachmentIds.length > 0 || Boolean(options.customMediaRefs?.length);
 }
 
 function rejectedForwardReason(result: unknown): string | false | undefined {
@@ -49,10 +49,10 @@ export function messageActions(input: ChatActionHandlersInput) {
   // body and the author named by a reply's `replyTo`.
   async function sendChannelMessageToChannel(channelId: string, body: string, attachmentIds: string[] = [], tagIds: string[] = [], options: MessageSendOptions = {}) {
     if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
-    if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a message or attach a file.");
+    if (!hasMessageContent(body, attachmentIds, options)) throw sendRejected("Write a message or attach a file.");
     const embeds = messageEmbeds(body);
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
-    const payload = { channelId: channelId as ChannelId, body, embeds, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) };
+    const payload = { channelId: channelId as ChannelId, body, embeds, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}), ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {}) };
     await dispatchRecoverableMessage(live, "messageSend", payload, options);
     playSound("send");
     for (const embed of embeds) {
@@ -142,7 +142,7 @@ export function messageActions(input: ChatActionHandlersInput) {
   }
 
   async function replyToMessage(replyToId: string, body: string, attachmentIds: string[] = [], tagIds: string[] = [], options: MessageSendOptions = {}) {
-    if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a reply or attach a file.");
+    if (!hasMessageContent(body, attachmentIds, options)) throw sendRejected("Write a reply or attach a file.");
     const directTarget = state.directMessages?.[replyToId as MessageId];
     if (view.showingDm || directTarget?.threadId) {
       const threadId = view.showingDm ? view.currentThreadId : directTarget?.threadId;
@@ -167,7 +167,7 @@ export function messageActions(input: ChatActionHandlersInput) {
     const replied = options.notifyReply === false ? undefined : state.messages?.[replyToId as MessageId];
     const replyTo = replied?.operationId && replied.authorId ? { operationId: replied.operationId, authorId: replied.authorId } : undefined;
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
-    await dispatchRecoverableMessage(live, "messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, ...(replyTo ? { replyTo } : {}), body, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}) }, options);
+    await dispatchRecoverableMessage(live, "messageReply", { channelId: view.currentChannelId as ChannelId, replyToId: replyToId as MessageId, ...(replyTo ? { replyTo } : {}), body, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}), ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {}) }, options);
   }
 
   async function reactToMessage(messageId: string, emoji: string) {

@@ -20,17 +20,27 @@ import { mentionSegments, renderMentionNames } from "@entities/chat/model/mentio
 import { CloseIcon, MaximizeIcon } from "@shared/ui/Icons";
 import { MemberContextMenu } from "@shared/ui/MemberContextMenu";
 import { BotBadge } from "@shared/ui/BotBadge";
+import { customEmojiSegments, useCustomMediaContext } from "@entities/chat/model/customMedia";
+import { CustomMediaImage } from "@entities/chat/ui/CustomMediaImage";
 import { hasInlineFormat, parseInlineFormat, type InlineFormatNode } from "@features/messages/model/inlineFormat";
 
 const SINGLE_EMOJI_RE = /^(?:[\d#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u;
 
 const ChannelReferences = createContext<{ names: Record<string, string>; open?: (id: string) => void }>({ names: {} });
 
+function EmojiText({ value }: { value: string }) {
+  const media = useCustomMediaContext();
+  if (!media?.byEmojiName.size) return <>{value}</>;
+  return <>{customEmojiSegments(value, media.byEmojiName).map((part, index) => part.emoji
+    ? <CustomMediaImage key={index} item={part.emoji} />
+    : <React.Fragment key={index}>{part.text}</React.Fragment>)}</>;
+}
+
 function ChannelText({ value }: { value: string }) {
   const channels = useContext(ChannelReferences);
   return <>{value.split(/(#\[[^\]\s]+\])/g).map((part, index) => {
     const id = /^#\[([^\]\s]+)\]$/.exec(part)?.[1];
-    if (!id) return <React.Fragment key={index}>{part}</React.Fragment>;
+    if (!id) return <EmojiText key={index} value={part} />;
     const name = channels.names[id];
     if (!name) return <span key={index}>#unavailable-channel</span>;
     return channels.open ? <button type="button" key={index} className="channel-reference" onClick={() => channels.open?.(id)} aria-label={`Open channel ${name}`}>#{name}</button> : <span key={index}>#{name}</span>;

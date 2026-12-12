@@ -276,6 +276,7 @@ export namespace Mosh {
     files: Record<string, FileRecord>;
     guests: Record<string, Guest>;
     joinRequests: Record<string, JoinRequest>;
+    media: unknown;
     members: Record<string, Member>;
     messages: Record<MessageId, Message>;
     pinnedChannels: PinnedChannel[];
@@ -548,6 +549,21 @@ export namespace Mosh {
      * description: string
      */
     calendarEventCreate: { title: string; startsAt: number; endsAt?: number; location?: string; description?: string } & ScopeRef;
+    /**
+     * scopeType: string
+     * scopeId: string
+     * mediaType: string
+     * name: string
+     * reference: object
+     * render: object
+     * description: string
+     */
+    mediaRegister: { mediaType: string; name: string; reference: { [key: string]: unknown }; render: { [key: string]: unknown }; description?: string } & ScopeRef;
+    /**
+     * Requires `member` role.
+     * mediaId: string
+     */
+    mediaRemove: { mediaId: string };
     /**
      * Requires `admin` role.
      * categoryId: string, <= 200
@@ -1164,6 +1180,8 @@ export namespace Mosh {
     reactionToggle: "reaction.toggle";
     calendarEventCancel: "calendar.event.cancel";
     calendarEventCreate: "calendar.event.create";
+    mediaRegister: "media.register";
+    mediaRemove: "media.remove";
     categoryCreate: "category.create";
     categoryUpdate: "category.update";
     categoryArchive: "category.archive";
@@ -1282,6 +1300,8 @@ export namespace Mosh {
     reactionToggle: { operationType: "reaction.toggle"; authorize: { roles: ["member"]; scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
     calendarEventCancel: { operationType: "calendar.event.cancel"; authorize: { scoped: { record: { collection: "events"; idField: "eventId"; scopeTypeField: "scopeType"; scopeIdField: "scopeId"; ownerField: "createdBy" }; minimumLevel: "moderator"; ownerAllowed: true } } };
     calendarEventCreate: { operationType: "calendar.event.create"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
+    mediaRegister: { operationType: "media.register"; authorize: { scoped: { payloadScopeTypeField: "scopeType"; payloadScopeIdField: "scopeId"; minimumLevel: "editor" } } };
+    mediaRemove: { operationType: "media.remove"; authorize: { roles: ["member"] } };
     categoryCreate: { operationType: "category.create"; authorize: { roles: ["admin"] } };
     categoryUpdate: { operationType: "category.update"; authorize: { roles: ["admin"] } };
     categoryArchive: { operationType: "category.archive"; authorize: { roles: ["admin"] } };
@@ -1365,6 +1385,7 @@ export namespace Mosh {
     categorySummary: Category[];
     attachmentsForScope: Attachment[];
     filesForScope: FileRecord[];
+    mediaForScope: unknown;
     roomDirectory: MediaRoom[];
     onlineMembers: PresenceMember[];
     upcomingEvents: CalendarEvent[];
@@ -1382,6 +1403,7 @@ export namespace Mosh {
     categorySummary: void;
     attachmentsForScope: ScopeRef;
     filesForScope: ScopeRef;
+    mediaForScope: void;
     roomDirectory: void;
     onlineMembers: void;
     upcomingEvents: { now?: number } | void;

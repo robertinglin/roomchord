@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { channelReadTopic, directThreadReadTopic } from "@mtngg/sdk/browser";
 import { avatarForActor, canDeleteMessage, isMessageAuthor } from "@entities/chat/model/chatViewModel";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
+import { CustomMediaContext, useCustomMedia } from "@entities/chat/model/customMedia";
 import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiStore";
 import { MessageFeed, type MessageForwardStatus } from "@features/messages/ui/MessageFeed";
 import { VoiceRoomView } from "@features/voice-room/ui/VoiceRoomView";
@@ -108,6 +109,7 @@ export function ChatContent() {
   }, [live, roomName, view.activeChannel?.name, view.currentChannelId, view.showingDm]);
   const latestVisibleMessageId = view.feedMessages[view.feedMessages.length - 1]?.id;
   const justMarkedUnread = useRef<{ messageId: string; feedMessageId: string; topic?: string } | undefined>(undefined);
+  const customMedia = useCustomMedia(live);
   const attachments = useAttachments(live, {
     channelId: view.currentChannelId,
     committedDm: !view.showingDm || Boolean(view.currentThreadId && (live.state.directThreads?.[view.currentThreadId as ThreadId] || view.activeThread?.id === view.currentThreadId)),
@@ -244,6 +246,7 @@ export function ChatContent() {
   }
 
   return (
+    <CustomMediaContext.Provider value={customMedia}>
     <div style={{ position: "relative", display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, overflow: "hidden", height: "100%" }}>
       {directSession}
       <RoomRulesGate />
@@ -417,5 +420,6 @@ export function ChatContent() {
           threadCreation.resolve(id); setThreadCreation(undefined);
         }} /> : null}
     </div>
+    </CustomMediaContext.Provider>
   );
 }

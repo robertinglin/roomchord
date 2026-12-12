@@ -9,7 +9,7 @@
     "id": "gg.mtn.mosh",
     "name": "Mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-383b99990f0ed3157b734ce25ca0f1256255288b345298bcf30a5ace4e2523ca",
+    "protocolHash": "sha256-019581804b0afb70efaae4d5fd7e7acf4592ef9b0a747c028d56aa5a6cc20597",
     "publisher": {
       "id": "gg.mtn.schema",
       "name": "mtn Schema Builder",
@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-da46e9eb8cdc57c5f7a87e4fe2c18ccd9ca0caf0a6d10a57062dde1d42e06efe"
+      "integrity": "sha256-b0ea5e735c7675590e50f58fbb0d743a96f017611431117ec5ea55231e3a231a"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-af526743875022d5be8d4fd8ba13d5ab9d19c3a620bfa73c9d3b1957ead26bdd",
+        "integrity": "sha256-aa7bf6ffd289ebdfdf8d6852614ead3e8ce85e6df535f377d7f1e091d30288bc",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -41,8 +41,8 @@
     "compatibility": {
       "operationSchemaHash": "sha256-0051c52d24de6454bde9e20f6cc7c77f94bb9d6dc60db3b903e9dfb54b1ad8d4",
       "stateSchemaHash": "sha256-9d18cb41f3df706a302c8d7a6889ed020250c60445258a07fdd331df0e5a1942",
-      "pluginGraphHash": "sha256-c607ab63f2bc084e1b2d74e46118ce72c07f161f65f3d5f173e9e4f75ec7643d",
-      "compositionSchemaHash": "sha256-35ffd412dfb9a7a8466b5182fa9208aac8456d25adc478bbc4d938949c204fdb"
+      "pluginGraphHash": "sha256-77a96170b084a8f1ccdb5484e1b588c16855ba48b08e26bf548ed30d1d7e76fa",
+      "compositionSchemaHash": "sha256-bcf7f510d8a5d009c9223158b60aff8f370e902a736b11bcdba16dd387bf80f5"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -76,7 +76,7 @@
     "id": "gg.mtn.mosh.host",
     "appPackId": "gg.mtn.mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-383b99990f0ed3157b734ce25ca0f1256255288b345298bcf30a5ace4e2523ca",
+    "protocolHash": "sha256-019581804b0afb70efaae4d5fd7e7acf4592ef9b0a747c028d56aa5a6cc20597",
     "plugins": [
       {
         "id": "gg.mtn.mosh.plugin",
@@ -149,10 +149,16 @@
         "version": "1.0.0",
         "source": "workspace:@mtngg/base-plugins#channelsHostPlugin",
         "integrity": "sha256-261823a68fb028497a486c55d39f5a00db3cf8b379c9b2c80f9958d88f8443af"
+      },
+      {
+        "id": "gg.mtn.examples.plugins.custom-media",
+        "version": "1.0.0",
+        "source": "workspace:@mtngg/base-plugins#customMediaHostPlugin",
+        "integrity": "sha256-d4c0fb2134263cb76bd829f6ffa62bc5095f0b717e937e2243f2764834886513"
       }
     ],
     "compatibility": {
-      "pluginGraphHash": "sha256-c607ab63f2bc084e1b2d74e46118ce72c07f161f65f3d5f173e9e4f75ec7643d"
+      "pluginGraphHash": "sha256-77a96170b084a8f1ccdb5484e1b588c16855ba48b08e26bf548ed30d1d7e76fa"
     },
     "runtime": {
       "minMtnVersion": "0.1.0",
@@ -300,6 +306,12 @@
       "key": "channels",
       "id": "gg.mtn.examples.plugins.channels",
       "version": "1.0.0"
+    },
+    {
+      "kind": "mtn.registry-host-plugin",
+      "key": "customMedia",
+      "id": "gg.mtn.examples.plugins.custom-media",
+      "version": "1.0.0"
     }
   ],
   "playerPacks": [
@@ -321,12 +333,13 @@
         {
           "appPackId": "gg.mtn.mosh",
           "appPackRange": "^1.0.0",
-          "appProtocolHash": "sha256-383b99990f0ed3157b734ce25ca0f1256255288b345298bcf30a5ace4e2523ca",
+          "appProtocolHash": "sha256-019581804b0afb70efaae4d5fd7e7acf4592ef9b0a747c028d56aa5a6cc20597",
           "pluginIds": [
             "gg.mtn.examples.plugins.attachments",
             "gg.mtn.examples.plugins.calendar",
             "gg.mtn.examples.plugins.channels",
             "gg.mtn.examples.plugins.comments",
+            "gg.mtn.examples.plugins.custom-media",
             "gg.mtn.examples.plugins.embeds",
             "gg.mtn.examples.plugins.files",
             "gg.mtn.examples.plugins.media-rooms",
@@ -336,7 +349,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-35ffd412dfb9a7a8466b5182fa9208aac8456d25adc478bbc4d938949c204fdb"
+          "compositionSchemaHash": "sha256-bcf7f510d8a5d009c9223158b60aff8f370e902a736b11bcdba16dd387bf80f5"
         }
       ],
       "recommendedFor": {
@@ -4699,6 +4712,59 @@
             }
           }
         }
+      },
+      {
+        "key": "customMedia",
+        "id": "gg.mtn.examples.plugins.custom-media",
+        "version": "1.0.0",
+        "required": true,
+        "model": {
+          "kind": "mtn.primary-model.schema",
+          "schemaVersion": 1,
+          "state": {
+            "initial": {
+              "media": {},
+              "activity": []
+            }
+          },
+          "operations": {
+            "media.register": {
+              "payload": {},
+              "effects": [
+                {
+                  "kind": "createRecord",
+                  "collection": "media",
+                  "idPrefix": "media",
+                  "fields": {
+                    "scopeType": "$payload.scopeType",
+                    "scopeId": "$payload.scopeId",
+                    "mediaType": "$payload.mediaType",
+                    "name": "$payload.name",
+                    "reference": "$payload.reference",
+                    "render": "$payload.render",
+                    "description": "$payload.description",
+                    "createdBy": "$actor.memberId",
+                    "createdAt": "$createdAt"
+                  }
+                }
+              ]
+            },
+            "media.remove": {
+              "payload": {},
+              "effects": [
+                {
+                  "kind": "markRecord",
+                  "collection": "media",
+                  "id": "$payload.mediaId",
+                  "fields": {
+                    "removedAt": "$createdAt",
+                    "removedBy": "$actor.memberId"
+                  }
+                }
+              ]
+            }
+          }
+        }
       }
     ],
     "views": [
@@ -4729,6 +4795,12 @@
         "plugin": "files",
         "kind": "query",
         "query": "filesForScope"
+      },
+      {
+        "name": "mediaForScope",
+        "plugin": "customMedia",
+        "kind": "query",
+        "query": "mediaForScope"
       },
       {
         "name": "roomDirectory",
@@ -5932,6 +6004,68 @@
         }
       },
       {
+        "name": "mediaRegister",
+        "plugin": "customMedia",
+        "type": "media.register",
+        "payloadSchema": {
+          "required": {
+            "scopeType": {
+              "type": "string"
+            },
+            "scopeId": {
+              "type": "string"
+            },
+            "mediaType": {
+              "type": "string",
+              "enum": [
+                "emoji",
+                "sticker",
+                "gif",
+                "voice"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "object"
+            },
+            "render": {
+              "type": "object"
+            }
+          },
+          "optional": {
+            "description": {
+              "type": "string"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "payloadScopeTypeField": "scopeType",
+              "payloadScopeIdField": "scopeId",
+              "minimumLevel": "editor"
+            }
+          }
+        }
+      },
+      {
+        "name": "mediaRemove",
+        "plugin": "customMedia",
+        "type": "media.remove",
+        "payloadSchema": {
+          "required": {
+            "mediaId": {
+              "type": "string"
+            }
+          },
+          "authorize": {
+            "roles": [
+              "member"
+            ]
+          }
+        }
+      },
+      {
         "name": "categoryCreate",
         "plugin": "primary",
         "type": "category.create",
@@ -6979,7 +7113,7 @@
         }
       }
     },
-    "schemaHash": "sha256-35ffd412dfb9a7a8466b5182fa9208aac8456d25adc478bbc4d938949c204fdb"
+    "schemaHash": "sha256-bcf7f510d8a5d009c9223158b60aff8f370e902a736b11bcdba16dd387bf80f5"
   },
   "artifacts": {
     "composition": {
@@ -9954,6 +10088,66 @@
               "payloadScopeIdField": "scopeId",
               "minimumLevel": "editor"
             }
+          }
+        }
+      },
+      "mediaRegister": {
+        "plugin": "customMedia",
+        "type": "media.register",
+        "payloadSchema": {
+          "required": {
+            "scopeType": {
+              "type": "string"
+            },
+            "scopeId": {
+              "type": "string"
+            },
+            "mediaType": {
+              "type": "string",
+              "enum": [
+                "emoji",
+                "sticker",
+                "gif",
+                "voice"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "object"
+            },
+            "render": {
+              "type": "object"
+            }
+          },
+          "optional": {
+            "description": {
+              "type": "string"
+            }
+          },
+          "authorize": {
+            "scoped": {
+              "payloadScopeTypeField": "scopeType",
+              "payloadScopeIdField": "scopeId",
+              "minimumLevel": "editor"
+            }
+          }
+        }
+      },
+      "mediaRemove": {
+        "plugin": "customMedia",
+        "type": "media.remove",
+        "payloadSchema": {
+          "required": {
+            "mediaId": {
+              "type": "string"
+            }
+          },
+          "authorize": {
+            "roles": [
+              "member"
+            ]
           }
         }
       },
