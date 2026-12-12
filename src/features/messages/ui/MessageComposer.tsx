@@ -774,7 +774,7 @@ export function MessageComposer({
           </div>
           <CustomMediaPicker
             onEmoji={(item) => { insertText(`:${item.name}: `); setComposerEmojiOpen(false); }}
-            onSticker={mode === "dm" ? undefined : (item) => { setComposerEmojiOpen(false); void sendSticker(item); }}
+            onSticker={(item) => { setComposerEmojiOpen(false); void sendSticker(item); }}
           />
           <InlineEmojiPicker
             ariaLabel="Message emoji picker"

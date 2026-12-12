@@ -18,7 +18,6 @@ import { AttachmentList } from "@shared/ui/AttachmentList";
 import { useCustomMediaContext } from "@entities/chat/model/customMedia";
 import { CustomMediaImage } from "@entities/chat/ui/CustomMediaImage";
 
-// Direct messages don't carry custom media yet; only channel messages do.
 function stickerRefs(message: object): Array<{ mediaId: string; mediaType: string }> {
   const refs = (message as { customMediaRefs?: Array<{ mediaId: string; mediaType: string }> }).customMediaRefs;
   return Array.isArray(refs) ? refs : [];

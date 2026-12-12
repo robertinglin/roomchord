@@ -68,7 +68,7 @@ export function messageActions(input: ChatActionHandlersInput) {
 
   async function sendDirectMessageToThread(threadId: string, userIds: string[], body: string, attachmentIds: string[] = [], options: MessageSendOptions = {}) {
     if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
-    if (!hasMessageContent(body, attachmentIds)) throw sendRejected("Write a message or attach a file.");
+    if (!hasMessageContent(body, attachmentIds, options)) throw sendRejected("Write a message or attach a file.");
     const selectedThread = live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || state.directThreads?.[threadId as keyof typeof state.directThreads];
     {
       const payload = {
@@ -76,7 +76,8 @@ export function messageActions(input: ChatActionHandlersInput) {
         ...(selectedThread ? { threadId } : {}),
         ...((live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || view.activeThread)?.topicKey ? { topicKey: (live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || view.activeThread)!.topicKey } : {}),
         body,
-        attachmentIds
+        attachmentIds,
+        ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {})
       };
       await dispatchRecoverableMessage(live, "directMessageSend", payload, options);
       playSound("send");
@@ -157,7 +158,8 @@ export function messageActions(input: ChatActionHandlersInput) {
         topicKey: thread?.topicKey || directTarget?.topicKey || undefined,
         replyToId: replyToId as MessageId,
         body,
-        attachmentIds
+        attachmentIds,
+        ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {})
       }, options);
       return;
     }

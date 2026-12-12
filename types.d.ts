@@ -93,7 +93,7 @@ export namespace Mosh {
   /** From mtn.core direct messages. */
   export interface DirectThread { id: ThreadId; protocol?: string; userIds: MemberId[]; topicKey?: string; name?: string | null; ownerId?: MemberId; topic: string | null; createdAt: number; archivedAt: number | null; }
   /** Raw encrypted state shape from mtn.core direct messages. */
-  export interface DirectMessageRecord { id: MessageId; protocol?: string; threadId?: ThreadId; userIds?: MemberId[]; topicKey?: string; authorId?: MemberId; body?: string; reactions?: Reactions; embeds?: MessageEmbed[]; replyToId?: MessageId | null; attachmentIds?: string[]; forwardedFromId?: MessageId | null; forwardedFrom?: { kind: "channel" | "direct.thread"; scopeId: string; messageId: MessageId } | null; pinnedAt?: number | null; pinnedBy?: MemberId | null; editedAt?: number | null; editedBy?: MemberId | null; deletedAt?: number | null; deletedBy?: MemberId | null; createdAt?: number; encrypted?: boolean; giftWraps?: Record<string, unknown>; }
+  export interface DirectMessageRecord { id: MessageId; protocol?: string; threadId?: ThreadId; userIds?: MemberId[]; topicKey?: string; authorId?: MemberId; body?: string; reactions?: Reactions; embeds?: MessageEmbed[]; replyToId?: MessageId | null; attachmentIds?: string[]; customMediaRefs?: Array<{ mediaId: string; scopeType: string; scopeId: string; mediaType: "emoji" | "sticker" | "gif" | "voice" }>; forwardedFromId?: MessageId | null; forwardedFrom?: { kind: "channel" | "direct.thread"; scopeId: string; messageId: MessageId } | null; pinnedAt?: number | null; pinnedBy?: MemberId | null; editedAt?: number | null; editedBy?: MemberId | null; deletedAt?: number | null; deletedBy?: MemberId | null; createdAt?: number; encrypted?: boolean; giftWraps?: Record<string, unknown>; }
   /** Resolved frontend message from mtn.core direct messages. */
   export interface DirectMessage extends DirectMessageRecord { threadId: ThreadId; authorId: MemberId; body: string; reactions: Reactions; embeds: MessageEmbed[]; createdAt: number; encrypted?: false; }
   export interface RoomPresence { memberId?: MemberId; status?: string; activity?: string; updatedAt?: number; lastPingAt?: number; visible?: boolean; avatar?: string; avatarUrl?: string; profileImageUrl?: string; serviceHealth?: { state: "connecting" | "loading-model" | "ready" | "degraded" | "stopping"; model?: "loading" | "ready" | "degraded" | "lazy"; queueSaturated?: boolean }; }
@@ -853,8 +853,9 @@ export namespace Mosh {
      * replyToId: string
      * attachmentIds: array
      * forwardedFromId: string
+     * customMediaRefs: array
      */
-    directMessageSend: { userIds: MemberId[]; body: string; topicKey?: string; threadId?: ThreadId; replyToId?: MessageId; attachmentIds?: string[]; forwardedFromId?: string };
+    directMessageSend: { userIds: MemberId[]; body: string; topicKey?: string; threadId?: ThreadId; replyToId?: MessageId; attachmentIds?: string[]; forwardedFromId?: string; customMediaRefs?: { [key: string]: unknown }[] };
     /**
      * Requires `member` role.
      * userIds: array
@@ -863,8 +864,9 @@ export namespace Mosh {
      * topicKey: string
      * threadId: string
      * attachmentIds: array
+     * customMediaRefs: array
      */
-    directMessageReply: { userIds: MemberId[]; body: string; replyToId: MessageId; topicKey?: string; threadId?: ThreadId; attachmentIds?: string[] };
+    directMessageReply: { userIds: MemberId[]; body: string; replyToId: MessageId; topicKey?: string; threadId?: ThreadId; attachmentIds?: string[]; customMediaRefs?: { [key: string]: unknown }[] };
     /**
      * Requires `member` role.
      * messageId: string
