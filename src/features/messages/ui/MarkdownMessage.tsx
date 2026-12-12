@@ -175,6 +175,9 @@ function Inline({
         const embed = token.embed && token.embed.provider !== "link" ? token.embed : undefined;
         const title = embed ? embedTitle(embed) : token.text;
         const canFullscreen = Boolean(embed && embedSupportsFullscreenDialog(embed));
+        // An image or GIF link shows as the picture itself in the embed stack, so
+        // its URL and "Image:" label are left out of the text.
+        if (embed && embed.renderMode === "image" && embedSourceUrl(embed)) return null;
         if (!embed) {
           return (
             <a key={index} href={token.url} target="_blank" rel="noreferrer">

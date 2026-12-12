@@ -12,6 +12,11 @@ export type RoomHistoryState = {
 };
 export type RoomHistoryScopeType = "channel" | "thread" | "direct.thread";
 
+const PAGE_SIZE = 50;
+// Sorts after every HLC ("<15 digits>:<6 digits>:<device>"), so a page before
+// it is the newest page.
+const LATEST_HLC = "~";
+
 function recordsFromResponse(response: EncryptedEventResponse) {
   return (response.records || []).filter((record): record is Record<string, unknown> => Boolean(record) && typeof record === "object" && !Array.isArray(record));
 }
@@ -21,7 +26,9 @@ export function useRoomHistory(live: Room<Mosh>, scopeId?: string, scopeType: Ro
   const [cursor, setCursor] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [hasMore, setHasMore] = useState(true);
+  // Unknown until the first page answers, so the button never flashes for an
+  // empty or short channel.
+  const [hasMore, setHasMore] = useState(false);
   const request = useRef<AbortController | undefined>(undefined);
 
   useEffect(() => {
@@ -30,7 +37,16 @@ export function useRoomHistory(live: Room<Mosh>, scopeId?: string, scopeType: Ro
     setCursor(undefined);
     setLoading(false);
     setError(undefined);
-    setHasMore(true);
+    setHasMore(false);
+    // Ask the relay for the newest page right away: its cursor says whether
+    // anything older exists, so "Load older" shows only when it can load more.
+    if (scopeId) void run((signal) => live.loadRoomHistory({
+      scope: { scopeType, scopeId },
+      beforeHlc: LATEST_HLC,
+      limit: PAGE_SIZE,
+      timeoutMs: 10_000,
+      signal
+    }), true);
     return () => {
       request.current?.abort();
       request.current = undefined;
@@ -55,6 +71,8 @@ export function useRoomHistory(live: Room<Mosh>, scopeId?: string, scopeType: Ro
       if (controller.signal.aborted) return;
       console.warn("Loading room history failed:", reason);
       setError("Couldn't load older messages.");
+      // Keep the Retry button reachable after a failed request.
+      setHasMore(true);
     }).finally(() => {
       if (request.current === controller) { request.current = undefined; setLoading(false); }
     });
@@ -63,8 +81,8 @@ export function useRoomHistory(live: Room<Mosh>, scopeId?: string, scopeType: Ro
   function loadOlder() {
     return run((signal) => live.loadRoomHistory({
       scope: { scopeType, scopeId: scopeId! },
-      ...(cursor ? { beforeHlc: cursor } : {}),
-      limit: 50,
+      beforeHlc: cursor || LATEST_HLC,
+      limit: PAGE_SIZE,
       timeoutMs: 10_000,
       signal
     }));
