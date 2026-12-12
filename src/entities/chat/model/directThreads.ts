@@ -1,6 +1,6 @@
 import type { DirectThread } from "@entities/chat/model/types";
 
-function visibleUserIds(thread: DirectThread, currentUserId?: string) {
+export function visibleUserIds(thread: DirectThread, currentUserId?: string) {
   return (thread.userIds || []).filter((id) => id !== currentUserId);
 }
 

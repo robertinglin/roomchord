@@ -555,7 +555,33 @@ export function MessageComposer({
     }
   }
 
+  // Wrap the selection (or place an empty pair at the caret) in a format marker.
+  function wrapSelection(marker: string) {
+    if (editorDisabled) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.focus();
+    const selection = window.getSelection();
+    const selected = selection && editor.contains(selection.anchorNode) ? selection.toString() : "";
+    document.execCommand("insertText", false, `${marker}${selected}${marker}`);
+    if (!selected) for (let step = 0; step < marker.length; step += 1) selection?.modify?.("move", "backward", "character");
+    refreshContentState();
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const formatKey = (event.ctrlKey || event.metaKey) && !event.altKey ? event.key.toLowerCase() : "";
+    const formatMarker = formatKey === "b" && !event.shiftKey ? "**"
+      : formatKey === "i" && !event.shiftKey ? "*"
+      : formatKey === "u" && !event.shiftKey ? "__"
+      : formatKey === "e" && !event.shiftKey ? "`"
+      : formatKey === "x" && event.shiftKey ? "~~"
+      : formatKey === "s" && event.shiftKey ? "||"
+      : "";
+    if (formatMarker) {
+      event.preventDefault();
+      wrapSelection(formatMarker);
+      return;
+    }
     if (mentionMenuOpen) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();

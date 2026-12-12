@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { ChatPresenceRail } from "@widgets/chat-shell/ui/ChatPresenceRail";
 import { authoritativeMemberOptions, avatarForActor } from "@entities/chat/model/chatViewModel";
@@ -22,6 +22,8 @@ import { PersonalProductivityPanel } from "@features/personal-productivity/ui/Pe
 import type { MediaRoom } from "@entities/chat/model/types";
 import { InviteDialog, type InviteTarget } from "@features/management/ui/InviteDialog";
 import { Modal } from "@shared/ui/Modal";
+import { QuickSwitcher, type QuickSwitchItem } from "@features/quick-switcher/ui/QuickSwitcher";
+import { threadTitle, visibleUserIds } from "@entities/chat/model/directThreads";
 import { ContactsPanel } from "@features/contacts/ui/ContactsPanel";
 import { CallHistoryPanel } from "@features/voice-room/ui/CallHistoryPanel";
 import { ActivityInbox } from "@features/notifications/ui/ActivityInbox";
@@ -115,6 +117,42 @@ export function ChatSidebar({
   const sidebarChannels = view.channels.filter((channel) =>
     !channel.categoryId || !knownCategoryIds.has(channel.categoryId) || visibleCategoryIds.has(channel.categoryId)
   );
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  useEffect(() => {
+    function openSwitcher(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSwitcherOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", openSwitcher);
+    return () => window.removeEventListener("keydown", openSwitcher);
+  }, []);
+  const switchItems = useMemo<QuickSwitchItem[]>(() => {
+    const items: QuickSwitchItem[] = sidebarChannels
+      .filter((channel) => !channel.archivedAt)
+      .map((channel) => ({ id: channel.id, kind: "channel", label: channel.name || channel.id, hint: channel.kind === "voice-text" || channel.kind === "stage" ? "Voice channel" : undefined, unread: view.unreadCounts?.[channel.id] || 0 }));
+    const directPartners = new Set<string>();
+    if (view.actorCanReceiveDirectMessages) {
+      for (const thread of view.threads) {
+        const others = visibleUserIds(thread, live.actor.memberId);
+        if (others.length === 1) directPartners.add(others[0]);
+        items.push({ id: thread.id, kind: "dm", label: threadTitle(thread, view.memberNamesById, live.actor.memberId), unread: view.unreadCounts?.[thread.id] || 0 });
+      }
+      for (const option of authoritativeMemberOptions(live.state, view.memberNamesById)) {
+        if (option.id === live.actor.memberId || directPartners.has(option.id)) continue;
+        items.push({ id: option.id, kind: "member", label: option.name || option.id });
+      }
+    }
+    return items;
+  }, [sidebarChannels, view.threads, view.unreadCounts, view.memberNamesById, view.actorCanReceiveDirectMessages, live.state, live.actor.memberId]);
+
+  function quickSwitch(item: QuickSwitchItem) {
+    if (item.kind === "channel") { ui.selectChannel(item.id); handleNavigate(); return; }
+    if (item.kind === "dm") { ui.showDirectThread(item.id); ui.selectDirectThread(item.id); handleNavigate(); return; }
+    void Promise.resolve(actions.openDirectThreadForMember(item.id)).then(handleNavigate).catch(failNavigation);
+  }
+
   function closeSidebar() {
     onClose?.();
   }
@@ -378,6 +416,7 @@ export function ChatSidebar({
       }
     />
     {invite ? <InviteDialog target={invite.target} onClose={() => setInvite(undefined)} /> : null}
+    {switcherOpen ? <QuickSwitcher items={switchItems} onSelect={quickSwitch} onClose={() => setSwitcherOpen(false)} /> : null}
     {contactsOpen ? <Modal open title="Friends and contacts" description="Manage account contacts and private conversations." icon={<span aria-hidden="true">@</span>} onClose={() => setContactsOpen(false)} footer={<Button onClick={() => setContactsOpen(false)}>Close</Button>}>
       <ContactsPanel social={social} onMessage={(memberId) => { void Promise.resolve(actions.openDirectThreadForMember(memberId)).catch(failNavigation); setContactsOpen(false); handleNavigate(); }}
         onOpenRoom={(id) => { void social.openRoom(id).catch(failNavigation); }}

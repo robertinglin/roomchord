@@ -20,6 +20,7 @@ import { mentionSegments, renderMentionNames } from "@entities/chat/model/mentio
 import { CloseIcon, MaximizeIcon } from "@shared/ui/Icons";
 import { MemberContextMenu } from "@shared/ui/MemberContextMenu";
 import { BotBadge } from "@shared/ui/BotBadge";
+import { hasInlineFormat, parseInlineFormat, type InlineFormatNode } from "@features/messages/model/inlineFormat";
 
 const SINGLE_EMOJI_RE = /^(?:[\d#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u;
 
@@ -83,6 +84,43 @@ function InlineText({
   );
 }
 
+type InlineTextProps = Omit<Parameters<typeof InlineText>[0], "value">;
+
+function Spoiler({ children }: { children: React.ReactNode }) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <span
+      className={revealed ? "message-spoiler revealed" : "message-spoiler"}
+      role={revealed ? undefined : "button"}
+      tabIndex={revealed ? undefined : 0}
+      aria-label={revealed ? undefined : "Spoiler, select to reveal"}
+      onClick={() => setRevealed(true)}
+      onKeyDown={(event) => { if (!revealed && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setRevealed(true); } }}
+    >
+      <span aria-hidden={!revealed}>{children}</span>
+    </span>
+  );
+}
+
+function FormattedNodes({ nodes, textProps }: { nodes: InlineFormatNode[]; textProps: InlineTextProps }): React.ReactElement {
+  return <>{nodes.map((node, index) => {
+    switch (node.type) {
+      case "text": return <InlineText key={index} {...textProps} value={node.value} />;
+      case "code": return <code key={index} className="message-inline-code">{node.value}</code>;
+      case "bold": return <strong key={index}><FormattedNodes nodes={node.children} textProps={textProps} /></strong>;
+      case "italic": return <em key={index}><FormattedNodes nodes={node.children} textProps={textProps} /></em>;
+      case "underline": return <u key={index}><FormattedNodes nodes={node.children} textProps={textProps} /></u>;
+      case "strike": return <s key={index}><FormattedNodes nodes={node.children} textProps={textProps} /></s>;
+      case "spoiler": return <Spoiler key={index}><FormattedNodes nodes={node.children} textProps={textProps} /></Spoiler>;
+    }
+  })}</>;
+}
+
+function FormattedText({ value, ...textProps }: Parameters<typeof InlineText>[0]) {
+  if (!hasInlineFormat(value)) return <InlineText {...textProps} value={value} />;
+  return <FormattedNodes nodes={parseInlineFormat(value)} textProps={textProps} />;
+}
+
 function Inline({
   currentUserId,
   memberNamesById,
@@ -105,7 +143,7 @@ function Inline({
         if (token.type !== "link") {
           return (
             <React.Fragment key={index}>
-              <InlineText
+              <FormattedText
                 currentUserId={currentUserId}
                 memberNamesById={memberNamesById}
                 memberKindsById={memberKindsById}
