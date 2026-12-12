@@ -50,10 +50,10 @@ export function ManageChannelsTab({
   onArchiveChannel: (id: string) => void;
   onArchiveCategory?: (id: string) => void;
   onCreateCategory?: (input: { name: string; position?: number }) => void;
-  onCreateChannel: (input: { name: string; topic?: string; group?: string; categoryId?: string; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
+  onCreateChannel: (input: { name: string; topic?: string; group?: string; categoryId?: string; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[]; ageRestricted?: boolean }) => void;
   onReorderCategory?: (id: string, position: number) => void;
   onUpdateCategory?: (id: string, input: { name?: string; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
-  onUpdateChannel: (id: string, input: { name?: string; topic?: string | null; group?: string | null; categoryId?: string | null; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) => void;
+  onUpdateChannel: (id: string, input: { name?: string; topic?: string | null; group?: string | null; categoryId?: string | null; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[]; ageRestricted?: boolean }) => void;
 }) {
   const [channelName, setChannelName] = useState("");
   const [channelTopic, setChannelTopic] = useState("");
@@ -68,6 +68,7 @@ export function ManageChannelsTab({
   const [editChannelGroup, setEditChannelGroup] = useState("");
   const [editChannelCategoryId, setEditChannelCategoryId] = useState("");
   const [editChannelVisibility, setEditChannelVisibility] = useState<ChannelVisibility>("public");
+  const [editChannelAgeRestricted, setEditChannelAgeRestricted] = useState(false);
   const [editChannelAllowedRoleIds, setEditChannelAllowedRoleIds] = useState("");
   const [editChannelAllowedMemberIds, setEditChannelAllowedMemberIds] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -116,6 +117,7 @@ export function ManageChannelsTab({
     setEditChannelGroup(channel.group || "");
     setEditChannelCategoryId(channel.categoryId || "");
     setEditChannelVisibility(channel.visibility || "public");
+    setEditChannelAgeRestricted(Boolean((channel as { ageRestricted?: boolean }).ageRestricted));
     setEditChannelAllowedRoleIds((channel.allowedRoleIds || []).join(", "));
     setEditChannelAllowedMemberIds((channel.allowedMemberIds || []).join(", "));
     setModalMode("edit");
@@ -144,6 +146,7 @@ export function ManageChannelsTab({
       group: optionalChannelGroup(editChannelGroup) || null,
       categoryId: editChannelCategoryId || null,
       visibility: editChannelVisibility,
+      ageRestricted: editChannelAgeRestricted,
       ...access
     });
     closeChannelModal();
@@ -382,6 +385,11 @@ export function ManageChannelsTab({
               <option value="public">Public</option>
               <option value="private">Private</option>
             </select>
+          </label>
+          <label {...stylex.props(field.field)}>
+            <span {...stylex.props(field.label)}>Age-restricted</span>
+            <input type="checkbox" aria-label="Manage channel age-restricted" checked={editChannelAgeRestricted} onChange={(event) => setEditChannelAgeRestricted(event.target.checked)} />
+            <small>Members confirm they are 18 or older before viewing.</small>
           </label>
           {editChannelVisibility === "private" ? (
             <>

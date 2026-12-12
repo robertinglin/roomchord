@@ -4177,3 +4177,9 @@ textarea {
 .message-timestamp { padding: 0 3px; border-radius: 4px; background: color-mix(in oklab, currentColor 10%, transparent); }
 .sidebar-hide-muted { display: block; width: calc(100% - 16px); margin: 4px 8px 2px; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; text-align: left; cursor: pointer; }
 .sidebar-hide-muted:hover, .sidebar-hide-muted:focus-visible { background: color-mix(in oklab, currentColor 8%, transparent); color: inherit; }
+
+/* Age-restricted channel gate */
+.age-gate { margin: auto; max-width: 420px; padding: 32px 24px; text-align: center; display: grid; gap: 12px; }
+.age-gate h2 { margin: 0; font-size: 18px; }
+.age-gate p { margin: 0; color: var(--muted); }
+.age-gate-actions { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }

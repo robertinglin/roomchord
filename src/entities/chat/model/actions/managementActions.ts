@@ -108,7 +108,7 @@ export function managementActions(input: ChatActionHandlersInput) {
     return channelId;
   }
 
-  async function updateTextChannel(channelId: string, channel: { name?: string; topic?: string | null; group?: string | null; categoryId?: string | null; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[] }) {
+  async function updateTextChannel(channelId: string, channel: { name?: string; topic?: string | null; group?: string | null; categoryId?: string | null; position?: number; visibility?: ChannelVisibility; allowedRoleIds?: string[]; allowedMemberIds?: string[]; ageRestricted?: boolean }) {
     const current = input.live.state.channels.find((item) => item.id === channelId);
     const currentCategoryId = current?.categoryId || null;
     const visibility = channel.visibility ?? current?.visibility ?? "public";
@@ -131,7 +131,8 @@ export function managementActions(input: ChatActionHandlersInput) {
         visibility,
         requiredRole: isPrivate ? "__private__" : "member",
         allowedRoleIds: isPrivate ? [...new Set(["admin", "owner", ...allowedRoleIds])] : [],
-        allowedMemberIds: isPrivate ? allowedMemberIds : []
+        allowedMemberIds: isPrivate ? allowedMemberIds : [],
+        ageRestricted: channel.ageRestricted ?? Boolean((current as { ageRestricted?: boolean } | undefined)?.ageRestricted)
       });
     } catch (error) {
       if (changesParent) {

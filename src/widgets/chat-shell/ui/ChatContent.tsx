@@ -4,6 +4,7 @@ import { avatarForActor, canDeleteMessage, isMessageAuthor } from "@entities/cha
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
 import { CustomMediaContext, useCustomMedia } from "@entities/chat/model/customMedia";
 import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiStore";
+import { AgeGate, ageGateConfirmed } from "@features/channel-navigation/ui/AgeGate";
 import { MessageFeed, type MessageForwardStatus } from "@features/messages/ui/MessageFeed";
 import { VoiceRoomView } from "@features/voice-room/ui/VoiceRoomView";
 import type { VoiceReportContext } from "@features/voice-room/model/types";
@@ -39,6 +40,10 @@ function activeScreenShareForRoom(screenShares: ScreenShare[], roomId?: string) 
 export function ChatContent() {
   const { actions, directCalls, live, media, mediaDevices, notificationPreferences, productivity, social, voiceListeners, roomName, view } = useChatRuntime();
   const ui = useChatUiActions();
+  const [ageGateTick, setAgeGateTick] = useState(0);
+  const ageGateChannel = !view.showingDm && view.activeChannel && (view.activeChannel as { ageRestricted?: boolean }).ageRestricted
+    && !ageGateConfirmed(String(roomName), String(view.activeChannel.id)) ? view.activeChannel : undefined;
+  void ageGateTick;
   const composerFocusKey = useChatUiStore((value) => value.composerFocusKey);
   const heldDirectCallRoomId = useChatUiStore((value) => value.heldDirectCallRoomId);
   const heldMediaRoomIds = useChatUiStore((value) => value.heldMediaRoomIds);
@@ -254,7 +259,7 @@ export function ChatContent() {
       {joinedRoomAudio}
       <ConversationCommands />
       {attachments.draftStorageError ? <small role="status">{attachments.draftStorageError}</small> : null}
-      <MessageFeed
+      {ageGateChannel ? <AgeGate roomId={String(roomName)} channelId={String(ageGateChannel.id)} channelName={String(ageGateChannel.name || ageGateChannel.id)} onConfirm={() => setAgeGateTick((tick) => tick + 1)} /> : <MessageFeed
       title={view.feedTitle}
       subtitle={view.feedSubtitle}
       messages={view.feedMessages}
@@ -409,7 +414,7 @@ export function ChatContent() {
         ? Boolean(message.userIds?.includes(live.actor.memberId))
         : canDeleteMessage(live.actor, message, live.can("messagePin"))}
       canEditMessage={(message) => isMessageAuthor(live.actor, message)}
-      />
+      />}
       </>}
       {reportedMessage ? <ReportMessageDialog targetMemberId={reportedMessage.authorId} scopeId={reportedMessage.commentThreadId || reportedMessage.threadId || ("channelId" in reportedMessage ? reportedMessage.channelId : view.currentChannelId)} references={[String(reportedMessage.id)]} onClose={() => setReportedMessage(undefined)} /> : null}
       {reportedVoice ? <ReportMessageDialog {...reportedVoice} onClose={() => setReportedVoice(undefined)} /> : null}

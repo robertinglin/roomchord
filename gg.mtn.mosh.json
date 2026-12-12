@@ -9,7 +9,7 @@
     "id": "gg.mtn.mosh",
     "name": "Mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-b2da88a68959011bd03a6d6444e323dd99948c777f86e4e182eb2f2bae2b8d30",
+    "protocolHash": "sha256-54f0eae5e6165b645e3850290748ef38d3ab81cbb622c7a60cdb99f3807c81ef",
     "publisher": {
       "id": "gg.mtn.schema",
       "name": "mtn Schema Builder",
@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-631a9d6c9e25e32427b1ce8b03588601b70cef816adebdc06a98fba47cb71d91"
+      "integrity": "sha256-7ceec3bc327c9c34f5ca73334ae8346446cc7214bba58206b0f3a706017e4d48"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-9e6e3a5318ff86fc2c0b962edbf9c68af71a84119e7f0b0e28351efbd5eb3772",
+        "integrity": "sha256-b0910c686f25ef2c677e368cfade9f8b73874fc0bd2f5df83c5d283284634797",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -39,10 +39,10 @@
       }
     ],
     "compatibility": {
-      "operationSchemaHash": "sha256-5dfb9f70b47d2df21800770ba8aba0100de90a9396cab63b7bbc09eb4b01a753",
+      "operationSchemaHash": "sha256-1d2574e06ca9afe8194355e7310a134f0c686568c3bd3f79c6ac083f5038c055",
       "stateSchemaHash": "sha256-9d18cb41f3df706a302c8d7a6889ed020250c60445258a07fdd331df0e5a1942",
-      "pluginGraphHash": "sha256-32a633e39db955b665341059dca1cd46e026c93a2f90e2639d4de699b41a695c",
-      "compositionSchemaHash": "sha256-a0bbd248e04fbda7222d574c49f45fb2c8bd15acbd5e4eca99c3d44b8460c820"
+      "pluginGraphHash": "sha256-bc6ebc35ceb3dfc1ec29863be3aa26a91c111d231c8fa4f623f181fcf0380948",
+      "compositionSchemaHash": "sha256-1c55e78f6f504a55a23724a3adb8e811b6b7f780546dab8a9c68324f6ba6a04f"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -76,7 +76,7 @@
     "id": "gg.mtn.mosh.host",
     "appPackId": "gg.mtn.mosh",
     "version": "1.0.0",
-    "protocolHash": "sha256-b2da88a68959011bd03a6d6444e323dd99948c777f86e4e182eb2f2bae2b8d30",
+    "protocolHash": "sha256-54f0eae5e6165b645e3850290748ef38d3ab81cbb622c7a60cdb99f3807c81ef",
     "plugins": [
       {
         "id": "gg.mtn.mosh.plugin",
@@ -158,7 +158,7 @@
       }
     ],
     "compatibility": {
-      "pluginGraphHash": "sha256-32a633e39db955b665341059dca1cd46e026c93a2f90e2639d4de699b41a695c"
+      "pluginGraphHash": "sha256-bc6ebc35ceb3dfc1ec29863be3aa26a91c111d231c8fa4f623f181fcf0380948"
     },
     "runtime": {
       "minMtnVersion": "0.1.0",
@@ -333,7 +333,7 @@
         {
           "appPackId": "gg.mtn.mosh",
           "appPackRange": "^1.0.0",
-          "appProtocolHash": "sha256-b2da88a68959011bd03a6d6444e323dd99948c777f86e4e182eb2f2bae2b8d30",
+          "appProtocolHash": "sha256-54f0eae5e6165b645e3850290748ef38d3ab81cbb622c7a60cdb99f3807c81ef",
           "pluginIds": [
             "gg.mtn.examples.plugins.attachments",
             "gg.mtn.examples.plugins.calendar",
@@ -349,7 +349,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-a0bbd248e04fbda7222d574c49f45fb2c8bd15acbd5e4eca99c3d44b8460c820"
+          "compositionSchemaHash": "sha256-1c55e78f6f504a55a23724a3adb8e811b6b7f780546dab8a9c68324f6ba6a04f"
         }
       ],
       "recommendedFor": {
@@ -912,6 +912,9 @@
                     "max": 240
                   },
                   "max": 128
+                },
+                "ageRestricted": {
+                  "type": "boolean"
                 }
               },
               "additional": false
@@ -932,6 +935,7 @@
                   "visibility": "$payload.visibility",
                   "allowedRoleIds": "$payload.allowedRoleIds",
                   "allowedMemberIds": "$payload.allowedMemberIds",
+                  "ageRestricted": "$payload.ageRestricted",
                   "requiredRole": "$payload.requiredRole",
                   "scopeType": "channel",
                   "scopeId": "$payload.channelId",
@@ -1016,6 +1020,9 @@
                     "max": 240
                   },
                   "max": 128
+                },
+                "ageRestricted": {
+                  "type": "boolean"
                 }
               },
               "additional": false
@@ -1037,6 +1044,7 @@
                   "requiredRole": "$payload.requiredRole",
                   "allowedRoleIds": "$payload.allowedRoleIds",
                   "allowedMemberIds": "$payload.allowedMemberIds",
+                  "ageRestricted": "$payload.ageRestricted",
                   "updatedAt": "$createdAt"
                 },
                 "activity": "updated record"
@@ -7153,7 +7161,7 @@
         }
       }
     },
-    "schemaHash": "sha256-a0bbd248e04fbda7222d574c49f45fb2c8bd15acbd5e4eca99c3d44b8460c820"
+    "schemaHash": "sha256-1c55e78f6f504a55a23724a3adb8e811b6b7f780546dab8a9c68324f6ba6a04f"
   },
   "artifacts": {
     "composition": {
@@ -7613,6 +7621,9 @@
                   "max": 240
                 },
                 "max": 128
+              },
+              "ageRestricted": {
+                "type": "boolean"
               }
             },
             "additional": false
@@ -7633,6 +7644,7 @@
                 "visibility": "$payload.visibility",
                 "allowedRoleIds": "$payload.allowedRoleIds",
                 "allowedMemberIds": "$payload.allowedMemberIds",
+                "ageRestricted": "$payload.ageRestricted",
                 "requiredRole": "$payload.requiredRole",
                 "scopeType": "channel",
                 "scopeId": "$payload.channelId",
@@ -7717,6 +7729,9 @@
                   "max": 240
                 },
                 "max": 128
+              },
+              "ageRestricted": {
+                "type": "boolean"
               }
             },
             "additional": false
@@ -7738,6 +7753,7 @@
                 "requiredRole": "$payload.requiredRole",
                 "allowedRoleIds": "$payload.allowedRoleIds",
                 "allowedMemberIds": "$payload.allowedMemberIds",
+                "ageRestricted": "$payload.ageRestricted",
                 "updatedAt": "$createdAt"
               },
               "activity": "updated record"

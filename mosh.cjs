@@ -247,6 +247,7 @@ const operations = {
         requiredRole: p.string({ max: 120 }),
         allowedRoleIds: p.array(p.string({ max: 120 }), { max: 64 }).optional(),
         allowedMemberIds: p.array(p.string({ max: 240 }), { max: 128 }).optional(),
+        ageRestricted: p.boolean().optional(),
       },
     },
     ({ ref, fx }) => ({
@@ -262,6 +263,7 @@ const operations = {
             visibility: ref.payload("visibility"),
             allowedRoleIds: ref.payload("allowedRoleIds"),
             allowedMemberIds: ref.payload("allowedMemberIds"),
+            ageRestricted: ref.payload("ageRestricted"),
             requiredRole: ref.payload("requiredRole"),
             scopeType: "channel",
             scopeId: ref.payload("channelId"),
@@ -296,6 +298,7 @@ const operations = {
         requiredRole: p.string({ max: 120 }).optional(),
         allowedRoleIds: p.array(p.string({ max: 120 }), { max: 64 }).optional(),
         allowedMemberIds: p.array(p.string({ max: 240 }), { max: 128 }).optional(),
+        ageRestricted: p.boolean().optional(),
       },
     },
     ({ ref, fx }) => ({
@@ -312,6 +315,7 @@ const operations = {
             requiredRole: ref.payload("requiredRole"),
             allowedRoleIds: ref.payload("allowedRoleIds"),
             allowedMemberIds: ref.payload("allowedMemberIds"),
+            ageRestricted: ref.payload("ageRestricted"),
             updatedAt: ref.now(),
           },
           activity: "updated record",

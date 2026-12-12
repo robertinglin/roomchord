@@ -133,6 +133,7 @@ export namespace Mosh {
    * From primary model collection `channels`.
    */
   export interface Channel {
+    ageRestricted: boolean;
     allowedMemberIds: string[];
     allowedRoleIds: string[];
     archivedAt: null | number;
@@ -609,8 +610,9 @@ export namespace Mosh {
      * visibility: enum
      * allowedRoleIds: array, <= 64
      * allowedMemberIds: array, <= 128
+     * ageRestricted: boolean
      */
-    channelCreate: { channelId: ChannelId; name: string; requiredRole: string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
+    channelCreate: { channelId: ChannelId; name: string; requiredRole: string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; allowedRoleIds?: string[]; allowedMemberIds?: string[]; ageRestricted?: boolean };
     /**
      * Requires `moderator` role.
      * channelId: string, <= 200
@@ -623,8 +625,9 @@ export namespace Mosh {
      * requiredRole: string, <= 120
      * allowedRoleIds: array, <= 64
      * allowedMemberIds: array, <= 128
+     * ageRestricted: boolean
      */
-    channelRename: { channelId: ChannelId; name?: null | string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; requiredRole?: string; allowedRoleIds?: string[]; allowedMemberIds?: string[] };
+    channelRename: { channelId: ChannelId; name?: null | string; topic?: null | string; group?: null | string; categoryId?: null | string; position?: number; visibility?: "public" | "private"; requiredRole?: string; allowedRoleIds?: string[]; allowedMemberIds?: string[]; ageRestricted?: boolean };
     /**
      * Requires `moderator` role.
      * channelId: string, <= 200
