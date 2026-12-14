@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-7ceec3bc327c9c34f5ca73334ae8346446cc7214bba58206b0f3a706017e4d48"
+      "integrity": "sha256-4059e8b48fb6d247e89a157f68b1d49a835dcb1236e0df7d3f64403450ac2588"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-b0910c686f25ef2c677e368cfade9f8b73874fc0bd2f5df83c5d283284634797",
+        "integrity": "sha256-3d11970df754817c18d15fa6cdcfa475938888f7cc38671fc3eaa0b01ed1720d",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -42,7 +42,7 @@
       "operationSchemaHash": "sha256-1d2574e06ca9afe8194355e7310a134f0c686568c3bd3f79c6ac083f5038c055",
       "stateSchemaHash": "sha256-9d18cb41f3df706a302c8d7a6889ed020250c60445258a07fdd331df0e5a1942",
       "pluginGraphHash": "sha256-bc6ebc35ceb3dfc1ec29863be3aa26a91c111d231c8fa4f623f181fcf0380948",
-      "compositionSchemaHash": "sha256-1c55e78f6f504a55a23724a3adb8e811b6b7f780546dab8a9c68324f6ba6a04f"
+      "compositionSchemaHash": "sha256-47d4e58061b2e6b654bc05610a701ce44aa202a030fb0060a6a6c03a311df47c"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -349,7 +349,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-1c55e78f6f504a55a23724a3adb8e811b6b7f780546dab8a9c68324f6ba6a04f"
+          "compositionSchemaHash": "sha256-47d4e58061b2e6b654bc05610a701ce44aa202a030fb0060a6a6c03a311df47c"
         }
       ],
       "recommendedFor": {
@@ -6901,9 +6901,6 @@
         ]
       }
     ],
-    "sharedFrontend": {
-      "enabled": true
-    },
     "notifications": {
       "schemaVersion": 1,
       "definitions": {
@@ -7161,7 +7158,7 @@
         }
       }
     },
-    "schemaHash": "sha256-1c55e78f6f504a55a23724a3adb8e811b6b7f780546dab8a9c68324f6ba6a04f"
+    "schemaHash": "sha256-47d4e58061b2e6b654bc05610a701ce44aa202a030fb0060a6a6c03a311df47c"
   },
   "artifacts": {
     "composition": {

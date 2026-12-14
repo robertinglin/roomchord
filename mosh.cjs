@@ -1067,7 +1067,6 @@ const app = defineApp({
   packageRoot,
   exportPrefix: "mosh",
   constantPrefix: "MOSH",
-  sharedFrontend: { enabled: true },
   frontend: {
     backgroundColor: "oklch(0.205 0.008 260)",
     icon: "icon.svg",
