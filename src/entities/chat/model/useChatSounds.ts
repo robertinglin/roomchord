@@ -39,10 +39,12 @@ export function useChatSounds(input: Input) {
       // Old messages arriving late (history pages, bundles) stay silent.
       if (Number(message.createdAt || 0) < sessionStart.current - 60_000) continue;
       if (message.authorId === input.actorId || (message.authorId && input.blockedMemberIds.includes(message.authorId))) continue;
+      // Like Discord, nothing plays for the conversation you're already looking at.
+      const onScreen = (message.channelId || message.threadId) === input.visibleMessageScope && !(typeof document !== "undefined" && document.hidden);
+      if (onScreen) continue;
       const body = message.body || "";
       if (parseMentionedMemberIds(body).includes(input.actorId) || GROUP_MENTION_RE.test(body)) cue = "mention";
-      else if (!cue && (message.channelId || message.threadId) !== input.visibleMessageScope) cue = "message";
-      else if (!cue && typeof document !== "undefined" && document.hidden) cue = "message";
+      else if (!cue) cue = "message";
     }
     if (cue) playSound(cue);
   }, [input.state, input.actorId, input.blockedMemberIds, input.visibleMessageScope]);

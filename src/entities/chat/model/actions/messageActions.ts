@@ -1,5 +1,4 @@
 import { latestDirectMessageTime } from "@entities/chat/model/state";
-import { playSound } from "@shared/lib/sound";
 import { dispatchRecoverableMessage, sendRejected } from "@entities/chat/model/recoverableSend";
 import type { MessageSendOptions } from "@shared/lib/draftStorage";
 import type { ChannelId, MemberId, Message, MessageId } from "@entities/chat/model/types";
@@ -54,7 +53,6 @@ export function messageActions(input: ChatActionHandlersInput) {
     const normalizedTagIds = [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))].slice(0, 32);
     const payload = { channelId: channelId as ChannelId, body, embeds, attachmentIds, ...(normalizedTagIds.length ? { tagIds: normalizedTagIds } : {}), ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {}) };
     await dispatchRecoverableMessage(live, "messageSend", payload, options);
-    playSound("send");
     for (const embed of embeds) {
       if (embed.provider === "link") continue;
       void dispatch("embedAdd", { scopeType: "channel", scopeId: channelId, url: embed.url, title: embed.title, provider: embed.provider }).catch(() => undefined);
@@ -80,8 +78,7 @@ export function messageActions(input: ChatActionHandlersInput) {
         ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {})
       };
       await dispatchRecoverableMessage(live, "directMessageSend", payload, options);
-      playSound("send");
-    }
+      }
     const committedThread = live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || selectedThread || directThreadForUsers(live.state, userIds) || directThreadForUsers(state, userIds);
     if (committedThread) {
       ui.clearDraftDirectThread(committedThread.id);

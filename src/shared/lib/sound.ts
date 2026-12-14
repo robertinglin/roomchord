@@ -10,7 +10,6 @@
 export type SoundCue =
   | "message"
   | "mention"
-  | "send"
   | "voiceJoin"
   | "voiceLeave"
   | "peerJoin"
@@ -29,7 +28,7 @@ export type SoundSettings = { enabled: boolean; volume: number; pack: string };
 const SETTINGS_KEY = "mosh:sound-settings";
 const DEFAULT_SETTINGS: SoundSettings = { enabled: true, volume: 0.7, pack: "studio" };
 
-type Bus = { context: AudioContext; input: GainNode; master: GainNode };
+type Bus = { context: AudioContext; input: GainNode; master: GainNode; wet: GainNode };
 
 let bus: Bus | undefined;
 let settings: SoundSettings | undefined;
@@ -127,7 +126,7 @@ function ensureBus(): Bus | undefined {
     dry.connect(master);
     wet.connect(master);
     master.connect(context.destination);
-    bus = { context, input, master };
+    bus = { context, input, master, wet };
     return bus;
   } catch {
     return undefined;
@@ -260,25 +259,30 @@ function pad(target: Bus, start: number, notes: number[], options: Voice & { len
   }
 }
 
-// Soft air movement for sends: filtered noise sweep with a felt tap.
-function swish(target: Bus, start: number, options: Voice = {}) {
+// Clean UI blip: a sine with a fast pitch glide into the note and a short
+// decay, plus a faint octave for presence. Dry and quick, like Discord's cues.
+function blip(target: Bus, start: number, midi: number, options: Voice & { length?: number; glide?: number } = {}) {
   const { context } = target;
   const out = output(target, start, options.pan);
-  const level = options.level ?? 0.22;
-  const source = context.createBufferSource();
-  source.buffer = noise(context);
-  const filter = context.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.Q.value = 2.2;
-  filter.frequency.setValueAtTime(900, start);
-  filter.frequency.exponentialRampToValueAtTime(4200, start + 0.11);
+  const level = options.level ?? 0.3;
+  const length = options.length ?? 0.12;
+  const frequency = noteHz(midi);
   const gain = context.createGain();
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.linearRampToValueAtTime(level, start + 0.035);
-  gain.gain.setTargetAtTime(0.0001, start + 0.06, 0.035);
-  source.connect(filter).connect(gain).connect(out);
-  source.start(start, Math.random() * 0.5);
-  source.stop(start + 0.3);
+  gain.gain.linearRampToValueAtTime(level, start + 0.004);
+  gain.gain.setTargetAtTime(0.0001, start + 0.004, length / 3.5);
+  gain.connect(out);
+  for (const [ratio, amp, type] of [[1, 1, "sine"], [2, 0.12, "triangle"]] as const) {
+    const oscillator = context.createOscillator();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency * ratio * (options.glide ?? 0.94), start);
+    oscillator.frequency.exponentialRampToValueAtTime(frequency * ratio, start + 0.025);
+    const partial = context.createGain();
+    partial.gain.value = amp;
+    oscillator.connect(partial).connect(gain);
+    oscillator.start(start);
+    oscillator.stop(start + length * 2 + 0.1);
+  }
 }
 
 // Muted mechanical click, like a good toggle switch.
@@ -411,25 +415,25 @@ function theremin(target: Bus, start: number, from: number, to: number, options:
 
 type Cue = (target: Bus, now: number) => void;
 
-export type SoundPack = { id: string; name: string; description: string; cues: Record<SoundCue, Cue> };
+export type SoundPack = { id: string; name: string; description: string; cues: Record<SoundCue, Cue>; reverb?: number };
 
-// Default pack: struck wood and glass in a D major palette, so cues feel related.
+// Default pack, modelled on Discord: short dry sine blips. Nothing plays when
+// you send; joins rise, leaves fall, mute/deafen are quick two-note flicks.
 const studio: Record<SoundCue, Cue> = {
-  message: (b, t) => { bar(b, t, 74, { level: 0.42, pan: -0.08 }); bar(b, t + 0.085, 81, { level: 0.32, pan: 0.08 }); },
-  mention: (b, t) => { bell(b, t, 81, { level: 0.24 }); bar(b, t, 69, { level: 0.36, material: "glass" }); bar(b, t + 0.11, 78, { level: 0.3, material: "glass" }); bar(b, t + 0.22, 86, { level: 0.26, material: "glass" }); },
-  send: (b, t) => { swish(b, t, { level: 0.14 }); bar(b, t + 0.03, 86, { level: 0.12, length: 0.4 }); },
-  voiceJoin: (b, t) => { pad(b, t, [62, 66, 69, 74], { level: 0.18 }); bar(b, t, 69, { level: 0.3 }); bar(b, t + 0.12, 74, { level: 0.3 }); },
-  voiceLeave: (b, t) => { pad(b, t, [62, 65, 69], { level: 0.15, rise: false }); bar(b, t, 74, { level: 0.28 }); bar(b, t + 0.12, 67, { level: 0.28 }); },
-  peerJoin: (b, t) => { bar(b, t, 69, { level: 0.26, pan: 0.15 }); bar(b, t + 0.07, 76, { level: 0.22, pan: 0.15 }); },
-  peerLeave: (b, t) => { bar(b, t, 76, { level: 0.22, pan: -0.15 }); bar(b, t + 0.07, 69, { level: 0.2, pan: -0.15 }); },
-  mute: (b, t) => { click(b, t, 52, { level: 0.32 }); },
-  unmute: (b, t) => { click(b, t, 59, { level: 0.32 }); bar(b, t + 0.01, 83, { level: 0.08, length: 0.3 }); },
-  deafen: (b, t) => { click(b, t, 50); click(b, t + 0.07, 45, { level: 0.28 }); },
-  undeafen: (b, t) => { click(b, t, 50, { level: 0.28 }); click(b, t + 0.07, 57); },
-  ring: (b, t) => { for (const [offset, midi] of [[0, 74], [0.16, 78], [0.32, 81], [0.9, 74], [1.06, 78], [1.22, 81]] as const) bell(b, t + offset, midi, { level: 0.2, length: 1.2 }); pad(b, t, [62, 69], { level: 0.08, length: 1.8 }); },
-  callConnected: (b, t) => { bar(b, t, 74, { level: 0.3, material: "glass" }); bar(b, t + 0.1, 81, { level: 0.3, material: "glass" }); pad(b, t + 0.05, [66, 69, 74], { level: 0.1 }); },
-  callEnded: (b, t) => { bar(b, t, 78, { level: 0.28 }); bar(b, t + 0.13, 71, { level: 0.28 }); bar(b, t + 0.26, 66, { level: 0.24 }); },
-  error: (b, t) => { bar(b, t, 58, { level: 0.36 }); bar(b, t + 0.09, 57, { level: 0.32 }); }
+  message: (b, t) => { blip(b, t, 81, { level: 0.26, length: 0.09 }); blip(b, t + 0.05, 88, { level: 0.22, length: 0.14 }); },
+  mention: (b, t) => { blip(b, t, 81, { level: 0.3, length: 0.09 }); blip(b, t + 0.05, 88, { level: 0.26, length: 0.16 }); },
+  voiceJoin: (b, t) => { blip(b, t, 67, { level: 0.3 }); blip(b, t + 0.09, 74, { level: 0.3, length: 0.18 }); },
+  voiceLeave: (b, t) => { blip(b, t, 74, { level: 0.3 }); blip(b, t + 0.09, 67, { level: 0.28, length: 0.18 }); },
+  peerJoin: (b, t) => { blip(b, t, 67, { level: 0.24 }); blip(b, t + 0.09, 74, { level: 0.24, length: 0.18 }); },
+  peerLeave: (b, t) => { blip(b, t, 74, { level: 0.24 }); blip(b, t + 0.09, 67, { level: 0.22, length: 0.18 }); },
+  mute: (b, t) => { blip(b, t, 72, { level: 0.24, length: 0.06 }); blip(b, t + 0.06, 65, { level: 0.24, length: 0.1 }); },
+  unmute: (b, t) => { blip(b, t, 65, { level: 0.24, length: 0.06 }); blip(b, t + 0.06, 72, { level: 0.24, length: 0.1 }); },
+  deafen: (b, t) => { blip(b, t, 67, { level: 0.26, length: 0.06 }); blip(b, t + 0.06, 60, { level: 0.26, length: 0.12 }); },
+  undeafen: (b, t) => { blip(b, t, 60, { level: 0.26, length: 0.06 }); blip(b, t + 0.06, 67, { level: 0.26, length: 0.12 }); },
+  ring: (b, t) => { for (const [offset, midi] of [[0, 76], [0.14, 79], [0.28, 84], [0.42, 79], [0.7, 76], [0.84, 79], [0.98, 84], [1.12, 79]] as const) blip(b, t + offset, midi, { level: 0.22, length: 0.16 }); },
+  callConnected: (b, t) => { blip(b, t, 67, { level: 0.3 }); blip(b, t + 0.09, 74, { level: 0.3, length: 0.18 }); },
+  callEnded: (b, t) => { blip(b, t, 74, { level: 0.3 }); blip(b, t + 0.09, 67, { level: 0.28 }); blip(b, t + 0.18, 62, { level: 0.24, length: 0.2 }); },
+  error: (b, t) => { blip(b, t, 58, { level: 0.3, length: 0.08 }); blip(b, t + 0.1, 57, { level: 0.28, length: 0.12 }); }
 };
 
 // Christmas: celesta (glass bars), sleigh bells and church bells in G major.
@@ -437,7 +441,6 @@ const winter: Record<SoundCue, Cue> = {
   ...studio,
   message: (b, t) => { bar(b, t, 79, { level: 0.34, material: "glass" }); bar(b, t + 0.09, 83, { level: 0.28, material: "glass" }); jingle(b, t, { level: 0.05, shakes: 1 }); },
   mention: (b, t) => { jingle(b, t, { level: 0.09, shakes: 3 }); for (const [o, m] of [[0, 79], [0.12, 83], [0.24, 86], [0.36, 91]] as const) bar(b, t + o, m, { level: 0.26, material: "glass" }); },
-  send: (b, t) => { swish(b, t, { level: 0.1 }); jingle(b, t + 0.02, { level: 0.05, shakes: 1 }); },
   voiceJoin: (b, t) => { jingle(b, t, { level: 0.08, shakes: 4 }); pad(b, t, [67, 71, 74, 79], { level: 0.15 }); bell(b, t + 0.1, 79, { level: 0.18 }); },
   voiceLeave: (b, t) => { pad(b, t, [67, 71, 74], { level: 0.13, rise: false }); bell(b, t, 74, { level: 0.18 }); bell(b, t + 0.18, 67, { level: 0.16 }); },
   peerJoin: (b, t) => { bar(b, t, 74, { level: 0.22, material: "glass", pan: 0.15 }); bar(b, t + 0.08, 79, { level: 0.2, material: "glass", pan: 0.15 }); },
@@ -454,7 +457,6 @@ const halloween: Record<SoundCue, Cue> = {
   ...studio,
   message: (b, t) => { theremin(b, t, 69, 74, { level: 0.1, length: 0.55 }); },
   mention: (b, t) => { organ(b, t, [62, 65, 69], { level: 0.12, length: 0.7 }); theremin(b, t + 0.1, 74, 81, { level: 0.08, length: 0.8 }); },
-  send: (b, t) => { swish(b, t, { level: 0.12 }); },
   voiceJoin: (b, t) => { organ(b, t, [50, 62, 65, 69], { level: 0.13, length: 0.9 }); },
   voiceLeave: (b, t) => { organ(b, t, [49, 61, 64, 67], { level: 0.12, length: 0.9 }); bell(b, t + 0.2, 50, { level: 0.14, length: 2 }); },
   peerJoin: (b, t) => { theremin(b, t, 64, 69, { level: 0.08, length: 0.45, pan: 0.2 }); },
@@ -466,9 +468,9 @@ const halloween: Record<SoundCue, Cue> = {
 };
 
 export const SOUND_PACKS: readonly SoundPack[] = [
-  { id: "studio", name: "Studio", description: "Marimba and glass, warm and quiet.", cues: studio },
-  { id: "winter", name: "Winter holidays", description: "Celesta, sleigh bells and church bells.", cues: winter },
-  { id: "halloween", name: "Halloween", description: "Pipe organ, theremin and a tolling bell.", cues: halloween }
+  { id: "studio", name: "Classic", description: "Short, clean blips.", cues: studio, reverb: 0 },
+  { id: "winter", name: "Winter holidays", description: "Celesta, sleigh bells and church bells.", cues: winter, reverb: 0.22 },
+  { id: "halloween", name: "Halloween", description: "Pipe organ, theremin and a tolling bell.", cues: halloween, reverb: 0.22 }
 ];
 
 function activePack(): SoundPack {
@@ -476,7 +478,7 @@ function activePack(): SoundPack {
 }
 
 // Floor between repeats so bursts (e.g. a backlog arriving) don't machine-gun.
-const MIN_GAP_MS: Partial<Record<SoundCue, number>> = { message: 900, mention: 600, peerJoin: 300, peerLeave: 300, send: 120 };
+const MIN_GAP_MS: Partial<Record<SoundCue, number>> = { message: 900, mention: 600, peerJoin: 300, peerLeave: 300 };
 
 export function playSound(cue: SoundCue) {
   const current = soundSettings();
@@ -487,7 +489,11 @@ export function playSound(cue: SoundCue) {
   const target = ensureBus();
   if (!target) return;
   const run = () => {
-    try { activePack().cues[cue](target, target.context.currentTime + 0.01); } catch { /* Audio is best-effort. */ }
+    try {
+      const pack = activePack();
+      target.wet.gain.setValueAtTime(pack.reverb ?? 0, target.context.currentTime);
+      pack.cues[cue](target, target.context.currentTime + 0.01);
+    } catch { /* Audio is best-effort. */ }
   };
   if (target.context.state === "suspended") void target.context.resume().then(run, () => undefined);
   else run();
