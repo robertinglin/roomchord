@@ -66,6 +66,8 @@ export type MessageFeedProps = {
   onReply?: (messageId: string, body: string, forumTagIds?: string[], options?: MessageSendOptions) => void | Promise<unknown>;
   draftKey?: string;
   draftOwner?: string;
+  isDelivered?: (clientOperationId: string) => boolean;
+  onDelivered?: () => void;
   onVisibleMessage?: (message: Message) => void;
   onTypingChange?: (typing: boolean) => void;
   onOpenCommands?: () => void;
@@ -158,6 +160,8 @@ export function MessageFeed({
   onSend,
   draftKey,
   draftOwner,
+  isDelivered,
+  onDelivered,
   onVisibleMessage,
   onTypingChange,
   onOpenCommands,
@@ -595,6 +599,8 @@ export function MessageFeed({
         key={draftKey || activeFeedKey}
         draftKey={draftKey}
         draftOwner={draftOwner}
+        isDelivered={isDelivered}
+        onDelivered={() => { setReplyTo(undefined); setComposerForumTagIds([]); onDelivered?.(); }}
         onRestoreDraft={(draft) => { if (draft.replyToId) setReplyTo(messagesById.get(draft.replyToId)); setComposerForumTagIds(draft.tagIds); }}
         onTypingChange={onTypingChange}
         onOpenCommands={onOpenCommands}

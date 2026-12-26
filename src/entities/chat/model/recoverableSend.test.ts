@@ -7,7 +7,8 @@ vi.mock("@shared/lib/draftStorage", () => ({
   deletePrivateDraft: vi.fn(async (key: string) => { storage.delete(key); }),
   deletePrivateDrafts: vi.fn(async (match: (key: string) => boolean) => { let count = 0; for (const key of [...storage.keys()]) if (match(key)) { storage.delete(key); count++; } return count; })
 }));
-import { discardRecoverableMessage, dispatchRecoverableMessage, sendRejected } from "./recoverableSend";
+import { applicationOperationIdFor } from "@mtngg/sdk/browser/applicationOperationId";
+import { discardRecoverableMessage, dispatchRecoverableMessage, isMessageDelivered, sendRejected } from "./recoverableSend";
 const outbox = (room: string, id: string, owner = "alice") => JSON.stringify([owner, room, `outbox:${id}`]);
 const live = (room: string, dispatch = vi.fn(async () => ({ id: "accepted" }))) => ({ actor: { memberId: "alice" }, envelope: { room: { id: room } }, dispatch }) as any;
 beforeEach(() => storage.clear());
@@ -68,5 +69,22 @@ describe("recoverable sends", () => {
     storage.set(outbox("r-a", "discard-me", "bob"), { action: "messageSend", payload: { body: "c" } });
     await discardRecoverableMessage("alice", "discard-me");
     expect([...storage.keys()].sort()).toEqual([outbox("r-a", "discard-me", "bob"), outbox("r-b", "keep-me")].sort());
+  });
+});
+describe("isMessageDelivered", () => {
+  const actor = { memberId: "user_alice", deviceId: "device_laptop" };
+  const id = applicationOperationIdFor(actor.memberId, actor.deviceId, "sent-before-reload");
+  const delivered = (state: object, who: object = actor) => isMessageDelivered({ actor: who, state } as any, "sent-before-reload");
+  it("finds a channel message, a direct message and a thread reply", () => {
+    expect(delivered({ messages: { [`message_${id}`]: {} } })).toBe(true);
+    expect(delivered({ directMessages: { [`direct_message_${id}`]: {} } })).toBe(true);
+    expect(delivered({ comments: { reply: { operationId: id } } })).toBe(true);
+  });
+  it("does not accept another message, another device or a state without records", () => {
+    const messages = { [`message_${id}`]: {} };
+    expect(delivered({})).toBe(false);
+    expect(delivered({ messages: { message_other: {} }, comments: { reply: { operationId: "other" } } })).toBe(false);
+    expect(delivered({ messages }, { ...actor, deviceId: "device_phone" })).toBe(false);
+    expect(delivered({ messages }, { memberId: actor.memberId })).toBe(false);
   });
 });

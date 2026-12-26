@@ -5,6 +5,7 @@ import { useTyping } from "@entities/chat/model/useTyping";
 import type { CommentThread, Message, ThreadComment } from "@entities/chat/model/types";
 import { messageAnchorId } from "@entities/chat/model/messageLinks";
 import { markReadTag } from "@entities/chat/model/channelRead";
+import { isMessageDelivered } from "@entities/chat/model/recoverableSend";
 import { MessageComposer } from "@features/messages/ui/MessageComposer";
 import { MessageRow } from "@features/messages/ui/MessageRow";
 import { useAttachments } from "@features/attachments/model/useAttachments";
@@ -101,6 +102,8 @@ export function ChatThreadConversation({ thread, onClose, onOpenSource, onReport
         <MessageComposer mentionRoles={Object.fromEntries(Object.values(live.state.roleDefinitions || {}).map((role) => [role.id, role.name]))} key={thread.id} title={thread.title || "Thread"} mode="channel" memberNamesById={view.memberNamesById} memberUsernamesById={view.memberUsernamesById} disabled={!live.can("commentsAdd") || attachments.draftsLoading}
           channelNamesById={channelNamesById}
           draftOwner={live.actor.memberId} draftKey={draftScopeKey(live.actor.memberId, roomName, `thread:${thread.id}`)} onRestoreDraft={(draft) => setReply(draft.replyToId ? messages.get(draft.replyToId) : undefined)}
+          isDelivered={attachments.draftsLoading ? undefined : (clientOperationId) => isMessageDelivered(live, clientOperationId)}
+          onDelivered={() => { attachments.clearPendingAttachments(); setReply(undefined); }}
           replyTo={reply} onCancelReply={() => setReply(undefined)} onTypingChange={typing.setTyping} transfer={attachments.transfer} onUploadFile={attachments.uploadFile} onShareDrive={attachments.shareToGoogleDrive} advancedPicker={attachments.advancedPicker}
           pendingAttachments={attachments.pendingAttachments} onRemovePendingAttachment={attachments.removePendingAttachment} canSendWithoutText={attachments.pendingAttachmentCount > 0}
           onSend={async (body, _tags, options) => { const ids = await attachments.publishPendingAttachments(); await actions.addThreadComment(thread.id, body, options?.replyToId || reply?.id, ids, options); attachments.clearPendingAttachments(); setReply(undefined); }} />

@@ -52,3 +52,29 @@ it("drops the pending send and its outbox record after a terminal rejection", as
   await waitFor(async () => expect(await readPrivateDraft("reject-owner", outbox)).toBeUndefined());
   expect((await readPrivateDraft<any>("reject-owner", key)).pending).toBeUndefined();
 });
+
+it("clears an unconfirmed send when its message comes into the room", async () => {
+  const key = draftScopeKey("delivered-owner", "room", "channel:delivered");
+  const outbox = draftScopeKey("delivered-owner", "room-id", "outbox:delivered-operation");
+  const pending = { clientOperationId: "delivered-operation", body: "Delivered body", tagIds: [], replyToId: "older-message", notifyReply: true };
+  await writePrivateDraft("delivered-owner", key, { ...pending, pending });
+  await writePrivateDraft("delivered-owner", outbox, { action: "messageSend", payload: { body: "Delivered body" } });
+  const onSend = vi.fn(), onDelivered = vi.fn();
+  const composer = (inRoom: string[]) => <MessageComposer title="Delivered" mode="channel" memberNamesById={{}} draftOwner="delivered-owner" draftKey={key} onCancelReply={vi.fn()} onSend={onSend} isDelivered={(id) => inRoom.includes(id)} onDelivered={onDelivered} />;
+  const { rerender } = render(composer(["another-operation"]));
+  await screen.findByRole("button", { name: "Retry send" });
+  expect(screen.getByRole("textbox", { name: "Message Delivered" })).toHaveTextContent("Delivered body");
+  expect(onDelivered).not.toHaveBeenCalled();
+
+  rerender(composer(["delivered-operation"]));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Retry send" })).not.toBeInTheDocument());
+  const editor = screen.getByRole("textbox", { name: "Message Delivered" });
+  expect(editor).toHaveTextContent("");
+  expect(editor).toHaveAttribute("contenteditable", "true");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByText("Replying to an earlier message")).not.toBeInTheDocument();
+  expect(onDelivered).toHaveBeenCalledTimes(1);
+  expect(onSend).not.toHaveBeenCalled();
+  await waitFor(async () => expect(await readPrivateDraft("delivered-owner", outbox)).toBeUndefined());
+  await waitFor(async () => expect(await readPrivateDraft("delivered-owner", key)).toBeUndefined());
+});

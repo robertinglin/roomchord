@@ -277,6 +277,8 @@ export function MessageComposer({
   draftKey,
   draftOwner,
   onRestoreDraft,
+  isDelivered,
+  onDelivered,
   onTypingChange,
   onOpenCommands,
   mentionRoles = {},
@@ -311,6 +313,10 @@ export function MessageComposer({
   draftKey?: string;
   draftOwner?: string;
   onRestoreDraft?: (draft: { replyToId?: string; tagIds: string[] }) => void;
+  /** Tells if the room already holds the message of an unconfirmed send. */
+  isDelivered?: (clientOperationId: string) => boolean;
+  /** Clears what the parent keeps for a message that the room already holds. */
+  onDelivered?: () => void;
   onTypingChange?: (typing: boolean) => void;
   onOpenCommands?: () => void;
   mentionRoles?: Record<string, string>;
@@ -351,6 +357,19 @@ export function MessageComposer({
     }
   }
 
+  async function clearSentMessage() {
+    pendingRef.current = undefined;
+    draftRef.current = { body: "", tagIds: [], notifyReply: true };
+    if (mountedRef.current) {
+      setRestoredReplyToId(undefined);
+      if (editorRef.current) editorRef.current.textContent = "";
+      setHasContent(false);
+      setContentLength(0);
+      setMentionQuery(null);
+    }
+    await saveDraft(undefined);
+  }
+
   useEffect(() => {
     mountedRef.current = true;
     let cancelled = false;
@@ -379,6 +398,16 @@ export function MessageComposer({
     draftRef.current = next;
     if (next.body || next.replyToId || next.tagIds.length) void saveDraft(next);
   }, [draftReady, forumTagIds, replyTo?.id, restoredReplyToId, notifyReply]);
+
+  // The message can come into the room at any time, so each render does this check while a send is unconfirmed.
+  useEffect(() => {
+    const clientOperationId = pendingRef.current?.clientOperationId;
+    if (!draftReady || sendingRef.current || !clientOperationId || !isDelivered?.(clientOperationId)) return;
+    setSendError("");
+    onDelivered?.();
+    void clearSentMessage();
+    if (draftOwner) void discardRecoverableMessage(draftOwner, clientOperationId).catch(() => undefined);
+  });
 
   const groupMentions = mode === "channel" ? groupMentionCandidates(mentionRoles) : [];
   const mentionOptions = mentionQuery === null ? [] : mentionCandidates(memberNamesById, memberUsernamesById, mentionQuery, groupMentions, currentUserId);
@@ -570,16 +599,7 @@ export function MessageComposer({
     await saveDraft(draftRef.current);
     try {
       await onSend(body, pending.tagIds.length ? pending.tagIds : undefined, pending);
-      pendingRef.current = undefined;
-      draftRef.current = { body: "", tagIds: [], notifyReply: true };
-      await saveDraft(undefined);
-      if (mountedRef.current) {
-        setRestoredReplyToId(undefined);
-        editor.textContent = "";
-        setHasContent(false);
-        setContentLength(0);
-        setMentionQuery(null);
-      }
+      await clearSentMessage();
     } catch (error) {
       if (mountedRef.current) setSendError(friendlyError(error, "Delivery was not confirmed. Retry this message."));
       if (isTerminalSendRejection(error)) {

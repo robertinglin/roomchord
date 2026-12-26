@@ -1,3 +1,4 @@
+import { applicationOperationIdFor } from "@mtngg/sdk/browser/applicationOperationId";
 import type { Room } from "@mtngg/sdk/client";
 import type { Mosh } from "../../../../types";
 import { deletePrivateDraft, deletePrivateDrafts, draftScopeKey, messageOperationId, readPrivateDraft, writePrivateDraft, type MessageSendOptions } from "@shared/lib/draftStorage";
@@ -85,4 +86,20 @@ export function dispatchRecoverableMessage(live: Room<Mosh>, action: string, pay
   inflight.set(key, task);
   void task.finally(() => { inflight.delete(key); }).catch(() => undefined);
   return task;
+}
+
+/** Tells if the room already holds the message of a send whose confirmation this device did not see. */
+export function isMessageDelivered(live: Pick<Room<Mosh>, "actor" | "state">, clientOperationId: string): boolean {
+  const { memberId, deviceId } = live.actor;
+  if (!memberId || !deviceId) return false;
+  let operationId: string;
+  try {
+    operationId = applicationOperationIdFor(memberId, deviceId, clientOperationId);
+  } catch {
+    return false;
+  }
+  const { messages, directMessages, comments } = live.state;
+  return `message_${operationId}` in (messages || {})
+    || `direct_message_${operationId}` in (directMessages || {})
+    || Object.values(comments || {}).some((comment) => comment.operationId === operationId);
 }

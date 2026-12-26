@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { applicationOperationIdFor } from "@mtngg/sdk/browser/applicationOperationId";
 import { ChatContent } from "@widgets/chat-shell/ui/ChatContent";
 
 const uiStore = { composerFocusKey: 1, heldDirectCallRoomId: undefined, heldMediaRoomIds: {}, localMediaSettings: { audio: true, video: false, screen: false }, mutedVoiceParticipantIds: [], pendingComposerText: undefined, sidebarOpen: false };
@@ -36,6 +37,7 @@ vi.mock("@entities/chat/model/chatViewModel", () => ({ canDeleteMessage: vi.fn((
 vi.mock("@features/messages/ui/MessageFeed", () => ({
   MessageFeed: (props: any) => <section aria-label="mock message feed">
     <button onClick={() => props.onSend("body")}>send</button>
+    <button onClick={() => { if (props.isDelivered?.("sent-before-reload")) props.onDelivered(); }}>check unconfirmed send</button>
     <button onClick={() => props.onSend("")}>send attachment-only</button>
     <button onClick={() => props.onReply?.("message-1", "reply")}>reply</button>
     <button onClick={() => props.onVisibleMessage?.(props.messages[0])}>observe message</button>
@@ -118,6 +120,31 @@ describe("ChatContent composition", () => {
     expect(attachments.downloadFile).toHaveBeenCalledWith("file-1");
     expect(attachments.openAttachment).toHaveBeenCalledWith("file-1");
     expect(history.loadOlder).toHaveBeenCalled();
+  });
+
+  it("clears the attachments of an unconfirmed send only when the room holds its message", () => {
+    const check = () => fireEvent.click(screen.getByRole("button", { name: "check unconfirmed send" }));
+    live.actor.deviceId = "device_laptop";
+    try {
+      const { rerender } = render(<ChatContent />);
+      check();
+      expect(attachments.clearPendingAttachments).not.toHaveBeenCalled();
+
+      live.state.messages = { [`message_${applicationOperationIdFor("alice", "device_laptop", "sent-before-reload")}`]: {} };
+      attachments.draftsLoading = true;
+      rerender(<ChatContent key="loading" />);
+      check();
+      expect(attachments.clearPendingAttachments).not.toHaveBeenCalled();
+
+      attachments.draftsLoading = false;
+      rerender(<ChatContent key="loaded" />);
+      check();
+      expect(attachments.clearPendingAttachments).toHaveBeenCalledTimes(1);
+    } finally {
+      delete live.actor.deviceId;
+      delete live.state.messages;
+      delete attachments.draftsLoading;
+    }
   });
 
   it("queues an upload without sending until the composer is submitted", async () => {

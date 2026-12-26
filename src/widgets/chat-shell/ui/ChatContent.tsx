@@ -29,6 +29,7 @@ import { ThreadCreateDialog } from "@features/messages/ui/ThreadCreateDialog";
 import { ChatThreadConversation } from "@widgets/chat-shell/ui/ChatThreadConversation";
 import { useTyping } from "@entities/chat/model/useTyping";
 import { markReadTag } from "@entities/chat/model/channelRead";
+import { isMessageDelivered } from "@entities/chat/model/recoverableSend";
 import { draftScopeKey } from "@shared/lib/draftStorage";
 import { openConversationCommands } from "@shared/model/conversationCommands";
 
@@ -294,6 +295,8 @@ export function ChatContent() {
         : !view.actorCanSendMessages || !view.currentChannelId)}
       draftKey={draftScopeKey(live.actor.memberId, roomName, conversationScope)}
       draftOwner={live.actor.memberId}
+      isDelivered={attachments.draftsLoading ? undefined : (clientOperationId) => isMessageDelivered(live, clientOperationId)}
+      onDelivered={attachments.clearPendingAttachments}
       onTypingChange={typing.setTyping}
       headerActions={view.showingDm
         ? view.currentThreadId && view.actorCanDirectMessage ? <span role="group" aria-label="Conversation calls" style={{ display: "contents" }}>
