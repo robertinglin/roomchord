@@ -6,7 +6,7 @@ import { VoiceScreenShares, type ActiveScreenShare } from "@features/voice-room/
 import type { VoiceRoomViewProps } from "@features/voice-room/model/types";
 import { remoteRoomAudioStreams, roomParticipants, screenOn, screenShareStream } from "@features/voice-room/model/voiceParticipants";
 import { VoiceControlPanel } from "@shared/ui/VoiceControlPanel";
-import { Button, MenuGlyph, MicGlyph } from "@shared/ui/design";
+import { Button, CloseGlyph, MenuGlyph, MicGlyph } from "@shared/ui/design";
 import { tokens } from "../../../shared/ui/theme.stylex";
 import { CallQualityStatus } from "./CallQualityStatus";
 import { Soundboard } from "./Soundboard";
@@ -138,7 +138,7 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
 
   const callControls = joined ? <VoiceControlPanel
     variant="bar" canSwapCamera={Boolean(props.voiceControlCanSwapCamera)} canUseVideo={Boolean(props.voiceControlCanUseVideo)}
-    error={props.voiceControlError} label="Voice room controls" holdActive={Boolean(props.voiceControlHoldActive)}
+    label="Voice room controls" holdActive={Boolean(props.voiceControlHoldActive)}
     onLeave={props.onLeaveVoiceRoom || (() => undefined)} onResumeHold={props.onResumeVoiceRoom}
     onToggleCameraSwap={props.onToggleVoiceCameraSwap} onToggleScreenShare={props.onToggleVoiceScreenShare || (() => undefined)}
     onToggleVideo={props.onToggleVoiceVideo || (() => undefined)} roomName={props.room.name}
@@ -165,10 +165,15 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
         ) : null}
         <span {...stylex.props(styles.icon)}><MicGlyph size={16} /></span>
         <h2 {...stylex.props(styles.title)} id={headingId}>{props.room.name}</h2>
-        <span {...stylex.props(styles.subtitle)}>
-          {participants.length} {participants.length === 1 ? "participant" : "participants"} · {props.room.allowsVideo === false ? "audio only" : "camera allowed"}
-        </span>
-        <span {...stylex.props(styles.roomState)}>{status}</span>
+        {/* The call panel already shows the state of a direct call. */}
+        {props.onCloseView ? null : (
+          <>
+            <span {...stylex.props(styles.subtitle)}>
+              {participants.length} {participants.length === 1 ? "participant" : "participants"} · {props.room.allowsVideo === false ? "audio only" : "camera allowed"}
+            </span>
+            <span {...stylex.props(styles.roomState)}>{status}</span>
+          </>
+        )}
         {props.room.kind === "stage" && props.voiceModeration?.available ? (
           <span {...stylex.props(styles.stageControls)}>
             {props.voiceModeration.canStageAction(props.room.id, stageOpen ? "close" : "open") ? (
@@ -203,8 +208,9 @@ export function VoiceRoomView(props: VoiceRoomViewProps) {
             {props.voiceModeration.error ? <Button aria-label="Dismiss voice moderation error" onClick={props.voiceModeration.clearError}>Dismiss</Button> : null}
           </span>
         ) : null}
+        {props.onCloseView ? <Button aria-label="Close call view" title="Close call view" onClick={props.onCloseView}><CloseGlyph size={16} /></Button> : null}
       </header>
-      <CallQualityStatus quality={props.quality} error={props.voiceControlError} onRetry={props.onRetry} onDisableVideo={props.voiceControlVideoOn ? props.onToggleVoiceVideo : undefined} />
+      <CallQualityStatus quality={props.quality} error={props.voiceControlError} notice={props.voiceControlNotice} onRetry={props.onRetry} onDisableVideo={props.voiceControlVideoOn ? props.onToggleVoiceVideo : undefined} />
 
       <div {...stylex.props(styles.body)}>
         <div {...stylex.props(styles.layout)}>

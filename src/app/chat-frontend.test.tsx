@@ -138,6 +138,20 @@ const testAppMetadata = {
 
 let callSignalSequence = 0;
 
+/** The room lists Alice for Bob. A call accepts a request only from the key that the room lists for the sender. */
+function listAliceFor(bob: MeshRoomCallController, alice: MeshRoomCallController) {
+  bob.setParticipants([{
+    clientId: "alice",
+    roomId: "media1",
+    name: "Alice",
+    avatar: "A",
+    peerId: "peer-alice",
+    peerAddress: "peerjs:peer-alice",
+    callPubkey: alice.callPubkey(),
+    media: { audio: true, video: false }
+  }]);
+}
+
 function boundCallSignal(sourceClientId: string, targetClientId: string, signal: any) {
   const identity = loadCallIdentityForProfile({ roomId: "chat", profile: { id: sourceClientId } });
   const createdAt = Date.now();
@@ -590,7 +604,8 @@ describe("ChatApp", () => {
     await user.click(screen.getByRole("button", { name: "Create voice channel" }));
 
     await waitFor(() => expect(sent).toHaveLength(4));
-    expect(sent[0]).toMatchObject({ type: "channelCreate", schemaAction: "channelCreate", payload: { name: "launch", group: undefined } });
+    expect(sent[0]).toMatchObject({ type: "channelCreate", schemaAction: "channelCreate", payload: { name: "launch" } });
+    expect(sent[0].payload).not.toHaveProperty("group");
     expect(sent[1]).toMatchObject({ schemaAction: "scopeParentSet", payload: { scopeType: "media-room", parentScopeType: "category", parentScopeId: "voice-rooms" } });
     expect(sent[2]).toMatchObject({ type: "mediaRoomCreateScoped", schemaAction: "mediaRoomCreateScoped", payload: { name: "Standup", allowsVideo: true, parentScopeType: "category", parentScopeId: "voice-rooms" } });
     expect(sent[3]).toMatchObject({ schemaAction: "voiceRoomPlacementCreate", payload: { categoryId: "voice-rooms", position: 1 } });
@@ -1714,7 +1729,7 @@ describe("ChatApp", () => {
   //   controller.destroy();
   // });
 
-  it("accepts a mesh room media request before the sender token is locally visible", async () => {
+  it("answers a mesh room media request when the sender token becomes visible", async () => {
     installMediaCapture();
     const alicePeer = { id: "peer-alice", open: true, on: vi.fn(), call: vi.fn() };
     const bobPeer = { id: "peer-bob", open: true, on: vi.fn(), call: vi.fn() };
@@ -1764,6 +1779,8 @@ describe("ChatApp", () => {
     await waitFor(() => expect(sentToBob.some((message: any) => message.signal?.type === "call.request")).toBe(true));
     const request = sentToBob.find((message: any) => message.signal?.type === "call.request");
     bob.handlePeerSignal(request);
+    expect(sentFromBob).toEqual([]);
+    listAliceFor(bob, alice);
 
     await waitFor(() => expect(sentFromBob.some((message: any) => message.signal?.type === "call.accept")).toBe(true));
     alice.destroy();
@@ -1892,6 +1909,7 @@ describe("ChatApp", () => {
     alice.start({ audio: true, video: true, screen: true }, "media1");
 
     await waitFor(() => expect(sentToBob.some((message: any) => message.signal?.type === "call.request")).toBe(true));
+    listAliceFor(bob, alice);
     bob.handlePeerSignal(sentToBob.find((message: any) => message.signal?.type === "call.request"));
     await waitFor(() => expect(sentFromBob.some((message: any) => message.signal?.type === "call.accept")).toBe(true));
     alice.handlePeerSignal(sentFromBob.find((message: any) => message.signal?.type === "call.accept"));
@@ -1948,6 +1966,7 @@ describe("ChatApp", () => {
     alice.start({ audio: true, video: false }, "media1");
 
     await waitFor(() => expect(sentToBob.some((message: any) => message.signal?.type === "call.request")).toBe(true));
+    listAliceFor(bob, alice);
     bob.handlePeerSignal(sentToBob.find((message: any) => message.signal?.type === "call.request"));
     await waitFor(() => expect(sentFromBob.some((message: any) => message.signal?.type === "call.accept")).toBe(true));
     alice.handlePeerSignal(sentFromBob.find((message: any) => message.signal?.type === "call.accept"));
@@ -2826,10 +2845,11 @@ describe("ChatApp", () => {
     expect(screen.queryByRole("complementary", { name: "Direct call" })).not.toBeInTheDocument();
     await user.click(within(navigation).getByRole("button", { name: "Alice" }));
     expect(await screen.findByRole("heading", { name: "Alice" })).toBeInTheDocument();
-    const activeCall = screen.getByLabelText("Active direct call");
-    expect(within(activeCall).getByLabelText("Direct call controls")).toBeInTheDocument();
-    await user.click(within(activeCall).getByRole("button", { name: "Show call view" }));
-    expect(within(activeCall).getByRole("heading", { name: "Alice" })).toBeInTheDocument();
+    const callControls = within(navigation).getByLabelText("Direct call controls");
+    expect(callControls).toHaveTextContent("Alice");
+    expect(screen.queryByLabelText("Active direct call")).not.toBeInTheDocument();
+    await user.click(within(callControls).getByRole("button", { name: "Show call view" }));
+    expect(within(screen.getByLabelText("Active direct call")).getByRole("heading", { name: "Alice" })).toBeInTheDocument();
     expect(screen.getByLabelText("Message Alice")).toBeInTheDocument();
     await waitFor(() => expect(sendPeerSignal.mock.calls.some((call) => call[2]?.type === "direct-call.invite")).toBe(true));
     const invite = sendPeerSignal.mock.calls.find((call) => call[2]?.type === "direct-call.invite");

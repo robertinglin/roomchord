@@ -280,6 +280,30 @@ export function PhoneGlyph({ size = 16, ...rest }: IconProps) {
   );
 }
 
+export function HangUpGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path transform="rotate(135 12 12)" d="M5 3h3.5l2 5-2.5 1.5a11 11 0 0 0 6.5 6.5l1.5-2.5 5 2V19a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2Z" />
+    </Glyph>
+  );
+}
+
+export function SignalGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path d="M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14" />
+    </Glyph>
+  );
+}
+
+export function ExpandGlyph({ size = 16, ...rest }: IconProps) {
+  return (
+    <Glyph size={size} {...rest}>
+      <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />
+    </Glyph>
+  );
+}
+
 export function UserPlusGlyph({ size = 16, ...rest }: IconProps) {
   return (
     <Glyph size={size} {...rest}>

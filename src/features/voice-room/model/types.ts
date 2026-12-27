@@ -71,7 +71,10 @@ export type VoiceRoomViewProps = {
   voiceControlShowScreenShare?: boolean;
   onToggleVoiceVideo?: () => void;
   voiceControlCanUseVideo?: boolean;
+  onCloseView?: () => void;
   voiceControlError?: string;
+  /** A change of the call connection that needs no action. */
+  voiceControlNotice?: string;
   voiceControlSfuActive?: boolean;
   voiceControlSfuStatus?: string;
   voiceControlShareActive?: boolean;

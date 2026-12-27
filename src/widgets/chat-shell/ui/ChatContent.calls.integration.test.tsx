@@ -4,14 +4,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChatContent } from "./ChatContent";
 import { defaultVoicePreferences } from "@entities/chat/model/localVoicePreferences";
 
+const device = vi.hoisted(() => ({ mobile: false }));
 const store: any = { composerFocusKey: 0, heldMediaRoomIds: {}, localMediaSettings: { audio: true }, voicePreferences: defaultVoicePreferences() };
-const ui: any = { clearDirectCallHold: vi.fn(), updateVoicePreferences: vi.fn(), selectDirectThread: vi.fn(), setSidebarOpen: vi.fn(), selectChannel: vi.fn() };
+const ui: any = { clearDirectCallHold: vi.fn(), updateVoicePreferences: vi.fn(), selectDirectThread: vi.fn(), setSidebarOpen: vi.fn(), selectChannel: vi.fn(), showDirectCallView: vi.fn() };
 const actions: any = { startThreadCall: vi.fn(), resumeActiveDirectCall: vi.fn(), sendDirectMessage: vi.fn(async () => {}), sendChannelMessage: vi.fn(async () => {}), openDirectThreadForMember: vi.fn() };
 const runtime: any = {};
 const attachments: any = { attachments: [], files: [], pendingAttachments: [], pendingAttachmentCount: 0, scope: {}, transfer: { phase: "idle" }, publishPendingAttachments: vi.fn(async () => []), clearPendingAttachments: vi.fn() };
 vi.mock("@entities/chat/model/chatRuntime", () => ({ useChatRuntime: () => runtime }));
 vi.mock("@entities/chat/model/chatUiStore", () => ({ useChatUiActions: () => ui, useChatUiStore: (selector: any) => selector(store) }));
-vi.mock("@shared/ui/useIsMobile", () => ({ useIsMobile: () => false }));
+vi.mock("@shared/ui/useIsMobile", () => ({ useIsMobile: () => device.mobile }));
 vi.mock("@features/attachments/model/useAttachments", () => ({ useAttachments: () => attachments }));
 vi.mock("@features/messages/model/useRoomHistory", () => ({ useRoomHistory: () => ({ records: [] }) }));
 vi.mock("@entities/chat/model/usePersonalUnread", () => ({ usePersonalUnread: () => ({}) }));
@@ -30,11 +31,12 @@ class TestStream {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  device.mobile = false;
   vi.stubGlobal("MediaStream", TestStream);
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
   const audio = new TestStream([{ kind: "audio", enabled: true, readyState: "live" }]);
-  Object.assign(store, { heldDirectCallRoomId: undefined, heldMediaRoomIds: {}, voicePreferences: defaultVoicePreferences() });
+  Object.assign(store, { heldDirectCallRoomId: undefined, directCallViewRoomId: undefined, heldMediaRoomIds: {}, voicePreferences: defaultVoicePreferences() });
   Object.assign(runtime, {
     actions, roomName: "room-1", social: { blockedMemberIds: [], ignoredMemberIds: [] },
     voiceListeners: { mutedVoiceParticipantIds: {}, participantVolumes: { bob: 0.5 }, toggleParticipantMute: vi.fn(), setParticipantVolume: vi.fn() },
@@ -75,7 +77,25 @@ it("keeps group DM text and call controls together, routes native audio across D
   expect(runtime.directCalls.endCall).not.toHaveBeenCalled();
 });
 
-it("wires mute with complete preferences and resumes a held direct call through the exclusive-call action", () => {
+it("leaves the direct call controls to the sidebar on a computer", () => {
+  render(<ChatContent />);
+  expect(screen.queryByLabelText("Direct call controls")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Active direct call")).not.toBeInTheDocument();
+});
+
+it("opens only the view of the present call and closes it", () => {
+  store.directCallViewRoomId = "call-before";
+  const { rerender } = render(<ChatContent />);
+  expect(screen.queryByLabelText("Active direct call")).not.toBeInTheDocument();
+  store.directCallViewRoomId = "call-1";
+  rerender(<ChatContent />);
+  expect(screen.getByLabelText("Active direct call")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Close call view" }));
+  expect(ui.showDirectCallView).toHaveBeenCalledWith(undefined);
+});
+
+it("on a phone, wires mute with complete preferences and resumes a held direct call through the exclusive-call action", () => {
+  device.mobile = true;
   const { rerender } = render(<ChatContent />);
   fireEvent.click(screen.getByRole("button", { name: "Mute microphone" }));
   expect(ui.updateVoicePreferences).toHaveBeenCalledWith({ ...defaultVoicePreferences(), muted: true });

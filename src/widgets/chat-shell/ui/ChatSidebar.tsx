@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { ActiveDirectCallPanel } from "@widgets/chat-shell/ui/ActiveDirectCallPanel";
 import { ChatPresenceRail } from "@widgets/chat-shell/ui/ChatPresenceRail";
 import { authoritativeMemberOptions, avatarForActor } from "@entities/chat/model/chatViewModel";
 import { directCallMatchesThread, directCallPresenceLabel, type DirectCallThreadPresence } from "@entities/chat/model/directCallThreads";
@@ -87,6 +88,7 @@ export function ChatSidebar({
   const ui = useChatUiActions();
   const activeView = useChatUiStore((value) => value.activeView);
   const heldDirectCallRoomId = useChatUiStore((value) => value.heldDirectCallRoomId);
+  const heldMediaRoomIds = useChatUiStore((value) => value.heldMediaRoomIds);
   const localMediaSettings = useChatUiStore((value) => value.localMediaSettings);
   const { mutedVoiceParticipantIds } = voiceListeners;
   const voicePreferences = useChatUiStore((value) => value.voicePreferences);
@@ -395,6 +397,10 @@ export function ChatSidebar({
           localMedia={localMediaSettings}
           sfu={media.sfu}
           error={media.error}
+          notice={media.notice}
+          quality={media.quality}
+          held={Boolean(view.joinedRoomId && heldMediaRoomIds?.[view.joinedRoomId])}
+          directCallPanel={isMobile ? undefined : <ActiveDirectCallPanel />}
           voicePreferences={voicePreferences}
           voicePreferencesManagedByRuntime={true}
           mediaDeviceController={mediaDevices}
@@ -403,6 +409,7 @@ export function ChatSidebar({
           onUpdateMedia={actions.updateMediaRoom}
           onLeave={(roomId) => { void actions.leaveMediaRoom(roomId); }}
           onReconnect={actions.reconnectVoiceRoom}
+          onRetryCall={media.retry}
           onDismissReconnect={ui.dismissReconnect}
           onStopShare={(shareId) => { void actions.stopScreenShare(shareId); }}
           onUpdateVoicePreferences={ui.updateVoicePreferences}

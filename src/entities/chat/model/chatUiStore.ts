@@ -30,6 +30,8 @@ type ChatUiValues = {
   closedDirectThreads: Record<string, number>;
   composerFocusKey: number;
   draftDirectThread?: DirectThread;
+  /** The direct call whose large view is open. A new call starts with a closed view. */
+  directCallViewRoomId?: string;
   heldDirectCallRoomId?: string;
   heldMediaRoomIds: Record<string, boolean>;
   joinedMediaRoomId?: string;
@@ -80,6 +82,7 @@ export type ChatUiActions = {
   setActiveThreadId(threadId?: string): void;
   setActiveView(view: ActiveView): void;
   holdDirectCall(roomId: string): void;
+  showDirectCallView(roomId?: string): void;
   holdMediaRoom(roomId: string): void;
   setJoinedMediaRoomId(roomId?: string): void;
   setLocalMediaSettings(media: CallMediaSettings): void;
@@ -297,6 +300,9 @@ export function createChatUiStore(input: ChatUiStoreInput): ChatUiStore {
       },
       holdDirectCall(roomId) {
         set({ heldDirectCallRoomId: roomId });
+      },
+      showDirectCallView(roomId) {
+        set({ directCallViewRoomId: roomId });
       },
       holdMediaRoom(roomId) {
         set((state) => ({ heldMediaRoomIds: { ...state.heldMediaRoomIds, [roomId]: true } }));

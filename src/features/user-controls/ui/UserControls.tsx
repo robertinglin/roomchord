@@ -3,6 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 import type { CallMediaSettings, SfuCallState } from "@mtngg/sdk/browser/types";
 import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 import { mediaWithVoicePreferences, type VoicePreferences } from "@entities/chat/model/localVoicePreferences";
+import type { CallQuality } from "@entities/chat/model/callQuality";
+import { callProblem, callQualityDetail } from "@entities/chat/model/callProblem";
 import type { MediaRoom, ScreenShare } from "@entities/chat/model/types";
 import { VoiceSettingsDialog } from "@features/user-controls/ui/VoiceSettingsDialog";
 import { ReconnectPrompt } from "@features/user-controls/ui/userControls/ReconnectPrompt";
@@ -21,6 +23,10 @@ export type UserControlsProps = {
   localMedia?: CallMediaSettings;
   sfu: SfuCallState;
   error?: string;
+  notice?: string;
+  quality?: CallQuality;
+  held?: boolean;
+  directCallPanel?: React.ReactNode;
   voicePreferences: VoicePreferences;
   mediaDeviceController?: MediaDeviceController;
   reconnectRoom?: MediaRoom;
@@ -28,6 +34,7 @@ export type UserControlsProps = {
   onUpdateMedia: (room: MediaRoom, media: CallMediaSettings) => void | Promise<void>;
   onLeave: (roomId: string) => void;
   onReconnect: (room: MediaRoom) => void;
+  onRetryCall?: () => void;
   onDismissReconnect: () => void;
   onStopShare: (shareId: string) => void;
   onUpdateVoicePreferences: (preferences: VoicePreferences) => void;
@@ -75,6 +82,10 @@ export function UserControls({
   localMedia,
   sfu,
   error,
+  notice,
+  quality,
+  held,
+  directCallPanel,
   voicePreferences,
   mediaDeviceController,
   reconnectRoom,
@@ -82,6 +93,7 @@ export function UserControls({
   onUpdateMedia,
   onLeave,
   onReconnect,
+  onRetryCall,
   onDismissReconnect,
   onStopShare,
   onUpdateVoicePreferences,
@@ -212,7 +224,13 @@ export function UserControls({
       {!hideVoicePanel && joined && room ? (
         <VoiceControlPanel
           canUseVideo={canUseVideo}
-          error={error}
+          detail={callQualityDetail(quality)}
+          error={callProblem(quality, error)}
+          weak={!error && (quality?.status === "poor" || quality?.status === "reconnecting")}
+          notice={notice}
+          holdActive={held}
+          onResumeHold={() => updateRoomMedia({ audio: audioOn, video: videoOn, screen: screenOn })}
+          onRetry={onRetryCall}
           roomName={room.name}
           sfuActive={sfuActive}
           sfuStatus={sfu.status}
@@ -227,6 +245,8 @@ export function UserControls({
       {!joined && reconnectRoom ? (
         <ReconnectPrompt error={error} room={reconnectRoom} onDismiss={onDismissReconnect} onReconnect={onReconnect} />
       ) : null}
+
+      {directCallPanel}
 
       <SelfAccountRow
         actorAvatar={actorAvatar}

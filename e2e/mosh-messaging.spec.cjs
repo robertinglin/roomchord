@@ -142,9 +142,9 @@ test.describe("Mosh messages and direct messages", () => {
     await expect(callDock).toHaveCount(0);
     await expect(callerThread).toContainText("In call");
 
-    await caller.getByRole("region", { name: "Voice room controls" }).getByRole("button", { name: "Leave voice room" }).click();
-    await expect(caller.getByRole("region", { name: "Voice room controls" })).toHaveCount(0);
-    await expect(callee.getByRole("region", { name: "Voice room controls" })).toHaveCount(0);
+    await caller.getByRole("region", { name: "Direct call controls" }).getByRole("button", { name: "Leave voice room" }).click();
+    await expect(caller.getByRole("region", { name: "Direct call controls" })).toHaveCount(0);
+    await expect(callee.getByRole("region", { name: "Direct call controls" })).toHaveCount(0);
     await expect(callDock).toHaveCount(0);
 
     // Invite delivery retries previously survived the call and re-rang the

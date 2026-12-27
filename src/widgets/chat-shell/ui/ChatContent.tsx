@@ -18,6 +18,7 @@ import { bookmarkInput, reminderInput } from "@features/personal-productivity/mo
 import type { Mosh } from "../../../../types";
 import { activeForumTags } from "@entities/community/model/forum";
 import { DirectCallSession } from "@features/voice-room/ui/DirectCallSession";
+import { ActiveDirectCallPanel } from "@widgets/chat-shell/ui/ActiveDirectCallPanel";
 import { RoomRulesGate } from "@features/community/ui/RoomRulesGate";
 import { AnnouncementPanel } from "@features/community/ui/AnnouncementPanel";
 import { CommunityParticipation } from "@features/community/ui/CommunityParticipation";
@@ -47,6 +48,7 @@ export function ChatContent() {
   void ageGateTick;
   const composerFocusKey = useChatUiStore((value) => value.composerFocusKey);
   const heldDirectCallRoomId = useChatUiStore((value) => value.heldDirectCallRoomId);
+  const directCallViewRoomId = useChatUiStore((value) => value.directCallViewRoomId);
   const heldMediaRoomIds = useChatUiStore((value) => value.heldMediaRoomIds);
   const localMediaSettings = useChatUiStore((value) => value.localMediaSettings);
   const { mutedVoiceParticipantIds, participantVolumes } = voiceListeners;
@@ -123,17 +125,17 @@ export function ChatContent() {
     threadId: view.currentThreadId,
     roomName
   });
-  const directSession = <DirectCallSession key="active-direct-call" directCalls={directCalls} actorName={view.actorName} actorAvatar={avatarForActor(live.actor)}
+  const directSession = <DirectCallSession directCalls={directCalls} actorName={view.actorName} actorAvatar={avatarForActor(live.actor)}
     voicePreferences={view.effectiveVoicePreferences} mediaDeviceController={mediaDevices} held={heldDirectCallRoomId === directCalls.state.directRoomId} showScreenShare={!isMobile}
     onToggleMute={() => ui.updateVoicePreferences({ ...voicePreferences, muted: !voicePreferences.muted })}
     onToggleDeafen={() => ui.updateVoicePreferences({ ...voicePreferences, deafened: !voicePreferences.deafened })}
     onResume={actions.resumeActiveDirectCall}
-    onOpenChat={directCalls.threadId ? () => ui.selectDirectThread(directCalls.threadId!) : undefined}
+    viewOpen={Boolean(directCallViewRoomId) && directCallViewRoomId === directCalls.state.directRoomId}
+    onCloseView={() => ui.showDirectCallView(undefined)}
     onDirectMessage={view.actorCanDirectMessage ? actions.openDirectThreadForMember : undefined}
     onReportMember={live.moderation ? (memberId, context) => setReportedVoice({ targetMemberId: memberId, ...context }) : undefined}
     mutedVoiceParticipantIds={mutedVoiceParticipantIds} participantVolumes={participantVolumes}
-    onToggleVoiceParticipantMute={voiceListeners.toggleParticipantMute} onParticipantVolumeChange={voiceListeners.setParticipantVolume}
-    invitees={Object.entries(view.memberNamesById).map(([id, name]) => ({ id, name }))} />;
+    onToggleVoiceParticipantMute={voiceListeners.toggleParticipantMute} onParticipantVolumeChange={voiceListeners.setParticipantVolume} />;
   let mediaContent: React.ReactNode;
 
   if (view.showingMediaRoom && view.selectedMediaRoom) {
@@ -144,6 +146,8 @@ export function ChatContent() {
       ? { ...view.effectiveVoicePreferences, muted: true, deafened: true }
       : view.effectiveVoicePreferences;
     const joined = view.joinedRoomId === room.id;
+    // On a computer the sidebar shows the problems of the joined room.
+    const showCallProblem = isMobile || !joined;
     const roomSfuActive = media.sfu.mediaRoomId === room.id;
     const sfuActive = roomSfuActive && (media.sfu.status === "connected" || media.sfu.status === "connecting");
     const activeMedia = sfuActive ? media.sfu.media : localMediaSettings;
@@ -191,7 +195,7 @@ export function ChatContent() {
         participantVolumes={participantVolumes}
         onParticipantVolumeChange={voiceListeners.setParticipantVolume}
         onToggleVoiceParticipantMute={voiceListeners.toggleParticipantMute}
-        quality={media.quality}
+        quality={showCallProblem ? media.quality : undefined}
         onRetry={media.retry}
         onToggleMute={() => ui.updateVoicePreferences({ ...voicePreferences, muted: !voicePreferences.muted })}
         onToggleDeafen={() => ui.updateVoicePreferences({ ...voicePreferences, deafened: !voicePreferences.deafened })}
@@ -210,7 +214,8 @@ export function ChatContent() {
         voiceControlSfuStatus={media.sfu.status}
         voiceControlShareActive={shareActive}
         voiceControlVideoOn={videoOn}
-        voiceControlError={media.error}
+        voiceControlError={showCallProblem ? media.error : undefined}
+        voiceControlNotice={showCallProblem ? media.notice : undefined}
         onDirectMessage={view.actorCanDirectMessage ? actions.openDirectThreadForMember : undefined}
         onReportMember={live.moderation ? (memberId, context) => setReportedVoice({ targetMemberId: memberId, ...context }) : undefined}
         voiceTextChannel={voiceTextChannel ? { id: voiceTextChannel.id, name: voiceTextChannel.name } : null}
@@ -254,6 +259,7 @@ export function ChatContent() {
   return (
     <CustomMediaContext.Provider value={customMedia}>
     <div style={{ position: "relative", display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, overflow: "hidden", height: "100%" }}>
+      {isMobile ? <ActiveDirectCallPanel mobile /> : null}
       {directSession}
       <RoomRulesGate />
       {mediaContent || <>
