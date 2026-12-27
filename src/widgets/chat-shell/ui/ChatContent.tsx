@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { channelReadTopic, directThreadReadTopic } from "@mtngg/sdk/browser";
 import { avatarForActor, canDeleteMessage, isMessageAuthor } from "@entities/chat/model/chatViewModel";
 import { useChatRuntime } from "@entities/chat/model/chatRuntime";
+import { directCallChatId } from "@entities/chat/model/directCallThreads";
 import { CustomMediaContext, useCustomMedia } from "@entities/chat/model/customMedia";
 import { useChatUiActions, useChatUiStore } from "@entities/chat/model/chatUiStore";
 import { AgeGate, ageGateConfirmed } from "@features/channel-navigation/ui/AgeGate";
@@ -125,12 +126,15 @@ export function ChatContent() {
     threadId: view.currentThreadId,
     roomName
   });
+  // The pictures of a call stay in the chat of that call. They must not cover another channel.
+  const directCallChat = directCallChatId(live.actor.memberId, directCalls.memberIds, directCalls.threadId);
+  const showingDirectCallChat = view.showingDm && Boolean(directCallChat) && view.currentThreadId === directCallChat;
   const directSession = <DirectCallSession directCalls={directCalls} actorName={view.actorName} actorAvatar={avatarForActor(live.actor)}
     voicePreferences={view.effectiveVoicePreferences} mediaDeviceController={mediaDevices} held={heldDirectCallRoomId === directCalls.state.directRoomId} showScreenShare={!isMobile}
     onToggleMute={() => ui.updateVoicePreferences({ ...voicePreferences, muted: !voicePreferences.muted })}
     onToggleDeafen={() => ui.updateVoicePreferences({ ...voicePreferences, deafened: !voicePreferences.deafened })}
     onResume={actions.resumeActiveDirectCall}
-    viewOpen={Boolean(directCallViewRoomId) && directCallViewRoomId === directCalls.state.directRoomId}
+    viewOpen={showingDirectCallChat && Boolean(directCallViewRoomId) && directCallViewRoomId === directCalls.state.directRoomId}
     onCloseView={() => ui.showDirectCallView(undefined)}
     onDirectMessage={view.actorCanDirectMessage ? actions.openDirectThreadForMember : undefined}
     onReportMember={live.moderation ? (memberId, context) => setReportedVoice({ targetMemberId: memberId, ...context }) : undefined}

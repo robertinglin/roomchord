@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChatContent } from "./ChatContent";
 import { defaultVoicePreferences } from "@entities/chat/model/localVoicePreferences";
+import { directThreadIdForUsers } from "@entities/chat/model/state";
 
 const device = vi.hoisted(() => ({ mobile: false }));
 const store: any = { composerFocusKey: 0, heldMediaRoomIds: {}, localMediaSettings: { audio: true }, voicePreferences: defaultVoicePreferences() };
@@ -92,6 +93,39 @@ it("opens only the view of the present call and closes it", () => {
   expect(screen.getByLabelText("Active direct call")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Close call view" }));
   expect(ui.showDirectCallView).toHaveBeenCalledWith(undefined);
+});
+
+it("shows the pictures of a call only in the chat of that call", () => {
+  store.directCallViewRoomId = "call-1";
+  const { rerender } = render(<ChatContent />);
+  expect(screen.getByLabelText("Active direct call")).toBeInTheDocument();
+  Object.assign(runtime.view, { showingDm: false, feedTitle: "# general" });
+  rerender(<ChatContent />);
+  expect(screen.queryByLabelText("Active direct call")).not.toBeInTheDocument();
+  expect(document.querySelector('[aria-label="Bob room audio"]')).not.toBeNull();
+  Object.assign(runtime.view, { showingDm: true, currentThreadId: "other-dm", feedTitle: "Dana" });
+  rerender(<ChatContent />);
+  expect(screen.queryByLabelText("Active direct call")).not.toBeInTheDocument();
+});
+
+it("finds the chat of a call that names no thread by the members of the call", () => {
+  store.directCallViewRoomId = "call-1";
+  Object.assign(runtime.directCalls, { threadId: undefined, memberIds: ["alice", "bob"] });
+  Object.assign(runtime.view, { currentThreadId: directThreadIdForUsers(["alice", "bob"] as any), feedTitle: "Bob" });
+  const { rerender } = render(<ChatContent />);
+  expect(screen.getByLabelText("Active direct call")).toBeInTheDocument();
+  Object.assign(runtime.view, { currentThreadId: "group-1", feedTitle: "Project group" });
+  rerender(<ChatContent />);
+  expect(screen.queryByLabelText("Active direct call")).not.toBeInTheDocument();
+});
+
+it("goes to the chat of the call when a person opens the call view from a text channel", () => {
+  device.mobile = true;
+  Object.assign(runtime.view, { showingDm: false, feedTitle: "# general" });
+  render(<ChatContent />);
+  fireEvent.click(screen.getByRole("button", { name: "Show call view" }));
+  expect(ui.selectDirectThread).toHaveBeenCalledWith("group-1");
+  expect(ui.showDirectCallView).toHaveBeenCalledWith("call-1");
 });
 
 it("on a phone, wires mute with complete preferences and resumes a held direct call through the exclusive-call action", () => {

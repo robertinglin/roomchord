@@ -35,6 +35,11 @@ export function directCallMatchesThread(thread: DirectThread, currentUserId: str
     && threadRemotes.every((id, index) => id === callRemotes[index]);
 }
 
+/** The chat that a call belongs to. A call from the member menu names no thread, so its members give the chat. */
+export function directCallChatId(currentUserId: string | undefined, memberIds: string[], activeThreadId?: string): string | undefined {
+  return activeThreadId || directCallThreadForMembers(currentUserId, memberIds)?.id;
+}
+
 export function directCallPresenceLabel(status: DirectCallState["status"], held = false) {
   if (held) return "On hold";
   if (status === "incoming") return "Incoming call";
