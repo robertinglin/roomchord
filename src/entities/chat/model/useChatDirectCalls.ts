@@ -198,6 +198,8 @@ export function useChatDirectCalls(input: Input) {
           return bridge.sendPeerSignal?.(targetClientId, targetPeerId, signal, auth) ?? false;
         },
         subscribeRelayMessage: bridge.subscribeRelayMessage,
+        acknowledgeSignalApplied: (signalId) => bridge.acknowledgeCallSignalApplied?.(signalId) ?? false,
+        rejectSignalExpired: (signalId) => bridge.rejectCallSignalExpired?.(signalId) ?? false,
         getParticipant: (id) => currentInput.current.blockedMemberIds?.includes(memberIdForCallClientId(currentInput.current.state, id)) ? undefined : getParticipantRef.current(id),
         isConversationMember,
         mediaDeviceController: input.mediaDeviceController,

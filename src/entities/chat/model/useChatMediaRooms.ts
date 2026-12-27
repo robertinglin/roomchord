@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MeshRoomCallController, type MeshRoomParticipant } from "@mtngg/sdk/browser/meshRoomCalls";
 import { friendlyError } from "@shared/lib/friendlyError";
 import { SfuCallController } from "@mtngg/sdk/browser/sfuCalls";
-import { mediaStreamForTrackRole, mediaTrackRole, normalizeCallMediaSettings, publicCallMediaSettings, startScreenPreviewSnapshots } from "@mtngg/sdk/browser/mediaCapture";
+import { captureLocalMedia, mediaStreamForTrackRole, mediaTrackRole, publicCallMediaSettings, startScreenPreviewSnapshots } from "@mtngg/sdk/browser/mediaCapture";
 import type { CallMediaSettings, PeerJsMediaConnection, SfuCallState, ScreenPreviewSnapshot } from "@mtngg/sdk/browser/types";
 import type { EphemeralToken, EphemeralTokenHandle } from "@mtngg/sdk/browser/liveRoomConnector";
 import { mediaBridgeFromHost } from "@entities/chat/api/callBridge";
@@ -12,6 +12,8 @@ import type { Actor, MediaRoom } from "@entities/chat/model/types";
 import type { Media } from "@mtngg/sdk/client";
 import { useCallQuality } from "./useCallQuality";
 import { canSwapCamera, swapCameraFacing } from "./cameraControls";
+import { createRoomCallRoute, type PendingRoomCall, type RoomCallRoute } from "./roomCallRoute";
+import type { RoomCallTopology } from "./sharedSfu";
 
 type LiveInput = {
   actor: Actor;
@@ -35,6 +37,13 @@ function removePeerCallListener(peer: unknown, handler: (call: PeerJsMediaConnec
   target.removeListener?.("call", handler);
 }
 
+/** The relay names the SFU in an error for a signal to that SFU. The direct call must not use such an error. */
+function isRelayCallError(message: unknown) {
+  if (!message || typeof message !== "object") return false;
+  const error = message as { type?: unknown; targetClientId?: unknown; signalType?: unknown };
+  return error.type === "client/peer-signal.error" && (String(error.targetClientId || "").startsWith("sfu:") || String(error.signalType || "").startsWith("sfu."));
+}
+
 function actorAvatar(actor: Actor) {
   return actor.profileImageUrl || actor.avatarUrl || actor.avatar || (actor.displayName || actor.memberId).slice(0, 1).toUpperCase() || "M";
 }
@@ -48,8 +57,14 @@ export function useChatMediaRooms(input: Input) {
   const [meshState, setMeshState] = useState<SfuCallState>({ status: "idle", remoteStreams: [] });
   const [voiceTokens, setVoiceTokens] = useState<EphemeralToken[]>(() => bridge?.getEphemeralTokens?.().filter((token) => token.kind === "media-room.join") || []);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pendingCall, setPendingCall] = useState<PendingRoomCall | undefined>(undefined);
   const sfuRef = useRef<SfuCallController | undefined>(undefined);
   const meshRef = useRef<MeshRoomCallController | undefined>(undefined);
+  const routeRef = useRef<RoomCallRoute | undefined>(undefined);
+  const pendingCallRef = useRef<PendingRoomCall | undefined>(undefined);
+  const voiceTokensRef = useRef(voiceTokens);
+  voiceTokensRef.current = voiceTokens;
   const voiceTokenRef = useRef<EphemeralTokenHandle | undefined>(undefined);
   const activeRoomRef = useRef<MediaRoom | undefined>(undefined);
   const screenPreviewRef = useRef<ScreenPreviewSnapshot | undefined>(undefined);
@@ -57,9 +72,9 @@ export function useChatMediaRooms(input: Input) {
   const latestInput = useRef(input);
   latestInput.current = input;
 
-  function relayHasSfu() {
-    const info = bridge?.getRelaySfuInfo?.();
-    return Boolean(info?.enabled && info.peerId);
+  function callTransport() {
+    const topology = routeRef.current?.topology();
+    return topology === "sfu" ? "sfu" : topology === "mesh" ? "p2p" : "none";
   }
 
   function logVoiceError(message: string, code?: string) {
@@ -67,7 +82,7 @@ export function useChatMediaRooms(input: Input) {
       roomName: input.roomName,
       message,
       code,
-      transport: relayHasSfu() ? "sfu" : "p2p"
+      transport: callTransport()
     });
     setError(message);
   }
@@ -121,8 +136,13 @@ export function useChatMediaRooms(input: Input) {
     return Boolean(state.media?.video && canSwapCamera(state.localStream, input.mediaDeviceController));
   }
 
+  const pendingState = useMemo<SfuCallState | undefined>(() => pendingCall && {
+    status: "connecting", mediaRoomId: pendingCall.roomId, media: pendingCall.media, remoteStreams: []
+  }, [pendingCall]);
+
   function activeCallState() {
     if (sfuState.mediaRoomId) return sfuState;
+    if (pendingState) return pendingState;
     if (meshState.mediaRoomId) return meshState;
     return sfuState.status !== "unavailable" ? sfuState : meshState;
   }
@@ -179,6 +199,13 @@ export function useChatMediaRooms(input: Input) {
         avatar: actorProfileAvatar,
         ...(callPubkey ? { callPubkey } : {})
       };
+      let route: RoomCallRoute | undefined;
+      const capture = (topology: RoomCallTopology) => (media: CallMediaSettings) => captureLocalMedia(media, {
+        screenTrack: route?.screenTrack(topology),
+        onCameraError: (message, errorName) => logVoiceError(message, errorName ? `capture:${errorName}` : "capture-camera"),
+        onScreenError: (message, errorName) => logVoiceError(message, errorName ? `capture:${errorName}` : "capture-screen"),
+        mediaDeviceController: input.mediaDeviceController
+      });
       const sfu = new SfuCallController({
         roomId: input.roomName,
         profile,
@@ -187,6 +214,7 @@ export function useChatMediaRooms(input: Input) {
         getPeerAddress: () => bridge.getMediaPeerAddress?.(),
         createPeer: bridge.createMediaPeer,
         mediaDeviceController: input.mediaDeviceController,
+        captureLocalMedia: capture("sfu"),
         sendSignal: (targetClientId, targetPeerId, signal, auth) => {
           return bridge.sendPeerSignal?.(targetClientId, targetPeerId, signal, auth) ?? false;
         },
@@ -194,6 +222,7 @@ export function useChatMediaRooms(input: Input) {
           enforceAudioPolicy(state);
           logVoiceState("sfu", state);
           setSfuState(state);
+          route?.relayState(state);
           notifyVoiceConnected(state);
         },
         onError: logVoiceError
@@ -206,6 +235,8 @@ export function useChatMediaRooms(input: Input) {
         getPeerAddress: () => bridge.getMediaPeerAddress?.(),
         createPeer: bridge.createMediaPeer,
         mediaDeviceController: input.mediaDeviceController,
+        captureLocalMedia: capture("mesh"),
+        onDirectCallRequested: ({ mediaRoomId }) => route?.requestDirect(mediaRoomId),
         sendSignal: (targetClientId, targetPeerId, signal, auth) => {
           return bridge.sendPeerSignal?.(targetClientId, targetPeerId, signal, auth) ?? false;
         },
@@ -213,10 +244,32 @@ export function useChatMediaRooms(input: Input) {
           enforceAudioPolicy(state);
           logVoiceState("p2p", state);
           setMeshState(state);
+          route?.directState(state);
           notifyVoiceConnected(state);
         },
         onError: logVoiceError
       });
+      const roomCallRoute = createRoomCallRoute({
+        ownSfu: () => bridge.getRelaySfuInfo?.(),
+        openSfu: bridge.openRelaySfu && ((relayAddress) => bridge.openRelaySfu!(relayAddress)),
+        closeSfu: bridge.closeRelaySfu && ((relayAddress) => bridge.closeRelaySfu!(relayAddress)),
+        others: (roomId) => voiceTokensRef.current.flatMap(({ payload = {} }) => payload.roomId === roomId && payload.clientId !== clientId
+          ? [{ sfuRelay: typeof payload.sfuRelay === "string" ? payload.sfuRelay : undefined }]
+          : []),
+        relay: sfu,
+        direct: mesh,
+        onPending: (call) => {
+          if (pendingCallRef.current === call) return;
+          pendingCallRef.current = call;
+          setPendingCall(call);
+        },
+        onNotice: (message) => {
+          setError("");
+          setNotice(message);
+        }
+      });
+      route = roomCallRoute;
+      routeRef.current = roomCallRoute;
       sfuRef.current = sfu;
       meshRef.current = mesh;
       sfu.setRelaySfu(bridge.getRelaySfuInfo?.());
@@ -237,7 +290,7 @@ export function useChatMediaRooms(input: Input) {
         peer.on("call", onCall);
       });
       const unsubscribe = bridge.subscribeRelayMessage?.((message) => {
-        mesh.handlePeerSignal(message);
+        if (!isRelayCallError(message) && mesh.handlePeerSignal(message)) return;
         sfu.handleRelayMessage(message);
       });
       disposeControllers = () => {
@@ -246,6 +299,7 @@ export function useChatMediaRooms(input: Input) {
         removePeerCallListener(peer, onCall);
         voiceTokenRef.current?.release();
         voiceTokenRef.current = undefined;
+        roomCallRoute.leave();
         mesh.destroy();
         sfu.destroy();
       };
@@ -256,6 +310,7 @@ export function useChatMediaRooms(input: Input) {
     return () => {
       disposed = true;
       disposeControllers();
+      routeRef.current = undefined;
       meshRef.current = undefined;
       sfuRef.current = undefined;
       setMeshState({ status: "idle", remoteStreams: [] });
@@ -273,7 +328,11 @@ export function useChatMediaRooms(input: Input) {
 
   useEffect(() => {
     meshRef.current?.setParticipants(voiceTokens.map(meshParticipantFromToken).filter((participant): participant is MeshRoomParticipant => Boolean(participant)));
-  }, [voiceTokens, meshState.mediaRoomId, sfuState.mediaRoomId]);
+  }, [voiceTokens, meshState.mediaRoomId, sfuState.mediaRoomId, pendingCall?.roomId]);
+
+  useEffect(() => {
+    if (activeRoomRef.current) routeRef.current?.follow(activeRoomRef.current.id);
+  }, [voiceTokens, sfuState.status, sfuState.sfu?.relayAddress]);
 
   function claimVoiceToken(room: MediaRoom, media: CallMediaSettings) {
     const announcedMedia = publicCallMediaSettings(media);
@@ -289,7 +348,9 @@ export function useChatMediaRooms(input: Input) {
       },
       mediaTracks: activeState.mediaRoomId === room.id ? activeState.localMediaTracks : undefined,
       screenPreview: media.screen ? screenPreviewRef.current : undefined,
-      transport: relayHasSfu() ? "sfu" : "mesh",
+      transport: sfuState.mediaRoomId ? "sfu" : "mesh",
+      // The others use this address to select the same SFU.
+      sfuRelay: sfuState.mediaRoomId && sfuState.sfu?.enabled ? sfuState.sfu.relayAddress : undefined,
       ...(meshParticipant ? {
         clientId: meshParticipant.clientId,
         peerId: meshParticipant.peerId,
@@ -316,12 +377,24 @@ export function useChatMediaRooms(input: Input) {
     voiceTokenRef.current = undefined;
   }
 
-  useEffect(() => {
+  function refreshVoiceToken() {
     const room = activeRoomRef.current;
     const state = activeCallState();
     if (!room || state.mediaRoomId !== room.id || state.status !== "connected" || !state.media) return;
     claimVoiceToken(room, state.media);
-  }, [input.heldMediaRoomIds, input.voicePreferences.deafened, input.voicePreferences.muted, meshState.status, meshState.media, meshState.mediaRoomId, sfuState.status, sfuState.media, sfuState.mediaRoomId]);
+  }
+  // A timer must publish the settings of the present render, not the settings from the start of the timer.
+  const refreshVoiceTokenRef = useRef(refreshVoiceToken);
+  refreshVoiceTokenRef.current = refreshVoiceToken;
+
+  useEffect(() => {
+    refreshVoiceToken();
+  }, [input.heldMediaRoomIds, input.voicePreferences.deafened, input.voicePreferences.muted, meshState.status, meshState.media, meshState.mediaRoomId, sfuState.status, sfuState.media, sfuState.mediaRoomId, sfuState.sfu?.enabled, sfuState.sfu?.relayAddress]);
+
+  // The others must not see a person in a call that ended.
+  useEffect(() => {
+    if (!roomCallState.mediaRoomId) releaseVoiceToken();
+  }, [roomCallState.mediaRoomId]);
 
   useEffect(() => {
     const state = activeCallState();
@@ -336,16 +409,13 @@ export function useChatMediaRooms(input: Input) {
     if (!screenStream) return undefined;
     return startScreenPreviewSnapshots(screenStream, (snapshot) => {
       screenPreviewRef.current = snapshot;
-      const currentRoom = activeRoomRef.current;
-      const currentState = activeCallState();
-      if (currentRoom && currentState.mediaRoomId === currentRoom.id && currentState.media) {
-        claimVoiceToken(currentRoom, currentState.media);
-      }
+      refreshVoiceTokenRef.current();
     }, { intervalMs: 5_000, maxBytes: 24_000, maxWidth: 320, maxHeight: 180, quality: 0.38 });
   }, [meshState.status, meshState.localStream, meshState.localMediaTracks, meshState.media?.screen, meshState.mediaRoomId, sfuState.status, sfuState.localStream, sfuState.localMediaTracks, sfuState.media?.screen, sfuState.mediaRoomId]);
 
   const joinRoom = useCallback((room: MediaRoom, media: CallMediaSettings = { audio: true, video: false }) => {
     setError("");
+    setNotice("");
     const nextMedia = captureSettings(room, media);
     const currentState = currentCallRef.current;
     if (currentState.mediaRoomId === room.id && (currentState.status === "connecting" || currentState.status === "connected")) {
@@ -357,7 +427,8 @@ export function useChatMediaRooms(input: Input) {
       logVoiceError("Voice media bridge is unavailable.");
       return false;
     }
-    if (!bridge.getMediaPeer?.()?.id || (relayHasSfu() ? !sfuRef.current : !meshRef.current)) {
+    const route = routeRef.current;
+    if (!bridge.getMediaPeer?.()?.id || !route) {
       logVoiceError("Voice is still connecting to signaling. Try joining again when the room is connected.");
       return false;
     }
@@ -365,18 +436,10 @@ export function useChatMediaRooms(input: Input) {
     console.info("[mosh.voice] starting media connection", {
       roomName: input.roomName,
       roomId: room.id,
-      transport: relayHasSfu() ? "sfu" : "p2p",
       peerId: bridge.getMediaPeer?.()?.id,
       peerAddress: bridge.getMediaPeerAddress?.()
     });
-    sfuRef.current?.setRelaySfu(bridge.getRelaySfuInfo?.());
-    if (relayHasSfu()) {
-      meshRef.current?.end();
-      sfuRef.current?.start(nextMedia, room.id);
-    } else {
-      sfuRef.current?.end();
-      meshRef.current?.start(nextMedia, room.id);
-    }
+    route.join(room.id, nextMedia);
     return true;
   }, [bridge]);
 
@@ -387,28 +450,20 @@ export function useChatMediaRooms(input: Input) {
     if (!bridge) {
       return false;
     }
-    if (!bridge.getMediaPeer?.()?.id || (relayHasSfu() ? !sfuRef.current : !meshRef.current)) {
+    const route = routeRef.current;
+    // A call that changes its connection keeps the new settings until it can use them.
+    const pending = pendingCallRef.current?.roomId === room.id;
+    if (!route || (!pending && !bridge.getMediaPeer?.()?.id)) {
       logVoiceError("Voice is still connecting to signaling. Try again when the room is connected.");
       return false;
     }
     activeRoomRef.current = room;
-    if (sfuState.mediaRoomId === room.id) {
-      sfuRef.current?.setRelaySfu(bridge.getRelaySfuInfo?.());
-      sfuRef.current?.updateMedia(nextMedia);
-    } else if (meshState.mediaRoomId === room.id) {
-      meshRef.current?.updateMedia(nextMedia);
-    } else if (relayHasSfu()) {
+    if (!route.updateMedia(room.id, nextMedia)) {
       releaseVoiceToken();
-      meshRef.current?.end();
-      sfuRef.current?.setRelaySfu(bridge.getRelaySfuInfo?.());
-      sfuRef.current?.start(nextMedia, room.id);
-    } else {
-      releaseVoiceToken();
-      sfuRef.current?.end();
-      meshRef.current?.start(nextMedia, room.id);
+      route.join(room.id, nextMedia);
     }
     return true;
-  }, [bridge, meshState.mediaRoomId, sfuState.mediaRoomId]);
+  }, [bridge]);
 
   useEffect(() => {
     const room = activeRoomRef.current;
@@ -440,8 +495,8 @@ export function useChatMediaRooms(input: Input) {
     voiceTokenRef.current?.release();
     voiceTokenRef.current = undefined;
     activeRoomRef.current = undefined;
-    meshRef.current?.end();
-    sfuRef.current?.end();
+    setNotice("");
+    routeRef.current?.leave();
   }, []);
 
   const watchScreenShare = useCallback((clientId: string) => {
@@ -457,21 +512,21 @@ export function useChatMediaRooms(input: Input) {
     const room = activeRoomRef.current;
     if (!room) return false;
     const previous = currentCallRef.current.media;
-    meshRef.current?.end();
-    sfuRef.current?.end();
+    routeRef.current?.leave();
     currentCallRef.current = { status: "idle", remoteStreams: [] };
     return joinRoom(room, { audio: true, video: Boolean(previous?.video), screen: false });
   }, [joinRoom]);
 
   // Soundboard: mixes a clip into this member's outgoing call audio. False when not in a call.
   const playSoundClip = useCallback(async (audio: ArrayBuffer, volume = 0.8) => {
-    const call = (sfuRef.current || meshRef.current) as unknown as { playClip?: (audio: ArrayBuffer, options?: { volume?: number }) => Promise<boolean> } | undefined;
+    const call = (routeRef.current?.topology() === "sfu" ? sfuRef.current : meshRef.current) as unknown as { playClip?: (audio: ArrayBuffer, options?: { volume?: number }) => Promise<boolean> } | undefined;
     if (!call?.playClip) return false;
     return call.playClip(audio, { volume });
   }, []);
 
   return {
     error,
+    notice,
     playSoundClip,
     quality,
     retry,

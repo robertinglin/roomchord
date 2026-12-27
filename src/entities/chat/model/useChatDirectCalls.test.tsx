@@ -229,3 +229,16 @@ it("stops a scoped local call when the accepted projection removes its conversat
   await act(async () => { expect(await hook.result.current.callThread(["alice", "bob", "carol"], "voice", "group")).toBe(false); });
   expect(call.start).not.toHaveBeenCalled();
 });
+
+it("tells the launcher which call signals the app used", async () => {
+  const f = fixture();
+  const acknowledgeCallSignalApplied = vi.fn(() => true);
+  const rejectCallSignalExpired = vi.fn(() => true);
+  Object.assign(f.live.media, { acknowledgeCallSignalApplied, rejectCallSignalExpired });
+  renderHook(() => useChatDirectCalls(f.input));
+  await tick();
+  expect(call.options.acknowledgeSignalApplied("signal-1")).toBe(true);
+  expect(call.options.rejectSignalExpired("signal-2")).toBe(true);
+  expect(acknowledgeCallSignalApplied).toHaveBeenCalledWith("signal-1");
+  expect(rejectCallSignalExpired).toHaveBeenCalledWith("signal-2");
+});
