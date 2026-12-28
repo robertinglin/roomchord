@@ -27,7 +27,6 @@ import { QuickSwitcher, type QuickSwitchItem } from "@features/quick-switcher/ui
 import { threadTitle, visibleUserIds } from "@entities/chat/model/directThreads";
 import { ContactsPanel } from "@features/contacts/ui/ContactsPanel";
 import { CallHistoryPanel } from "@features/voice-room/ui/CallHistoryPanel";
-import { ActivityInbox } from "@features/notifications/ui/ActivityInbox";
 import { messageHref } from "@entities/chat/model/messageLinks";
 import { resolveConversationMessage } from "@entities/chat/model/conversationNavigation";
 import { openSearchAsset } from "@features/search/model/openSearchAsset";
@@ -272,7 +271,6 @@ export function ChatSidebar({
           />
           {navigationError || linkedNavigationError ? <p role="alert">{navigationError || linkedNavigationError}</p> : null}
           <nav aria-label="Personal" {...stylex.props(styles.tools)}>
-          <ActivityInbox onOpen={openResult} />
           <NavRow icon={<PeopleGlyph size={18} />} label="Friends" aria-haspopup="dialog" onClick={() => setContactsOpen(true)} />
           <CallHistoryPanel history={directCalls.history} error={directCalls.historyError} currentUserId={live.actor.memberId} memberName={(id) => view.memberNamesById[id] || id}
             onRedial={(record) => { void actions.startGroupDirectCall(record.memberIds, record.mode, record.threadId); }}

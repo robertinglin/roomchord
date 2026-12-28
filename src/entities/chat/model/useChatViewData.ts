@@ -13,7 +13,6 @@ import type { ChatMediaRooms } from "@entities/chat/model/useChatMediaRooms";
 import type { Channel, ChannelId, DirectThread, MediaRoom, ThreadId } from "@entities/chat/model/types";
 import {
   forwardTargetsForState,
-  hasDirectMessages,
   memberAvatarsForState,
   memberNamesForState
 } from "@entities/chat/model/chatViewModel";
@@ -49,10 +48,6 @@ export function useChatViewData(input: ChatViewDataInput) {
   const channels = useMemo(() => ((live.select.channels?.() || state.channels) as Channel[]).filter((channel) => !channel.archivedAt), [live.select, state.channels]);
   const [directGroups, setDirectGroups] = useState<Awaited<ReturnType<Room<Mosh>["getDMs"]>>>([]);
   useEffect(() => {
-    if (!actorCanReceiveDirectMessages) {
-      setDirectGroups([]);
-      return;
-    }
     let cancelled = false;
     const unsubscribe = live.subscribeDMs((groups) => {
       if (!cancelled) setDirectGroups(groups);
@@ -61,7 +56,9 @@ export function useChatViewData(input: ChatViewDataInput) {
       // Direct-message groups include the local read cursor, which may finish
       // loading after the host's first subscription snapshot.
       try { await live.notifications?.ready?.(); } catch { /* Keep the host projection available if local read storage is offline. */ }
-      if (!cancelled) setDirectGroups(await live.getDMs());
+      if (cancelled) return;
+      const groups = await live.getDMs();
+      if (!cancelled) setDirectGroups(groups);
     })().catch(() => {
       if (!cancelled) console.warn("[mosh] direct-message refresh failed");
     });
@@ -69,10 +66,9 @@ export function useChatViewData(input: ChatViewDataInput) {
       cancelled = true;
       unsubscribe();
     };
-  }, [actorCanReceiveDirectMessages, live, state.directMessages, state.directThreads]);
+  }, [live, state.directMessages, state.directThreads]);
   const directGroupsByThreadId = useMemo(() => new Map(directGroups.map((group) => [group.thread.id, group])), [directGroups]);
-  const threads = useMemo(() => {
-    if (!actorCanReceiveDirectMessages) return [];
+  const { threads, committedDraftId } = useMemo(() => {
     const visible = directGroups
       .filter((thread) => {
         if (thread.thread.archivedAt) return false;
@@ -83,21 +79,15 @@ export function useChatViewData(input: ChatViewDataInput) {
         return closedAt === undefined || latestDirectMessageTime(state, thread.thread.id) > closedAt;
       })
       .map((group) => group.thread);
-    if (input.draftDirectThread && !visible.some((thread) => thread.id === input.draftDirectThread?.id)) {
-      const draftUserIds = input.draftDirectThread.userIds;
-      const hasRealThread = draftUserIds && visible.some((thread) =>
-        !thread.topicKey &&
-        thread.userIds?.length === draftUserIds.length &&
-        thread.userIds?.every((id, i) => id === draftUserIds[i])
-      );
-      if (!hasRealThread) visible.push(input.draftDirectThread);
-    }
+    const draft = input.draftDirectThread;
+    const committedDraftId = draft && visible.some(thread => thread.id === draft.id) ? draft.id : undefined;
+    if (draft && !committedDraftId) visible.push(draft);
     const activeCallThread = directCallThreadForMembers(live.actor.memberId, input.activeDirectCallMemberIds || []);
     if (activeCallThread && !visible.some((thread) => thread.id === input.activeDirectCallThreadId) && !visible.some((thread) => directCallMatchesThread(thread, live.actor.memberId, activeCallThread.userIds || []))) {
       visible.push(activeCallThread);
     }
-    return visible;
-  }, [actorCanReceiveDirectMessages, directGroups, input.activeDirectCallMemberIds, input.activeDirectCallThreadId, input.closedDirectThreads, input.draftDirectThread, live.actor.memberId, state]);
+    return { threads: visible, committedDraftId };
+  }, [directGroups, input.activeDirectCallMemberIds, input.activeDirectCallThreadId, input.closedDirectThreads, input.draftDirectThread, live.actor.memberId, state]);
   const memberNamesById = useMemo(() => memberNamesForState(state, live.actor, input.memberPreferences), [input.memberPreferences, live.actor, state.members, state.presence]);
   const memberUsernamesById = useMemo(() => memberNamesForState(state, live.actor), [live.actor, state.members, state.presence]);
   const memberAvatarsById = useMemo(() => memberAvatarsForState(state, live.actor), [live.actor, state.members, state.presence]);
@@ -225,7 +215,7 @@ export function useChatViewData(input: ChatViewDataInput) {
     feedSubtitle,
     feedTitle,
     forwardTargets,
-    hasDraftDirectMessages: actorCanDirectMessage && input.draftDirectThread ? hasDirectMessages(state, input.draftDirectThread.id) : false,
+    committedDraftId,
     joinedRoomId,
     memberAvatarsById,
     memberNamesById,

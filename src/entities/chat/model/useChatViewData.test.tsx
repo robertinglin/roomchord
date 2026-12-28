@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { draftDirectThreadForUsers } from "@entities/chat/model/chatViewModel";
 import { useChatViewData, type ChatViewDataInput } from "@entities/chat/model/useChatViewData";
@@ -72,12 +72,36 @@ describe("direct-message view projection", () => {
     expect(result.current.threads[0]).toMatchObject({ id: "group-1", name: "Launch team" });
   });
 
-  it("keeps an empty one-to-one reservation as a local draft", async () => {
-    const live = liveFixture();
+  it("replaces a draft only when its exact thread is visible", async () => {
     const draft = draftDirectThreadForUsers("alice", ["bob"], "reserved-dm")!;
-    const { result } = renderHook(() => useChatViewData(input(live, draft)));
-    await waitFor(() => expect(result.current.threads).toHaveLength(1));
-    expect(result.current.threads[0]).toMatchObject({ id: "reserved-dm", userIds: ["alice", "bob"] });
+    const other = { thread: { ...draft, id: "other", name: "Group" }, messages: [] };
+    const live = liveFixture([other, { thread: draft, messages: [] }]);
+    const { result } = renderHook(() => useChatViewData({
+      ...input(live, draft), activeView: "dm", activeThreadId: draft.id
+    }));
+    await waitFor(() => expect(result.current.threads).toEqual([other.thread, draft]));
+    expect(result.current.committedDraftId).toBeUndefined();
+    expect(result.current.showingDm).toBe(true);
+
+    const committed = { ...draft, createdAt: 2 };
+    const publish = live.subscribeDMs.mock.calls[0][0];
+    act(() => publish([other, { thread: committed, messages: [{ id: "first", body: "Test" }] }]));
+    expect(result.current.committedDraftId).toBe(draft.id);
+    expect(result.current.threads).toEqual([other.thread, committed]);
+    expect(result.current.activeThread).toBe(committed);
+  });
+
+  it("ignores a DM read from a previous subscription after the room changes", async () => {
+    const oldRoom = liveFixture();
+    const read = Promise.withResolvers<unknown[]>();
+    oldRoom.getDMs.mockReturnValue(read.promise);
+    const newRoom = liveFixture([{ thread: { id: "current", name: "Current" }, messages: [] }]);
+    const { result, rerender } = renderHook(live => useChatViewData(input(live)), { initialProps: oldRoom });
+    await waitFor(() => expect(oldRoom.getDMs).toHaveBeenCalled());
+    rerender(newRoom);
+    await waitFor(() => expect(result.current.currentThreadId).toBe("current"));
+    await act(async () => { read.resolve([]); });
+    expect(result.current.currentThreadId).toBe("current");
   });
 
   it("projects archived, closed, ignored, and active-call scopes with room access", async () => {

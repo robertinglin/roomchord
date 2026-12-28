@@ -978,7 +978,7 @@ const notifications = {
     scope: { type: "thread", id: "$payload.threadId" },
     presentation: { title: { $expr: "$actor.displayName", fallback: "Thread reply" }, body: "replied in a thread" },
     link: { route: "thread", params: { channelId: "$payload.scopeId", threadId: "$payload.threadId", messageId: "$operation.id" } },
-    read: { scopeKey: "thread:$payload.threadId", cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" }, defaultPolicy: "manual" },
+    read: { scopeKey: "thread:$payload.threadId", cursor: { createdAt: "$operation.createdAt", operationId: "$operation.id" }, defaultPolicy: "route-visible" },
     delivery: { collapse: "scope" },
   },
   // Mentions and replies notify the addressed members through the platform ("mtn.mention", "mtn.reply").

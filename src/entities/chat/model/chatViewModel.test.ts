@@ -6,7 +6,6 @@ import {
   channelFeed,
   directThreadForUsers,
   draftDirectThreadForUsers,
-  hasDirectMessages,
   isMessageAuthor,
   linkedMessageLocation,
   memberAvatarsForState,
@@ -111,7 +110,6 @@ describe("chat view projections", () => {
     expect(isMessageAuthor(actor, { authorId: "alice" } as any)).toBe(true);
     expect(canDeleteMessage(actor, { authorId: "bob" } as any, false)).toBe(false);
     expect(canDeleteMessage(actor, { authorId: "bob" } as any, true)).toBe(true);
-    expect(hasDirectMessages(state, "direct_7f")).toBe(true);
     expect(directThreadForUsers(state, ["bob", "alice"])).toMatchObject({ id: "direct_7f" });
     expect(draftDirectThreadForUsers("alice", ["alice"])).toBeUndefined();
     expect(draftDirectThreadForUsers("alice", ["bob"], "reserved")).toMatchObject({ id: "reserved" });

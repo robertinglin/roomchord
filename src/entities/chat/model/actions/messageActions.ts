@@ -6,7 +6,6 @@ import type { MessageForwardTarget } from "@entities/chat/model/messageForwardin
 import {
   directThreadForUsers,
   draftDirectThreadForUsers,
-  hasDirectMessages,
   messageEmbeds
 } from "@entities/chat/model/chatViewModel";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
@@ -64,37 +63,24 @@ export function messageActions(input: ChatActionHandlersInput) {
     await sendChannelMessageToChannel(view.currentChannelId, body, attachmentIds, tagIds, options);
   }
 
-  async function sendDirectMessageToThread(threadId: string, userIds: string[], body: string, attachmentIds: string[] = [], options: MessageSendOptions = {}) {
-    if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
-    if (!hasMessageContent(body, attachmentIds, options)) throw sendRejected("Write a message or attach a file.");
-    const selectedThread = live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || state.directThreads?.[threadId as keyof typeof state.directThreads];
-    {
-      const payload = {
-        userIds: userIds as MemberId[],
-        ...(selectedThread ? { threadId } : {}),
-        ...((live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || view.activeThread)?.topicKey ? { topicKey: (live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || view.activeThread)!.topicKey } : {}),
-        body,
-        attachmentIds,
-        ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {})
-      };
-      await dispatchRecoverableMessage(live, "directMessageSend", payload, options);
-      }
-    const committedThread = live.state.directThreads?.[threadId as keyof typeof live.state.directThreads] || selectedThread || directThreadForUsers(live.state, userIds) || directThreadForUsers(state, userIds);
-    if (committedThread) {
-      ui.clearDraftDirectThread(committedThread.id);
-      ui.showDirectThread(committedThread.id);
-      ui.setActiveThreadId(committedThread.id);
-      return;
-    }
-    ui.showDirectThread(threadId);
-    ui.setActiveThreadId(threadId);
-  }
-
   async function sendDirectMessage(body: string, attachmentIds: string[] = [], options: MessageSendOptions = {}) {
-    if (!view.currentThreadId) throw sendRejected("Select a direct conversation before sending.");
+    const threadId = view.currentThreadId;
+    if (!threadId) throw sendRejected("Select a direct conversation before sending.");
     const userIds = view.activeThread?.userIds;
     if (!userIds || userIds.length < 2) throw sendRejected("The direct conversation is unavailable.");
-    await sendDirectMessageToThread(view.currentThreadId, userIds, body, attachmentIds, options);
+    if (view.actorChatDisabled) throw sendRejected("You cannot send messages in this room.", "unauthorized");
+    if (!hasMessageContent(body, attachmentIds, options)) throw sendRejected("Write a message or attach a file.");
+    const selectedThread = live.state.directThreads?.[threadId as keyof typeof live.state.directThreads];
+    const topicKey = selectedThread?.topicKey || view.activeThread?.topicKey;
+    // A reservation identifies the draft. Only a committed thread can be addressed by ID.
+    await dispatchRecoverableMessage(live, "directMessageSend", {
+      userIds,
+      ...(selectedThread ? { threadId } : {}),
+      ...(topicKey ? { topicKey } : {}),
+      body,
+      attachmentIds,
+      ...(options.customMediaRefs?.length ? { customMediaRefs: options.customMediaRefs.slice(0, 64) } : {})
+    }, options);
   }
 
   async function forwardMessage(message: Message, target: MessageForwardTarget): Promise<ForwardMessageResult> {
@@ -256,7 +242,6 @@ export function messageActions(input: ChatActionHandlersInput) {
   }
 
   async function openDirectThread(userIds: string[]) {
-    console.error("[mosh] open direct thread", userIds, live.actor.memberId);
     const participants = Array.from(new Set([live.actor.memberId, ...userIds].filter(Boolean))).sort();
     if (participants.length < 2) return;
     const committedThread = directThreadForUsers(state, participants);
@@ -270,7 +255,6 @@ export function messageActions(input: ChatActionHandlersInput) {
     let reservation: Awaited<ReturnType<typeof live.reserveDirectThread>>;
     try {
       reservation = await live.reserveDirectThread({ userIds: participants });
-      console.error("[mosh] direct-thread reservation ready", reservation);
     } catch (error) {
       console.error("[mosh] direct-thread reservation failed", error);
       // Draft creation requires Matterhorn's canonical room-bound reservation;

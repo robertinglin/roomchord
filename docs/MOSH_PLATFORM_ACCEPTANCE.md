@@ -265,7 +265,7 @@ Test with the app open, in the background, and closed.
 | Group destination | Activation opens the original group identifier. Another group with the same members is not selected. |
 | Viewed message | A visible message advances the cursor. A hidden tab, covered modal, or older scrolled position does not mark newer messages read. |
 | Second-device reconciliation | Read and dismissal changes merge on the second device without restoring stale unread entries. |
-| Cross-room inbox | Each selected room uses its own actor and permissions. Identical message identifiers in separate rooms remain distinct. |
+| Conversation notifications | Read a message. Only alerts through that message in the same conversation and room must clear. |
 | Closed-app activation | The operating system delivers the notification and opens the intended authorized destination. |
 
 Record the delivery mode and the actual observed result for each row.

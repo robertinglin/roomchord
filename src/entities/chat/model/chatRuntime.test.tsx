@@ -15,7 +15,8 @@ let mediaOptions: any;
 let viewOptions: any;
 const ui = {
   clearDirectCallHold: vi.fn(), clearVoiceJoin: vi.fn(), holdMediaRoom: vi.fn(), rememberVoiceJoin: vi.fn(),
-  setJoinedMediaRoomId: vi.fn()
+  selectChannel: vi.fn(), setPendingCommentThreadId: vi.fn(), showDirectThread: vi.fn(), selectDirectThread: vi.fn(),
+  setPendingScrollMessageId: vi.fn(), setJoinedMediaRoomId: vi.fn()
 };
 const media = {
   canSwapCamera: true, leaveRoom: vi.fn(), sfu: { mediaRoomId: "room-1", status: "connected", media: { audio: true, video: false, screen: false } },
@@ -25,7 +26,7 @@ const directCalls = {
   clientId: "client-1", memberIds: ["alice", "bob"], state: { directRoomId: undefined, status: "idle" }, updateMedia: vi.fn()
 };
 const view = {
-  channels: [], currentChannelId: "general", currentThreadId: undefined, feedMessages: [], showingDm: false,
+  channels: [] as { id: string }[], currentChannelId: "general", currentThreadId: undefined, feedMessages: [], showingDm: false,
   threads: [], actorName: "Alice", actorCanDirectMessage: true, feedTitle: "# general", feedSubtitle: "Topic",
   actorChatDisabled: false, actorCanSendMessages: true, memberNamesById: {}, threadsForChannel: [], effectiveVoicePreferences: store.voicePreferences,
   selectedMediaRoom: undefined, joinedMediaRoomId: undefined, activeScreenShares: [], activeThread: undefined
@@ -83,6 +84,11 @@ function renderRuntime() {
 
 describe("ChatRuntimeProvider composition", () => {
   beforeEach(() => {
+    view.channels = [];
+    ui.selectChannel.mockClear();
+    ui.showDirectThread.mockClear();
+    ui.selectDirectThread.mockClear();
+    ui.setPendingScrollMessageId.mockClear();
     Object.assign(store, { activeChannelId: "general", activeThreadId: undefined, activeView: "channel", heldDirectCallRoomId: undefined, joinedMediaRoomId: undefined, selectedMediaRoomId: undefined });
     Object.assign(directCalls, { state: { directRoomId: undefined, status: "idle" } });
     Object.assign(media, { sfu: { mediaRoomId: "room-1", status: "connected", media: { audio: true, video: false, screen: false } } });
@@ -96,6 +102,67 @@ describe("ChatRuntimeProvider composition", () => {
     expect(screen.getByTestId("view")).toHaveTextContent("channel");
     expect(viewOptions).toMatchObject({ activeChannelId: "general", activeView: "channel", live });
     expect(mediaOptions.roomName).toBe("room-one");
+  });
+
+  it("opens a requested DM once membership arrives and does not replay the landing channel", () => {
+    const thread = { id: "dm-1", userIds: ["alice", "bob"] };
+    const appContext = {
+      inviteLandingScopeType: "channel", inviteLandingScopeId: "general",
+      view: "dm", threadId: thread.id, messageId: "first"
+    };
+    const page = (directThreads: Record<string, unknown>) => (
+      <ChatRuntimeProvider live={{ ...live, appContext, state: { ...live.state, directThreads } }} roomName="room-one">
+        <Harness />
+      </ChatRuntimeProvider>
+    );
+    const { rerender } = render(page({}));
+    expect(ui.selectDirectThread).not.toHaveBeenCalled();
+    view.channels = [{ id: "general" }];
+    rerender(page({ other: { ...thread, id: "other" }, [thread.id]: { ...thread, userIds: ["bob", "lee"] } }));
+    expect(ui.selectChannel).toHaveBeenCalledWith("general");
+    rerender(page({ [thread.id]: { ...thread, archivedAt: 1 } }));
+    expect(ui.showDirectThread).not.toHaveBeenCalled();
+    rerender(page({ [thread.id]: thread }));
+    expect(ui.showDirectThread).toHaveBeenCalledWith(thread.id);
+    expect(ui.selectDirectThread).toHaveBeenCalledWith(thread.id);
+    expect(ui.setPendingScrollMessageId).toHaveBeenCalledWith("first");
+    rerender(page({ [thread.id]: { ...thread } }));
+    expect(ui.selectDirectThread).toHaveBeenCalledTimes(1);
+    expect(ui.selectChannel).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not select the launch channel again when a new DM arrives", () => {
+    const room = { ...live, appContext: { view: "channel", channelId: "general" } };
+    const { rerender } = render(<ChatRuntimeProvider live={room} roomName="room-one"><Harness /></ChatRuntimeProvider>);
+    expect(ui.selectChannel).not.toHaveBeenCalled();
+    view.channels = [{ id: "general" }];
+    rerender(<ChatRuntimeProvider live={room} roomName="room-one"><Harness /></ChatRuntimeProvider>);
+    expect(ui.selectChannel).toHaveBeenCalledWith("general");
+    store.activeView = "dm";
+    store.activeThreadId = "new-dm";
+    const directThreads = { "new-dm": { id: "new-dm", userIds: ["alice", "bob"] } };
+    const updated = { ...room, state: { ...room.state, directThreads } };
+    rerender(<ChatRuntimeProvider live={updated} roomName="room-one"><Harness /></ChatRuntimeProvider>);
+    expect(ui.selectChannel).toHaveBeenCalledTimes(1);
+    expect(viewOptions).toMatchObject({ activeView: "dm", activeThreadId: "new-dm" });
+  });
+
+  it("keeps a comment thread launch separate from a DM with the same ID", () => {
+    view.channels = [{ id: "general" }];
+    const commentThreads = { shared: { id: "shared", scopeId: "general" } };
+    const directThreads = { shared: { id: "shared", userIds: ["alice", "bob"] } };
+    const room = { ...live, state: { ...live.state, commentThreads, directThreads } };
+    const page = (view: string) => (
+      <ChatRuntimeProvider live={{ ...room, appContext: { view, threadId: "shared" } }} roomName="room-one">
+        <Harness />
+      </ChatRuntimeProvider>
+    );
+    const { rerender } = render(page("thread"));
+    expect(ui.setPendingCommentThreadId).toHaveBeenCalledWith("shared");
+    expect(ui.selectDirectThread).not.toHaveBeenCalled();
+    rerender(page("dm"));
+    expect(ui.selectDirectThread).toHaveBeenCalledWith("shared");
+    expect(ui.selectChannel).toHaveBeenCalledTimes(1);
   });
 
   it("handles direct-call switching cancel, hold, and leave decisions", async () => {

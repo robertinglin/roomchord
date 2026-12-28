@@ -32,7 +32,7 @@ const styles = stylex.create({
 });
 
 /**
- * A quiet sidebar launcher row (Inbox, Saved, Call history …). Matches the
+ * A quiet sidebar launcher row (Saved, Call history …). Matches the
  * channel row rhythm so the tools read as navigation, not as a form.
  */
 export function NavRow({ icon, label, badge, hint, active, onClick, ...rest }: {

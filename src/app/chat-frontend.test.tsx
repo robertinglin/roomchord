@@ -2685,6 +2685,45 @@ describe("ChatApp", () => {
     expect(screen.queryByLabelText("Voice controls")).not.toBeInTheDocument();
   });
 
+  it("clears a visible DM alert without a separate inbox or a manual read", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+    const scopeKey = "direct.thread:dm_alice__lee";
+    const cursor = { createdAt: 2, operationId: "dm_msg_1" };
+    const intent = {
+      roomId: "chat", definition: "directMessage", audience: { userIds: ["alice"] },
+      operation: { id: cursor.operationId, type: "dm.message", scope: { scopeType: "direct.thread", scopeId: "dm_alice__lee" } },
+      read: { scopeKey, cursor, policy: "route-visible" }
+    };
+    let value = {
+      kind: "mtn.notification-journal.v1", version: 1, roomId: "chat", ownerId: "alice", updatedAt: 2,
+      deliveries: [], receipts: [], productions: [], read: {},
+      inbox: [{ id: "notice:dm", operationId: cursor.operationId, definitionId: "directMessage", scopeKey, cursor, createdAt: 2, intent }]
+    };
+    let revision = 1;
+    const clearNotificationAlerts = vi.fn(async () => undefined);
+    renderChat(undefined, state, undefined, {
+      getNotificationJournal: () => ({ revision, value, managedDelivery: true }),
+      compareAndSwapNotificationJournal: async (expected: number, next: typeof value) => {
+        if (expected !== revision) return { ok: false, revision };
+        value = next;
+        return { ok: true, revision: ++revision };
+      },
+      clearNotificationAlerts
+    });
+    const dm = await screen.findByRole("button", { name: "Lee, 1 unread DM" });
+    expect(screen.queryByRole("button", { name: /^Inbox/ })).not.toBeInTheDocument();
+    expect(clearNotificationAlerts).not.toHaveBeenCalled();
+    await user.click(dm);
+    await waitFor(() => expect(clearNotificationAlerts).toHaveBeenCalledWith({
+      ownerId: "alice", roomId: "chat", scopeKey, cursor, notificationIds: ["notice:dm"]
+    }));
+    expect(value.read).toMatchObject({ [scopeKey]: { cursor, source: "route-visible" } });
+    expect(screen.queryByRole("button", { name: "Lee, 1 unread DM" })).not.toBeInTheDocument();
+  });
+
   it("keeps read direct-message notifications read after an app restart", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
@@ -2991,6 +3030,38 @@ describe("ChatApp", () => {
 
     expect(await screen.findByRole("button", { name: "Alice (you)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lee, online" })).toBeInTheDocument();
+  });
+
+  it("stays in the first DM while the DM list catches up with the send", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const thread = { id: "reserved-alice-lee", userIds: ["alice", "lee"] };
+    const message = { id: "first", threadId: thread.id, body: "Test", authorId: "alice", reactions: {}, createdAt: 2 };
+    const committed = { ...state, directThreads: { [thread.id]: thread }, directMessages: { first: message } };
+    let publishDMs!: (groups: unknown[]) => void;
+    const { sendOperation } = renderChat(
+      vi.fn(async (operation) => ({ ok: true, state: committed, operation })),
+      { ...state, directThreads: {}, directMessages: {} },
+      undefined,
+      {
+        getDMs: async () => [],
+        subscribeDMs(listener: typeof publishDMs) {
+          publishDMs = listener;
+          return () => {};
+        }
+      }
+    );
+
+    fireEvent.contextMenu(await memberRailAvatar("Lee", "Lee, online"));
+    await user.click(await screen.findByRole("menuitem", { name: "Send DM" }));
+    await user.type(await screen.findByLabelText("Message Lee"), "Test{Enter}");
+    await waitFor(() => expect(sendOperation).toHaveBeenCalledWith(expect.objectContaining({
+      schemaAction: "directMessageSend", payload: expect.objectContaining({ body: "Test" })
+    })));
+    expect(screen.queryByLabelText("Message # general")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Message Lee")).toBeInTheDocument();
+    act(() => publishDMs([{ thread, messages: [message] }]));
+    expect(await screen.findByText("Test")).toBeInTheDocument();
+    expect(screen.getByLabelText("Message Lee")).toBeInTheDocument();
   });
 
   it("creates the direct-message thread only when the first message is sent", async () => {

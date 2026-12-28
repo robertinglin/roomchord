@@ -245,14 +245,6 @@ export function AppsGlyph({ size = 16, ...rest }: IconProps) {
   );
 }
 
-export function InboxGlyph({ size = 16, ...rest }: IconProps) {
-  return (
-    <Glyph size={size} {...rest}>
-      <path d="M3 13h5l1.5 3h5L16 13h5" />
-      <path d="M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Z" />
-    </Glyph>
-  );
-}
 
 export function PeopleGlyph({ size = 16, ...rest }: IconProps) {
   return (

@@ -46,7 +46,7 @@ Test suites overlap. Their counts must not be added as unique coverage. Browser 
 - G03 bridge recovery and G04 encrypted replica discovery already exist in the supplied Matterhorn snapshot. Their relevant automated regressions pass. Mosh uses the accepted, rejected and uncertain operation outcomes without replacing the host contracts.
 - Drafts and pending attachment bytes use encrypted IndexedDB storage in the current browser profile. Draft recovery is local to that profile. The non-exportable browser key does not protect against compromised application-origin JavaScript.
 - Account contacts and private conversations use verified root identities and encrypted account state. Initial friend and invitation delivery requires an authenticated shared route. Each recipient must accept canonical admission to an independent MLS room.
-- The cross-room activity inbox includes the authenticated rooms selected in the launcher stack. An unstacked room shows its own activity. Each room retains its own actor, cursor and authorization.
+- Mosh shows unread messages in each conversation. Each room has its own read cursors.
 - Ordinary feeds render at most 200 rich message rows; thread feeds render at most 100. Pins use 50 items per page. Attachment metadata passes inspect at most 200 files with four concurrent requests. Complete history repair remains bounded at 10,000 encrypted events and rejects incomplete repair.
 - The group-call inviter remains roster authority. Host migration is not implemented. Ongoing-call discovery uses a bounded online probe, so a partition or unavailable owner can prevent discovery.
 - Announcement receipts verify a pinned publisher attestation and destination consent. They are not independent proof of the entire source control chain. Delivery requires the following moderator's source and destination runtimes to be open. Source revisions require a current source moderator runtime. Offline copies remain unchanged until authorized reconciliation. See `matterhorn/docs/ANNOUNCEMENT_DELIVERY.md`.
@@ -98,7 +98,7 @@ Test suites overlap. Their counts must not be added as unique coverage. Browser 
 | G40 | P2 | Category privacy editing and faithful duplication | Implemented | R02 |
 | G41 | P2 | Permission-aware reaction display and reactor lists | Implemented | R02 |
 | G42 | P2 | A complete pins browser with jump-to-context | Implemented | R02 R07 |
-| G43 | P2 | Unified mentions and unread inbox | Implemented | R02 R03 R04 |
+| G43 | P2 | Conversation notifications | Implemented | R02 R03 R04 |
 
 ## Evidence by feature
 
@@ -1146,28 +1146,24 @@ Provide a paginated browser for authorized pins across the current canonical con
 
 **Limits:** History completeness depends on current authorization and available verified canonical events. The host reports incomplete recovery instead of resurrecting stale records.
 
-### G43 — Unified mentions and unread inbox
+### G43 — Conversation notifications
 
 Priority: **P2**. Source result: **Implemented**. Live gates: R02 R03 R04.
 
-Provide mentions, unread and all-activity filters with explicit mark-read and exact scope jumps. Combine activity from launcher-selected authenticated Mosh room stacks, preserving each room's actor, cursor and permissions. Navigate other-room messages through a verified saved route and recheck the live projection after access changes.
+Mosh shows unread counts on channels and direct conversations. A visible message advances the read cursor for its conversation.
 
-**Acceptance criteria:** Offer an authorized inbox with mentions/unread filters, mark-read and reliable jumps to room/thread/message. Reuse host navigation if available and keep cross-device state consistent.
+**Acceptance criteria:** Clear alerts through the visible message. Keep alerts for newer messages and other conversations.
 
 **Source files:**
 
-- `mosh/mosh.cjs`
-- `mosh/src/features/notifications/ui/ActivityInbox.tsx`
-- `mosh/src/entities/chat/model/chatRuntime.tsx`
-- `matterhorn/packages/mtn-sdk/src/browser/socialContacts.ts`
+- `mosh/src/entities/chat/model/channelRead.ts`
+- `matterhorn/packages/mtn-sdk/src/browser/notifications.ts`
 
 **Automated evidence:**
 
-- ActivityInbox.test.tsx
-- saved-room-navigation.test.cjs
-- notification-delivery-preferences.test.cjs
-
-**Limits:** The aggregate includes rooms selected in the launcher's stack. An unstacked room shows its own activity. Unavailable or revoked rooms do not provide previews.
+- chat-frontend.test.tsx
+- notification-workset-runtime.test.cjs
+- notification-workset-worker.test.cjs
 
 ## Release acceptance gates
 

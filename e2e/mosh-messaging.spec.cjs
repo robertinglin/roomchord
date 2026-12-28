@@ -110,10 +110,10 @@ test.describe("Mosh messages and direct messages", () => {
     await target.getByRole("textbox", { name: `Message ${senderName}` }).fill(reply);
     await target.getByRole("button", { name: "Send DM" }).click();
     const dm = sender.locator('aside[aria-label="Room navigation"]').getByRole("button", { name: new RegExp(`${targetName}`) }).first();
-    await dm.click();
-    await expect(sender.locator("body")).toContainText(reply);
+    await expect(sender.getByRole("textbox", { name: `Message ${targetName}` })).toBeVisible();
+    await expect(messageRow(sender, reply)).toBeVisible();
     await expect(dm).not.toContainText("unread");
-    await expect(sender.locator("body")).toContainText(first);
+    await expect(messageRow(sender, first)).toBeVisible();
 
     await sender.getByRole("button", { name: `Close ${targetName} DM` }).click();
     const navigation = sender.locator('aside[aria-label="Room navigation"]');

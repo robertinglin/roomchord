@@ -124,10 +124,6 @@ export function canDeleteMessage(actor: Actor, message: Message, canManageMessag
   return isMessageAuthor(actor, message) || canManageMessages;
 }
 
-export function hasDirectMessages(state: ChatState, threadId: string) {
-  return Object.values(state.directMessages || {}).some((message) => message.threadId === threadId && isCoreDirectMessage(message) && !message.deletedAt);
-}
-
 function sameParticipants(left: string[] | undefined, right: string[]) {
   const a = normalizeUserIds(left || []);
   const b = normalizeUserIds(right);

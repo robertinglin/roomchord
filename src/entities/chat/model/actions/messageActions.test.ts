@@ -127,8 +127,7 @@ describe("authoritative DM operations", () => {
     view.activeThread = second;
     await actions.sendDirectMessage("Keep the selected group");
     expect(live.dispatch).toHaveBeenCalledWith("directMessageSend", expect.objectContaining({ threadId: second.id, userIds: second.userIds }), expect.any(Object));
-    expect(ui.setActiveThreadId).toHaveBeenCalledWith(second.id);
-    expect(ui.setActiveThreadId).not.toHaveBeenCalledWith(first.id);
+    expect(ui.setActiveThreadId).not.toHaveBeenCalled();
   });
 
   it("keeps a restored reply in its exact DM when the original is outside the cache", async () => {
@@ -156,13 +155,19 @@ describe("authoritative DM operations", () => {
     expect(live.dispatch.mock.calls[1][1]).not.toHaveProperty("replyTo");
   });
 
-  it("clears a committed DM draft after a successful send and adds non-link embeds", async () => {
+  it("leaves DM draft cleanup to the conversation list after a successful send", async () => {
     const { actions, live, ui, view } = setup();
-    live.state.directThreads = { committed: { id: "direct_7f", userIds: ["alice", "bob"] } };
+    live.dispatch.mockImplementationOnce(async () => {
+      live.state.directThreads = { direct_7f: { id: "direct_7f", userIds: ["alice", "bob"] } };
+    });
     view.currentThreadId = "direct_7f";
     await actions.sendDirectMessage("hello", []);
-    expect(ui.clearDraftDirectThread).toHaveBeenCalledWith("direct_7f");
+    expect(ui.clearDraftDirectThread).not.toHaveBeenCalled();
+    expect(ui.setActiveThreadId).not.toHaveBeenCalled();
+  });
 
+  it("adds non-link embeds", async () => {
+    const { actions, live } = setup();
     live.state.directMessages = {};
     await actions.sendChannelMessage("[video](https://example.test/video.mp4)");
     expect(live.dispatch).toHaveBeenCalledWith("embedAdd", expect.objectContaining({ url: "https://example.test/video.mp4" }));
@@ -387,6 +392,33 @@ describe("authoritative DM operations", () => {
     expect(ui.closeDirectThread).toHaveBeenCalledWith(expect.objectContaining({ threadId: "dm_alice__bob", nextThreadId: "dm_alice__carol" }));
     expect(ui.setActiveView).toHaveBeenCalledWith("dm");
     expect(ui.bumpComposerFocus).toHaveBeenCalled();
+  });
+
+  it("does not open a fallback conversation if a reservation fails or has no peer", async () => {
+    const { actions, live, ui } = setup();
+    await actions.openDirectThreadForMember("alice");
+    expect(live.reserveDirectThread).not.toHaveBeenCalled();
+
+    live.reserveDirectThread.mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ threadId: "invalid", userIds: ["alice"] });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await actions.openDirectThreadForMember("bob");
+      await actions.openDirectThreadForMember("bob");
+    } finally {
+      log.mockRestore();
+    }
+    expect(ui.openDraftDirectThread).not.toHaveBeenCalled();
+    expect(ui.showDirectThread).not.toHaveBeenCalled();
+  });
+
+  it("rejects a first send if the selected conversation loses its recipient", async () => {
+    const { actions, live, view } = setup();
+    view.activeThread = undefined;
+    await expect(actions.sendDirectMessage("Test")).rejects.toThrow(/unavailable/);
+    view.activeThread = { id: view.currentThreadId, userIds: ["alice"] };
+    await expect(actions.sendDirectMessage("Test")).rejects.toThrow(/unavailable/);
+    expect(live.dispatch).not.toHaveBeenCalled();
   });
 
   it("uses Matterhorn's reserved id for a new draft direct thread", async () => {

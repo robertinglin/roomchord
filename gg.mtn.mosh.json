@@ -18,14 +18,14 @@
     "mtnVersion": "^0.1.4",
     "hostPack": {
       "url": "workspace:mtn-mosh#hostPack",
-      "integrity": "sha256-4059e8b48fb6d247e89a157f68b1d49a835dcb1236e0df7d3f64403450ac2588"
+      "integrity": "sha256-9c90fbf91546009036c1b1ba7322461aa377e93be155b872abf8949c1483fffa"
     },
     "playerPacks": [
       {
         "id": "gg.mtn.mosh.player",
         "name": "Mosh",
         "url": "workspace:mtn-mosh#playerPack",
-        "integrity": "sha256-3d11970df754817c18d15fa6cdcfa475938888f7cc38671fc3eaa0b01ed1720d",
+        "integrity": "sha256-4fffe4afab86cb2b7c8e579cffe0e918b2e6ce21e13d852171e54d612672ab2c",
         "recommendedFor": {
           "devices": [
             "desktop",
@@ -42,7 +42,7 @@
       "operationSchemaHash": "sha256-1d2574e06ca9afe8194355e7310a134f0c686568c3bd3f79c6ac083f5038c055",
       "stateSchemaHash": "sha256-9d18cb41f3df706a302c8d7a6889ed020250c60445258a07fdd331df0e5a1942",
       "pluginGraphHash": "sha256-bc6ebc35ceb3dfc1ec29863be3aa26a91c111d231c8fa4f623f181fcf0380948",
-      "compositionSchemaHash": "sha256-47d4e58061b2e6b654bc05610a701ce44aa202a030fb0060a6a6c03a311df47c"
+      "compositionSchemaHash": "sha256-9ac0311766c76c2792ecf8c3011a0fdb2f99c31a9c30912a2a36dc0cd0bc8aed"
     },
     "composition": {
       "$ref": "#/compositionSchema"
@@ -349,7 +349,7 @@
             "gg.mtn.examples.plugins.screen-share",
             "gg.mtn.mosh.plugin"
           ],
-          "compositionSchemaHash": "sha256-47d4e58061b2e6b654bc05610a701ce44aa202a030fb0060a6a6c03a311df47c"
+          "compositionSchemaHash": "sha256-9ac0311766c76c2792ecf8c3011a0fdb2f99c31a9c30912a2a36dc0cd0bc8aed"
         }
       ],
       "recommendedFor": {
@@ -6973,7 +6973,7 @@
               "createdAt": "$operation.createdAt",
               "operationId": "$operation.id"
             },
-            "defaultPolicy": "manual"
+            "defaultPolicy": "route-visible"
           },
           "delivery": {
             "collapse": "scope"
@@ -7158,7 +7158,7 @@
         }
       }
     },
-    "schemaHash": "sha256-47d4e58061b2e6b654bc05610a701ce44aa202a030fb0060a6a6c03a311df47c"
+    "schemaHash": "sha256-9ac0311766c76c2792ecf8c3011a0fdb2f99c31a9c30912a2a36dc0cd0bc8aed"
   },
   "artifacts": {
     "composition": {

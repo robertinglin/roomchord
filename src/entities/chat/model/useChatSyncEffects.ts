@@ -4,7 +4,7 @@ import { friendlyError } from "@shared/lib/friendlyError";
 import { VOICE_RECONNECT_WINDOW_MS, type RecentVoiceJoin } from "@entities/chat/model/localVoiceReconnect";
 import type { ChatUiActions } from "@entities/chat/model/chatUiStore";
 import type { ChatState, DirectThread, Message } from "@entities/chat/model/types";
-import { currentHash, directThreadForUsers, hasDirectMessages, linkedMessageLocation } from "@entities/chat/model/chatViewModel";
+import { currentHash, linkedMessageLocation } from "@entities/chat/model/chatViewModel";
 import type { Room } from "@mtngg/sdk/client";
 import { messageTargetFromHash, resolveConversationMessage } from "@entities/chat/model/conversationNavigation";
 import type { Mosh} from "../../../../types";
@@ -13,8 +13,7 @@ export type ChatSyncEffectsInput = {
   live?: Room<Mosh>;
   channels: Array<{ id: string }>;
   currentChannelId?: string;
-  currentThreadId?: string;
-  draftDirectThread?: DirectThread;
+  committedDraftId?: string;
   feedMessages: Message[];
   joinedMediaRoomId?: string;
   pendingScrollMessageId?: string;
@@ -29,8 +28,7 @@ export function useChatSyncEffects(input: ChatSyncEffectsInput) {
   const {
     channels,
     currentChannelId,
-    currentThreadId,
-    draftDirectThread,
+    committedDraftId,
     feedMessages,
     joinedMediaRoomId,
     pendingScrollMessageId,
@@ -54,17 +52,9 @@ export function useChatSyncEffects(input: ChatSyncEffectsInput) {
   }, [threads.length, ui]);
 
   useEffect(() => {
-    if (!draftDirectThread) return;
-    const realThread = directThreadForUsers(state, draftDirectThread.userIds);
-    if (realThread) {
-      ui.clearDraftDirectThread(draftDirectThread.id);
-      if (currentThreadId === draftDirectThread.id) {
-        ui.setActiveThreadId(realThread.id);
-      }
-      return;
-    }
-    if (hasDirectMessages(state, draftDirectThread.id)) ui.clearDraftDirectThread(draftDirectThread.id);
-  }, [draftDirectThread, state, ui, currentThreadId]);
+    // The room state can arrive before the DM list that renders the conversation.
+    if (committedDraftId) ui.clearDraftDirectThread(committedDraftId);
+  }, [committedDraftId, ui]);
 
   const routed = useRef("");
   const linkRequest = useRef<AbortController | undefined>(undefined);
