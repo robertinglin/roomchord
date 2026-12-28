@@ -5,7 +5,7 @@ import type { MediaDeviceController } from "@mtngg/sdk/browser/mediaDevices";
 import type { ActiveRules, AutoModDecision, AutoModOverrideInput, AutoModPolicy, MemberModerationStatus, ModerationAuditEntry, ModerationReport, RoleRule } from "@mtngg/sdk/browser";
 import type { IntegrationController } from "@mtngg/sdk/browser";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
-import { activeRoles, memberOptions, delegatedAssignableRoleIds } from "@entities/chat/model/roles";
+import { activeRoles, isSystemRole, memberOptions, delegatedAssignableRoleIds } from "@entities/chat/model/roles";
 import { joinRequestsForState } from "@entities/chat/model/state";
 import { Glyph } from "@shared/ui/design";
 import type { VoicePreferences } from "@entities/chat/model/localVoicePreferences";
@@ -154,7 +154,6 @@ function activeRooms(rooms: MediaRoom[]) {
   return rooms.filter((room) => !room.archivedAt);
 }
 
-const SYSTEM_ROLE_IDS = new Set(["guest", "member", "moderator", "admin", "owner"]);
 
 function tabDescription(tab: ManagementTab) {
   if (tab === "channels") return "Create text channels and manage existing ones.";
@@ -332,13 +331,13 @@ export function ManageOverviewDialog({
     const byMemberId = new Map(visibleMembers.map((member) => [member.id, member]));
     for (const authorityMember of managementSnapshot?.members || []) {
       const current = byMemberId.get(authorityMember.memberId);
-      const customRoleIds = (current?.roleIds || []).filter((roleId) => !SYSTEM_ROLE_IDS.has(roleId));
+      const customRoleIds = (current?.roleIds || []).filter((roleId) => !isSystemRole(roleId));
       byMemberId.set(authorityMember.memberId, {
         id: authorityMember.memberId,
         name: current?.name || authorityMember.serviceDisplayName || authorityMember.username || authorityMember.memberId,
         kind: authorityMember.kind === "bot" ? "bot" : current?.kind,
         roleIds: [...new Set([...authorityMember.roleIds, ...customRoleIds])],
-        ...(current?.baseRole ? { baseRole: current.baseRole } : {}),
+        baseRole: authorityMember.roleIds.find(isSystemRole) || current?.baseRole,
         ...(current?.avatar ? { avatar: current.avatar } : {}),
         status: current?.status || authorityMember.status
       });
@@ -638,7 +637,9 @@ export function ManageOverviewDialog({
                 members={members}
                 profileOnly={profileOnly}
                 roleDefinitions={state.roleDefinitions}
-                roles={canManageRoles ? roles : roles.filter(role => delegatedRoles.includes(role.id))}
+                roles={canManageRoles
+                  ? roles.filter(role => !isSystemRole(role.id) || (managementSnapshot?.assignableRoleIds?.includes(role.id) ?? true))
+                  : roles.filter(role => delegatedRoles.includes(role.id))}
                 managementRoles={managementSnapshot?.roles}
                 managementScopes={managementSnapshot?.scopes}
                 onAssignMemberRoles={onAssignMemberRoles}

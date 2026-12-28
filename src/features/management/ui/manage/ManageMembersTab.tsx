@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import type { ActiveRules, ManagementRole, ManagementScope, MemberModerationStatus, ModerationAuditEntry } from "@mtngg/sdk/browser";
 import { friendlyError } from "@shared/lib/friendlyError";
-import { roleNames, primaryRoleFor, roleChipFor, presenceStatus, type MemberOption } from "@entities/chat/model/roles";
+import { isSystemRole, roleNames, primaryRoleFor, roleChipFor, presenceStatus, type MemberOption } from "@entities/chat/model/roles";
 import type { MemberPreference } from "@entities/chat/model/localMemberPreferences";
 import type { ChatState, RoleDefinition } from "@entities/chat/model/types";
 import { Switch } from "@shared/ui/SettingsControls";
-import { RoleCheckboxes } from "@features/management/ui/manage/RoleFields";
+import { MemberRoleFields } from "@features/management/ui/manage/RoleFields";
 import { SafetyControls } from "@features/management/ui/manage/SafetyControls";
 import { MemberAccessInspector } from "@features/management/ui/manage/MemberAccessInspector";
 import { ProfileAbout } from "@features/management/ui/manage/ProfileAbout";
@@ -78,6 +78,7 @@ export function ManageMembersTab({
 
   useEffect(() => {
     if (!selectedMember) return;
+    setRoleSaveError("");
     setSelectedRoleIds(selectedMember.roleIds);
   }, [selectedMember?.id, selectedMember?.roleIds.join("|")]);
 
@@ -99,6 +100,10 @@ export function ManageMembersTab({
       setSavingRoles(false);
     }
   }
+
+  const canChangeRoomRole = selectedMember && selectedMember.id !== currentMemberId
+    && selectedMember.roleIds.filter(isSystemRole).every(id => roles.some(role => role.id === id));
+  const editableRoles = canChangeRoomRole ? roles : roles.filter(role => !isSystemRole(role.id));
 
   function saveMemberProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -218,13 +223,13 @@ export function ManageMembersTab({
               </div>
             </form>
 
-            {canManageRoles ? (
+            {canManageRoles && editableRoles.length > 0 ? (
               <form {...stylex.props(panel.panel, panel.panelLast)} onSubmit={saveMemberRoles}>
                 <header {...stylex.props(panel.head)}>
                   <h3 {...stylex.props(panel.h3)}>Role tags for {selectedMember.name} {selectedMember.kind === "bot" ? <BotBadge /> : null}</h3>
                 </header>
                 <div {...stylex.props(panel.body)}>
-                  <RoleCheckboxes roles={roles} selectedRoleIds={selectedRoleIds} onChange={setSelectedRoleIds} />
+                  <MemberRoleFields roles={editableRoles} selectedRoleIds={selectedRoleIds} onChange={setSelectedRoleIds} />
                   {roleSaveError ? <p role="alert" {...stylex.props(misc.hint)}>{roleSaveError}</p> : null}
                   <div {...stylex.props(button.actions, button.actionsEnd)}>
                     <button type="submit" disabled={savingRoles} {...stylex.props(button.btn, button.primary)}>

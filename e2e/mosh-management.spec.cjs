@@ -13,6 +13,20 @@ async function currentMemberName(frame) {
   return label.match(/^(.+?) \(you\)$/m)?.[1] || label.split("\n")[1];
 }
 
+// The local CLI launcher uses the browser's confirmation dialog.
+async function saveRole(page, frame, role, approve) {
+  const save = frame.getByRole("button", { name: "Save roles" });
+  const pending = page.waitForEvent("dialog");
+  const click = save.click();
+  const prompt = await pending;
+  const expected = `give the role "${role}"`;
+  if (approve && prompt.message().includes(expected)) await prompt.accept();
+  else await prompt.dismiss();
+  await click;
+  expect(prompt.message()).toContain(expected);
+  await expect(save).toBeEnabled();
+}
+
 test.describe("Mosh management and authorization", () => {
   test("admin creates text channels", async ({ mosh }) => {
     const frame = await manage(mosh.pages.admin, "Channels");
@@ -87,7 +101,33 @@ test.describe("Mosh management and authorization", () => {
     await invite.getByTestId("invite-remove").click();
   });
 
+  test("the original owner can deny Admin and approve Owner for a member", async ({ mosh }) => {
+    const page = mosh.pages.admin;
+    await page.getByRole("button", { name: /^Keep User/ }).click();
+    const memberName = await currentMemberName(await findFrame(mosh.pages.member));
+    const frame = await manage(page, "Members");
+    const row = frame.getByTestId("manage-member-row").filter({ hasText: memberName }).first();
+    await row.click();
+    await frame.getByRole("radio", { name: "Admin role tag" }).check();
+    await saveRole(page, frame, "admin", false);
+    await expect(frame.getByRole("alert")).toContainText("did not approve");
+    await expect(row).toContainText("Member");
+    await saveRole(page, frame, "admin", true);
+    await expect(row).toContainText("Admin");
+    await frame.getByRole("radio", { name: "Owner role tag" }).check();
+    await expect(frame.getByRole("radio", { name: "Admin role tag" })).not.toBeChecked();
+    await saveRole(page, frame, "owner", true);
+    await expect(frame.getByRole("alert")).toHaveCount(0);
+    await expect(row).toContainText("Owner");
+    await mosh.pages.member.reload({ waitUntil: "domcontentloaded" });
+    await openChannel(mosh.pages.member);
+    const member = await findFrame(mosh.pages.member);
+    await expect(member.getByRole("button", { name: /\(you\)$/ }).first()).toContainText("Owner");
+    await expect(member.getByRole("button", { name: "Manage", exact: true })).toBeVisible();
+  });
+
   test("admin promotion is visible and lower roles stay restricted", async ({ mosh }) => {
+    await mosh.pages.admin.getByRole("button", { name: /^Keep User/ }).click();
     const moderatorFrame = await findFrame(mosh.pages.moderator);
     const moderatorName = await currentMemberName(moderatorFrame);
     const admin = await manage(mosh.pages.admin, "Members");
@@ -105,11 +145,9 @@ test.describe("Mosh management and authorization", () => {
     await expect(ignore).toBeChecked();
     await expect(block).toBeChecked();
 
-    const moderatorRole = admin.getByRole("checkbox", { name: "Moderator role tag" }).first();
+    const moderatorRole = admin.getByRole("radio", { name: "Moderator role tag" });
     await moderatorRole.click();
-    const saveRoles = admin.getByRole("button", { name: "Save roles" });
-    await saveRoles.click();
-    await expect(saveRoles).toBeEnabled();
+    await saveRole(mosh.pages.admin, admin, "moderator", true);
     const roleError = admin.getByRole("alert");
     if (await roleError.count()) throw new Error(`Role assignment failed: ${await roleError.first().innerText()}`);
     await expect(moderatorRole).toBeChecked();

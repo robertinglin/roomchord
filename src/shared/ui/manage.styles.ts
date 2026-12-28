@@ -593,6 +593,7 @@ export const row = stylex.create({
     "@media (max-width: 600px)": { gridTemplateColumns: "auto minmax(0, 1fr)" },
   },
   leadEnd: { "@media (max-width: 600px)": { gridColumn: "2 / -1" } },
+  roleInput: { width: "20px", height: "20px", margin: 0, accentColor: tokens.accent, cursor: "pointer" },
   checkboxRow: {
     gridTemplateColumns: "auto minmax(0, 1fr)",
     "@media (max-width: 600px)": { gridTemplateColumns: "auto minmax(0, 1fr)" },
@@ -762,42 +763,6 @@ export const switchStyle = stylex.create({
     "@media (max-width: 767px), (any-pointer: coarse)": { top: "13px", left: "4px" },
   },
   knobOn: { transform: "translateX(18px)", backgroundColor: "#230802" },
-});
-
-/* ───────────────────────────── custom checkbox ───────────────────────────── */
-
-export const checkboxStyle = stylex.create({
-  chk: {
-    position: "relative",
-    display: "inline-flex",
-    alignItems: "center",
-    cursor: "pointer",
-    userSelect: "none",
-    flex: "0 0 auto",
-    justifyContent: "center",
-    borderRadius: "5px",
-    ":focus-visible": { outline: `2px solid ${tokens.accent}`, outlineOffset: "2px" },
-    "@media (max-width: 767px), (any-pointer: coarse)": { minWidth: "44px", minHeight: "44px" },
-  },
-  box: {
-    width: "20px",
-    height: "20px",
-    borderRadius: "5px",
-    display: "grid",
-    placeItems: "center",
-    backgroundColor: "#1b1e22",
-    transition: "background 120ms",
-  },
-  boxOn: { backgroundColor: "#ec8a67" },
-  check: {
-    width: "13px",
-    height: "13px",
-    color: tokens.accentInk,
-    opacity: 0,
-    transform: "scale(.6)",
-    transition: "all 130ms",
-  },
-  checkOn: { opacity: 1, transform: "none" },
 });
 
 /* ───────────────────────────── range slider ───────────────────────────── */

@@ -3,7 +3,7 @@ import type { ManagementAction, ManagementScope, RoleRule } from "@mtngg/sdk/bro
 import type { RoleDefinition, RoleId, RoomRoleAccess, RoomRoleAccessLevel } from "@entities/chat/model/types";
 import { RolePermissionEditor } from "@features/management/ui/manage/RolePermissionEditor";
 import { row, field, layout } from "@shared/ui/manage.styles";
-import { Checkbox } from "@shared/ui/SettingsControls";
+import { isSystemRole } from "@entities/chat/model/roles";
 import * as stylex from "@stylexjs/stylex";
 
 function roomAccessValue(roleAccess: RoomRoleAccess | undefined, roleId: string): RoomRoleAccessLevel {
@@ -86,7 +86,7 @@ export function RoleAccessEditor({
   );
 }
 
-export function RoleCheckboxes({
+export function MemberRoleFields({
   roles,
   selectedRoleIds,
   onChange
@@ -99,41 +99,28 @@ export function RoleCheckboxes({
   return (
     <div {...stylex.props(layout.accessGrid)}>
       {roles.map((role) => {
-        const checked = selected.has(role.id);
+        const system = isSystemRole(role.id);
         return (
-          <div
-            {...stylex.props(row.row, row.checkboxRow, row.tap)}
-            role="checkbox"
-            aria-checked={checked}
-            aria-label={`${role.name} role tag`}
-            tabIndex={0}
-            key={role.id}
-            onClick={() => {
-              const next = new Set(selected);
-              if (checked) next.delete(role.id);
-              else next.add(role.id);
-              onChange([...next]);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === " " || event.key === "Enter") {
-                event.preventDefault();
-                const next = new Set(selected);
-                if (checked) next.delete(role.id);
-                else next.add(role.id);
-                onChange([...next]);
-              }
-            }}
-          >
-            <span {...stylex.props(row.rowLead)}>
-              <Checkbox checked={checked} onChange={() => undefined} aria-label={`${role.name} role tag`} />
-            </span>
+          <label key={role.id} {...stylex.props(row.row, row.checkboxRow, row.tap)}>
+            <input
+              {...stylex.props(row.roleInput)}
+              type={system ? "radio" : "checkbox"}
+              name={system ? "room-role" : undefined}
+              checked={selected.has(role.id)}
+              aria-label={`${role.name} role tag`}
+              onChange={(event) => {
+                if (system) onChange([role.id, ...selectedRoleIds.filter(id => !isSystemRole(id))]);
+                else if (event.currentTarget.checked) onChange([...selectedRoleIds, role.id]);
+                else onChange(selectedRoleIds.filter(id => id !== role.id));
+              }}
+            />
             <span {...stylex.props(row.rowMain)}>
               <span {...stylex.props(row.rowTitle)}>
                 <span {...stylex.props(row.roleDot)} style={role.color ? { backgroundColor: role.color } : undefined} aria-hidden="true" />
                 {role.name}
               </span>
             </span>
-          </div>
+          </label>
         );
       })}
     </div>

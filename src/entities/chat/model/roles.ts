@@ -17,6 +17,10 @@ const DEFAULT_ROLE_LABELS: Record<string, string> = {
   owner: "Owner"
 };
 
+export function isSystemRole(id: string): boolean {
+  return Object.prototype.hasOwnProperty.call(DEFAULT_ROLE_LABELS, id);
+}
+
 export type MemberOption = {
   id: string;
   name: string;

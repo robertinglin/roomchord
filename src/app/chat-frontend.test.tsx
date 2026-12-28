@@ -3010,7 +3010,7 @@ describe("ChatApp", () => {
       .find((row) => row.textContent?.includes("Lee"));
     expect(leeRow).toBeTruthy();
     await user.click(leeRow!);
-    await user.click(within(manageDialog).getAllByRole("checkbox", { name: "Moderator role tag" })[0]);
+    await user.click(within(manageDialog).getByRole("radio", { name: "Moderator role tag" }));
     await user.click(within(manageDialog).getByRole("button", { name: "Save roles" }));
 
     await waitFor(() => expect(setMemberRoles).toHaveBeenCalledWith("lee", ["moderator"]));

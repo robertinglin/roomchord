@@ -1,5 +1,6 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ManageAdminTab } from "./ManageAdminTab";
 import { ManageMembersTab } from "./ManageMembersTab";
@@ -42,6 +43,39 @@ describe("management safety integration", () => {
     expect(screen.getByRole("button", { name: "Timeout member" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set slow mode" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Automated moderation" })).toBeInTheDocument();
+  });
+
+  it("replaces the room role without removing custom tags", async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn(async () => undefined);
+    const roles = ["owner", "admin", "member", "artist"].map(id => ({
+      id, name: id, rank: 0, color: "", description: "", archivedAt: null, systemRole: id !== "artist"
+    }));
+    render(<ManageMembersTab
+      canManageRoles
+      currentMemberId="mina"
+      members={[
+        { id: "lee", name: "Lee", roleIds: ["owner", "artist"] },
+        { id: "mina", name: "Mina", roleIds: ["owner"] }
+      ]}
+      roles={roles}
+      onAssignMemberRoles={assign}
+      onSetMemberBlock={noop}
+      onSetMemberIgnore={noop}
+      onSetMemberNickname={noop}
+      onSetMemberNote={noop}
+    />);
+    const artist = screen.getByRole("checkbox", { name: "artist role tag" });
+    await user.click(screen.getByRole("radio", { name: "admin role tag" }));
+    await user.click(screen.getByRole("radio", { name: "member role tag" }));
+    expect(screen.getByRole("radio", { name: "owner role tag" })).not.toBeChecked();
+    expect(artist).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Save roles" }));
+    expect(assign).toHaveBeenCalledWith("lee", ["member", "artist"], "Lee");
+    await user.click(artist);
+    expect(artist).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: /Mina/ }));
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 
   it("renders private reporting in a member-only profile surface", () => {

@@ -1,7 +1,7 @@
 import type { InviteInput, ManagementTab } from "@entities/chat/model/managementTypes";
 import type { ChannelId, ChannelVisibility, MemberId, RoleId, RoomId, RoomRoleAccess } from "@entities/chat/model/types";
 import type { ChatActionHandlersInput } from "@entities/chat/model/actions/types";
-import { assignedRoleIds, delegatedAssignableRoleIds } from "@entities/chat/model/roles";
+import { assignedRoleIds, delegatedAssignableRoleIds, isSystemRole } from "@entities/chat/model/roles";
 import { publicInvitesForState } from "@entities/chat/model/state";
 
 const DEFAULT_ROLE_RULES: unknown[] = [{
@@ -327,18 +327,17 @@ export function managementActions(input: ChatActionHandlersInput) {
     const administrator = ["admin", "owner"].includes(input.live.actor.role || "");
     const delegated = new Set(delegatedAssignableRoleIds(input.live.actor, input.live.state));
     if (!administrator && (!delegated.size || memberId === input.live.actor.memberId)) throw new Error("You cannot assign roles to this member.");
-    const systemRoles = ["guest", "member", "moderator", "admin", "owner"] as const;
-    const isSystemRole = (roleId: string): roleId is typeof systemRoles[number] =>
-      systemRoles.includes(roleId as typeof systemRoles[number]);
     const next = new Set(roleIds.filter(Boolean));
     const nextCustom = new Set([...next].filter((roleId) => !isSystemRole(roleId)));
-    const nextSystemRole = [...systemRoles].reverse().find((roleId) => next.has(roleId)) || "member";
+    const systemRoles = [...next].filter(isSystemRole);
+    if (systemRoles.length > 1) throw new Error("Select one role for the member.");
+    const [nextSystemRole] = systemRoles;
     const managementSnapshot = await input.live.management.getSnapshot();
     const authorityRoleIds = managementSnapshot.members.find((member) => member.memberId === memberId)?.roleIds || [];
     const currentRoleIds = new Set([...assignedRoleIdsForMember(memberId), ...authorityRoleIds]);
     const current = new Set([...currentRoleIds].filter((roleId) => !isSystemRole(roleId)));
-    const currentSystemRole = [...systemRoles].reverse().find((roleId) => currentRoleIds.has(roleId));
-    if (nextSystemRole !== currentSystemRole) {
+    const currentSystemRole = authorityRoleIds.find(isSystemRole) || [...currentRoleIds].find(isSystemRole);
+    if (nextSystemRole && nextSystemRole !== currentSystemRole) {
       if (!administrator) throw new Error("Delegation does not permit changing a member's room role.");
       await input.live.management.members.setRoles(memberId, [nextSystemRole]);
     }
